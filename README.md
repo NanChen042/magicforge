@@ -47,11 +47,13 @@ MagicForge 是一个基于 **Vue 3 + TypeScript + Vite** 构建的下一代 AI �
 |------|------|
 | 🧠 **智能对话** | 集成 Deepseek-R1 核心，支持思维链 (CoT) 深度推理 |
 | 🎨 **AI 图像生成** | 文本到图像，4K 级艺术画作生成 |
+| 🎙️ **智能语音工坊** | 集成 CosyVoice2 / MOSS-TTSD 语音合成与音频转写 |
 | 🎮 **永恒之刃** | 殿堂级 RPG 战役推演终端，四维属性量化与动态世界线 |
 | 📖 **无限流小说** | 「第13号列车」多分支交互式叙事体验 |
 | 🌌 **极光流光设计** | Aceternity UI 纯 CSS 硬件加速极光流体背景 |
 | 📚 **提示词库** | 结构化 Prompt 模板管理 |
-| 🤖 **MCP 智能体** | 数据神经链路智能体系统 |
+| 📖 **开发文档中心** | 全站模块指南与 API 接入参考 |
+| 🤖 **MCP 智能体** *(规划中)* | 数据神经链路智能体协议扩展 |
 
 ### 技术特性
 
@@ -67,29 +69,30 @@ MagicForge 是一个基于 **Vue 3 + TypeScript + Vite** 构建的下一代 AI �
 
 ```
 magicforge/
-├── public/                 # 静态资源
+├── public/                 # 静态资源 (含 SVG 矢量与多分辨率 Favicon)
 ├── src/
-│   ├── assets/            # 项目资源文件
-│   ├── components/        # 通用组件
-│   │   ├── HomePage.vue       # 首页组件 (Bento Grid 布局)
-│   │   ├── GiaoGame.vue       # 交互式游戏组件
-│   │   ├── DeepseekDemo.vue   # Deepseek API 演示
+│   ├── assets/            # 品牌 Logo 与静态图片资源
+│   ├── components/        # 通用业务组件
+│   │   ├── HomePage.vue       # 首页主布局
+│   │   ├── GiaoGame.vue       # 交互式 RPG 游戏引擎
+│   │   ├── DeepseekDemo.vue   # 智能对话核心工作台
 │   │   └── ...
 │   ├── views/             # 页面视图
 │   │   ├── HomeView.vue       # 首页视图
-│   │   ├── ApiDemoView.vue    # API 演示视图
-│   │   ├── GameView.vue       # 游戏演示视图
+│   │   ├── ApiDemoView.vue    # 智能对话视图
+│   │   ├── AIImageView.vue    # 灵感画板 (图像生成)
+│   │   ├── AIAudioView.vue    # 智能语音工坊
+│   │   ├── GameView.vue       # 永恒之刃 RPG
 │   │   ├── ScenarioView.vue   # 第13号列车 (无限流小说)
-│   │   ├── McpAgentView.vue   # MCP 智能体视图
-│   │   ├── AIImageView.vue    # AI 图像生成视图
-│   │   └── PromptLibraryView.vue  # 提示词库视图
-│   ├── services/          # 服务层
-│   │   ├── DeepseekClient.ts  # OpenAI 风格客户端
-│   │   ├── DeepseekAdapter.ts # 适配器风格接口
+│   │   ├── PromptLibraryView.vue  # 提示词工程库
+│   │   └── DocsView.vue       # 开发文档与帮助中心
+│   ├── services/          # 服务层 (API 客户端与推理管线)
+│   │   ├── DeepseekClient.ts      # OpenAI 兼容风格流式客户端
+│   │   ├── siliconFlowClient.ts   # SiliconFlow 图像与语音客户端
 │   │   └── ...
 │   ├── stores/            # Pinia 状态管理
 │   ├── router/            # 路由配置
-│   ├── hooks/             # 自定义 Vue Hooks
+│   ├── composables/       # 自定义 Vue 组合式函数
 │   └── docs/              # 文档文件
 ├── docs/                  # 项目文档
 └── ...

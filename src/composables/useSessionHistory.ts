@@ -5,6 +5,14 @@ export interface Message {
   content: string;
   images?: string[];
   reasoning?: string;
+  generatedImage?: {
+    url: string;
+    prompt: string;
+    model?: string;
+    seed: number | null;
+    imageSize?: string;
+  };
+  isGeneratingImage?: boolean;
   usage?: {
     prompt_tokens: number;
     completion_tokens: number;

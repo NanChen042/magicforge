@@ -1,5 +1,3 @@
-import axios from 'axios'
-
 /**
  * 关键词转换服务
  * 将用户输入的中文描述转换为更精准的AI提示词
@@ -34,9 +32,13 @@ class KeywordTransformService {
     const prompt = this.generateTransformPrompt(inputText, options.mode)
 
     try {
-      const response = await axios.post(
-        this.ensureCorrectApiUrl(options.apiUrl),
-        {
+      const response = await fetch(this.ensureCorrectApiUrl(options.apiUrl), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${options.apiKey}`
+        },
+        body: JSON.stringify({
           model: options.model || 'deepseek-ai/DeepSeek-V3',
           messages: [
             {
@@ -50,20 +52,21 @@ class KeywordTransformService {
           ],
           temperature: 0.7,
           max_tokens: 1000
-        },
-        {
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${options.apiKey}`
-          }
-        }
-      )
+        })
+      })
 
-      const content = response.data.choices[0].message.content
+      if (!response.ok) {
+        const errData = await response.json().catch(() => null)
+        const errMsg = errData?.error?.message || errData?.message || `${response.status} ${response.statusText}`
+        throw new Error(errMsg)
+      }
+
+      const data = await response.json()
+      const content = data.choices?.[0]?.message?.content || ''
       return this.parseTransformResult(inputText, content, options.mode)
     } catch (error: any) {
       console.error('关键词转换失败:', error)
-      throw new Error(`转换失败: ${error.response?.data?.error?.message || error.message}`)
+      throw new Error(`转换失败: ${error.message || '未知错误'}`)
     }
   }
 

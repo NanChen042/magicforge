@@ -21,16 +21,31 @@ export class CheckpointService {
   private static readonly STORAGE_KEY = 'game_checkpoints';
   private static readonly MAX_CHECKPOINTS = 5;
   private static checkpoints: Map<string, Checkpoint> = new Map();
+  private static initialized = false;
+
+  private static ensureInit(): void {
+    if (!this.initialized) {
+      this.init();
+    }
+  }
 
   /**
    * 初始化检查点服务
    */
   public static init(): void {
+    this.initialized = true;
     try {
       const stored = localStorage.getItem(this.STORAGE_KEY);
       if (stored) {
-        const data = JSON.parse(stored);
-        this.checkpoints = new Map(Object.entries(data));
+        const data = JSON.parse(stored) as Record<string, any>;
+        this.checkpoints = new Map(
+          Object.entries(data).map(([id, cp]) => {
+            if (cp?.storyProgress) {
+              cp.storyProgress.flags = new Set(Array.isArray(cp.storyProgress.flags) ? cp.storyProgress.flags : []);
+            }
+            return [id, cp as Checkpoint];
+          })
+        );
 
         // 清理过期的检查点（超过24小时）
         const now = Date.now();
@@ -57,6 +72,7 @@ export class CheckpointService {
     currentScene: GameScene;
     lastChoices: string[];
   }): string {
+    this.ensureInit();
     const checkpointId = `cp_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
     this.checkpoints.set(checkpointId, {
       id: checkpointId,
@@ -72,6 +88,7 @@ export class CheckpointService {
    * 获取检查点
    */
   public static get(checkpointId: string): any {
+    this.ensureInit();
     return this.checkpoints.get(checkpointId);
   }
 
@@ -79,6 +96,7 @@ export class CheckpointService {
    * 获取最近的检查点
    */
   public static getLatest(): Checkpoint | undefined {
+    this.ensureInit();
     const checkpoints = Array.from(this.checkpoints.values())
       .sort((a, b) => b.timestamp - a.timestamp);
     return checkpoints[0];
@@ -88,6 +106,7 @@ export class CheckpointService {
    * 删除检查点
    */
   public static delete(id: string): void {
+    this.ensureInit();
     this.checkpoints.delete(id);
     this.saveToStorage();
   }
@@ -96,6 +115,7 @@ export class CheckpointService {
    * 清理所有检查点
    */
   public static clear(): void {
+    this.ensureInit();
     this.checkpoints.clear();
     this.saveToStorage();
   }
@@ -105,8 +125,21 @@ export class CheckpointService {
    */
   private static saveToStorage(): void {
     try {
-      const data = Object.fromEntries(this.checkpoints);
-      localStorage.setItem(this.STORAGE_KEY, JSON.stringify(data));
+      const serialized: Record<string, any> = {};
+      for (const [id, cp] of this.checkpoints.entries()) {
+        serialized[id] = {
+          ...cp,
+          storyProgress: cp.storyProgress
+            ? {
+                ...cp.storyProgress,
+                flags: cp.storyProgress.flags instanceof Set
+                  ? Array.from(cp.storyProgress.flags)
+                  : cp.storyProgress.flags
+              }
+            : undefined
+        };
+      }
+      localStorage.setItem(this.STORAGE_KEY, JSON.stringify(serialized));
     } catch (error) {
       console.error('保存检查点失败:', error);
     }
@@ -120,17 +153,11 @@ export class CheckpointService {
   }
 
   /**
-   * 生成唯一ID
-   */
-  private static generateId(): string {
-    return Date.now().toString(36) + Math.random().toString(36).substr(2);
-  }
-
-  /**
    * 保存检查点
    * 用于流式处理中保存场景状态
    */
   public static async saveCheckpoint(scene: GameScene): Promise<string> {
+    this.ensureInit();
     const checkpointId = `cp_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
     this.checkpoints.set(checkpointId, {
       id: checkpointId,
@@ -139,7 +166,6 @@ export class CheckpointService {
     });
     this.trimToLimit();
     this.saveToStorage();
-    console.log('已创建检查点:', checkpointId);
     return checkpointId;
   }
 
@@ -148,13 +174,11 @@ export class CheckpointService {
    * 用于流式处理中恢复场景状态
    */
   public static async loadCheckpoint(checkpointId: string): Promise<GameScene | null> {
+    this.ensureInit();
     const checkpoint = this.checkpoints.get(checkpointId);
     if (!checkpoint) {
-      console.log('检查点不存在:', checkpointId);
       return null;
     }
-
-    console.log('已加载检查点:', checkpointId);
     return checkpoint.currentScene || null;
   }
 

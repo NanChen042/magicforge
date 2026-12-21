@@ -1,12 +1,27 @@
+import { copyFileSync, existsSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
 
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
 import AutoImport from 'unplugin-auto-import/vite'
 import Components from 'unplugin-vue-components/vite'
 import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 
+function ghPagesFallbackPlugin(): Plugin {
+  return {
+    name: 'gh-pages-spa-fallback',
+    closeBundle() {
+      const distDir = fileURLToPath(new URL('./dist', import.meta.url))
+      const indexHtml = resolve(distDir, 'index.html')
+      const fallbackHtml = resolve(distDir, '404.html')
+      if (existsSync(indexHtml)) {
+        copyFileSync(indexHtml, fallbackHtml)
+      }
+    },
+  }
+}
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -20,48 +35,60 @@ export default defineConfig({
     Components({
       resolvers: [ElementPlusResolver()],
     }),
+    ghPagesFallbackPlugin(),
   ],
-  server: {
-    proxy: {
-      // 代理字节跳动联网搜索API - 火山引擎格式
-      '/api/agent': {
-        target: 'https://mercury.volcengineapi.com',
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/agent/, ''),
-        secure: true,
-        headers: {
-          'Origin': 'https://mercury.volcengineapi.com'
-        }
-      },
-      // 代理字节跳动豆包API
-      '/api/bytedance': {
-        target: 'https://ark.cn-beijing.volces.com',
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/bytedance/, '/api/v3'),
-        secure: true,
-        headers: {
-          'Origin': 'https://ark.cn-beijing.volces.com'
-        }
-      }
-    }
-  },
   build: {
     rollupOptions: {
       output: {
         manualChunks(id) {
-          // 处理Vue导出辅助文件
-          if (id.includes('plugin-vue:export-helper')) {
-            return 'vue-helper';
-          }
-          // 其他常用模块
-          if (id.includes('node_modules/vue/')) {
+          const normalized = id.replace(/\\/g, '/');
+          // 统一将 Vue 运行时核心与导出辅助文件收拢到 vue chunk，避免 @vue/* 落入 element-plus 产生循环依赖
+          if (
+            normalized.includes('plugin-vue:export-helper') ||
+            normalized.includes('/node_modules/vue/') ||
+            normalized.includes('/node_modules/@vue/') ||
+            normalized.includes('/node_modules/.pnpm/vue@') ||
+            normalized.includes('/node_modules/.pnpm/@vue+')
+          ) {
             return 'vue';
           }
-          if (id.includes('node_modules/vue-router/')) {
+          if (
+            normalized.includes('/node_modules/vue-router/') ||
+            normalized.includes('/node_modules/.pnpm/vue-router@')
+          ) {
             return 'vue-router';
           }
-          if (id.includes('node_modules/pinia/')) {
+          if (
+            normalized.includes('/node_modules/pinia/') ||
+            normalized.includes('/node_modules/.pnpm/pinia@')
+          ) {
             return 'pinia';
+          }
+          if (
+            normalized.includes('/node_modules/element-plus/') ||
+            normalized.includes('/node_modules/@element-plus/') ||
+            normalized.includes('/node_modules/.pnpm/element-plus@') ||
+            normalized.includes('/node_modules/.pnpm/@element-plus+')
+          ) {
+            return 'element-plus';
+          }
+          if (
+            normalized.includes('/node_modules/katex/') ||
+            normalized.includes('/node_modules/.pnpm/katex@')
+          ) {
+            return 'katex';
+          }
+          if (
+            normalized.includes('/node_modules/highlight.js/') ||
+            normalized.includes('/node_modules/.pnpm/highlight.js@')
+          ) {
+            return 'hljs';
+          }
+          if (
+            normalized.includes('/node_modules/markdown-it/') ||
+            normalized.includes('/node_modules/.pnpm/markdown-it@')
+          ) {
+            return 'markdown-it';
           }
         },
         // 简化文件命名

@@ -15,7 +15,7 @@ const props = defineProps<{
   showSwitchFree?: boolean
 }>()
 
-const emit = defineEmits<{
+const emit = defineEmits<{ 
   close: []
   retry: []
   settings: []

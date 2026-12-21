@@ -4,7 +4,7 @@ import { SiliconFlowClient } from './siliconFlowClient'
 export enum ImageSize {
   Square = '1024x1024',
   Portrait = '960x1280',
-  Small = '768x1024',
+  Small = '1024x768',
   Tall = '720x1440',
   Medium = '720x1280',
   Wide = '1536x1024',

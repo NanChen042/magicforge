@@ -12,13 +12,9 @@
     "deploy": "gh-pages -d dist -r https://github.com/NanChen042/magicforge.git -b gh-pages"
   },
   "dependencies": {
-    "@cloudbase/js-sdk": "^2.25.4",
     "@element-plus/icons-vue": "^2.3.2",
-    "@types/katex": "^0.16.8",
-    "@types/markdown-it": "^14.1.2",
-    "axios": "^1.13.2",
+    "@mlc-ai/web-llm": "^0.2.89",
     "element-plus": "^2.12.0",
-    "gh-pages": "^6.3.0",
     "highlight.js": "^11.11.1",
     "katex": "^0.18.4",
     "markdown-it": "^14.1.0",
@@ -30,10 +26,13 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4.1.17",
     "@tsconfig/node18": "^18.2.6",
+    "@types/katex": "^0.16.8",
+    "@types/markdown-it": "^14.1.2",
     "@types/node": "^24.10.2",
     "@vitejs/plugin-vue": "^6.0.2",
     "@vue/tsconfig": "^0.8.1",
     "autoprefixer": "^10.4.22",
+    "gh-pages": "^6.3.0",
     "npm-run-all2": "^8.0.4",
     "postcss": "^8.5.6",
     "tailwindcss": "^4.1.17",

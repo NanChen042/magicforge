@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useGameStore } from '../stores/game'
 import { useApiStore } from '../stores/api'
 
@@ -23,13 +24,11 @@ const props = defineProps({
 // Store
 const gameStore = useGameStore()
 const apiStore = useApiStore()
+const { apiUrl, apiKey, modelName } = storeToRefs(apiStore)
 
 // 基础状态
 const playerName = ref('')
 const showIntro = ref(true)
-const apiUrl = ref(apiStore.apiUrl)
-const apiKey = ref(apiStore.apiKey)
-const modelName = ref(apiStore.modelName)
 const loading = ref(false)
 
 // UI 状态
@@ -107,17 +106,13 @@ const aiErrorMessage = computed(() => gameStore.aiErrorMessage)
 
 // 监听 API 地址变化
 watch(() => props.apiBaseUrl, (newUrl) => {
-  if (newUrl) {
-    apiUrl.value = newUrl
+  if (newUrl && newUrl !== apiStore.apiUrl) {
     apiStore.setApiUrl(newUrl)
   }
 }, { immediate: true })
 
 // 设置模型
 const setModel = (model: string) => {
-  modelName.value = model
-  apiStore.setApiUrl(apiUrl.value)
-  apiStore.setApiKey(apiKey.value)
   apiStore.setModelName(model)
 }
 
@@ -127,9 +122,6 @@ const startGame = async (name: string, trait: string = 'balanced', scriptId?: st
   loading.value = true
 
   try {
-    apiStore.setApiUrl(apiUrl.value)
-    apiStore.setApiKey(apiKey.value)
-    apiStore.setModelName(modelName.value)
     gameStore.setPlayerName(playerName.value)
     showIntro.value = false
     await gameStore.startNewGame(trait, scriptId)
@@ -141,10 +133,11 @@ const startGame = async (name: string, trait: string = 'balanced', scriptId?: st
 }
 
 // 设置流式监听器
+let unsubscribeStreamAction: (() => void) | null = null
 const setupStreamListeners = () => {
   if (streamListenersSet.value) return
 
-  gameStore.$onAction(({ name, args }) => {
+  unsubscribeStreamAction = gameStore.$onAction(({ name, args }) => {
     if (name === 'updateReasoningStream' && args[0]) {
       reasoningContent.value += args[0]
     }
@@ -349,11 +342,18 @@ const setDebugInfo = (scene: any) => {
 
 // 组件挂载
 onMounted(() => {
-  if (props.apiBaseUrl) apiUrl.value = props.apiBaseUrl
-  apiStore.setApiUrl(apiUrl.value)
-  apiStore.setApiKey(apiKey.value)
-  apiStore.setModelName(modelName.value)
+  if (props.apiBaseUrl && props.apiBaseUrl !== apiStore.apiUrl) {
+    apiStore.setApiUrl(props.apiBaseUrl)
+  }
   setupStreamListeners()
+})
+
+onUnmounted(() => {
+  if (unsubscribeStreamAction) {
+    unsubscribeStreamAction()
+    unsubscribeStreamAction = null
+  }
+  streamListenersSet.value = false
 })
 </script>
 

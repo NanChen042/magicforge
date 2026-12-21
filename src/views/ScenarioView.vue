@@ -122,7 +122,14 @@
           <div v-if="enableAI" class="space-y-2">
             <div class="flex items-center justify-between text-xs">
               <span class="font-bold text-zinc-700">推理模型配置</span>
-              <span v-if="!apiStore.apiKey" class="text-[11px] text-amber-600">需在设置中配置 API 密钥</span>
+              <button
+                v-if="!apiStore.apiKey"
+                type="button"
+                @click="apiStore.openSettingsModal()"
+                class="text-[11px] text-amber-600 hover:text-amber-700 underline font-medium cursor-pointer"
+              >
+                未配置 API 密钥（点击配置）
+              </button>
             </div>
 
             <el-select 
@@ -446,8 +453,9 @@
     <!-- ========================================================================= -->
     <el-dialog
       v-model="showCodexModal"
+      align-center
       width="780px"
-      class="custom-preview-dialog !rounded-md !bg-white !p-0 !border !border-zinc-200 !shadow-2xl overflow-hidden"
+      class="custom-preview-dialog"
       :show-close="false"
     >
       <template #header>
@@ -534,8 +542,9 @@
     <!-- ========================================================================= -->
     <el-dialog
       v-model="showScriptWorkshop"
+      align-center
       width="760px"
-      class="custom-preview-dialog !rounded-md !bg-white !p-0 !border !border-zinc-200 !shadow-2xl overflow-hidden"
+      class="custom-preview-dialog"
       :show-close="false"
     >
       <!-- Custom Header -->
@@ -683,7 +692,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, h } from "vue";
+import { ref, computed, watch, nextTick, onMounted, onUnmounted, h } from "vue";
 import { useApiStore } from "@/stores/api";
 import { generateSceneText, type GameContext, type ScenePromptConfig } from "@/services/scenarioAIService";
 import { MODEL_CONFIGS } from "@/constants/modelConfig";
@@ -1289,6 +1298,7 @@ const isResetting = ref(false);
 const isAIGenerating = ref(false);
 const isTyping = ref(false);
 const displayedText = ref("");
+const currentFullText = ref("");
 let typingTimer: number | null = null;
 
 const currentSceneData = computed(() => activeScriptData.value[currentSceneId.value] || activeScriptData.value.start_01);
@@ -1359,7 +1369,8 @@ const handleSkip = () => {
   playClickSfx();
   if (isTyping.value) {
     if (typingTimer) clearInterval(typingTimer);
-    displayedText.value = (currentSceneData.value?.text || "").replace(/<br\s*\/?>/gi, '\n');
+    typingTimer = null;
+    displayedText.value = currentFullText.value || (currentSceneData.value?.text || "").replace(/<br\s*\/?>/gi, '\n');
     isTyping.value = false;
   }
   if (canClickNext.value) {
@@ -1371,6 +1382,7 @@ const handleSkip = () => {
 // Typewriter Effect
 const typeText = (rawFullText: string) => {
   const fullText = (rawFullText || "").replace(/<br\s*\/?>/gi, '\n');
+  currentFullText.value = fullText;
   if (typingTimer) clearInterval(typingTimer);
   if (autoPlayTimer) clearTimeout(autoPlayTimer);
   displayedText.value = "";
@@ -1430,7 +1442,11 @@ const goToScene = async (nextSceneId: string) => {
         apiStore.apiUrl,
         selectedModel.value
       );
-      typeText(generated || scene.text);
+      const finalText = generated || scene.text;
+      if (dialogueHistory.value.length > 0) {
+        dialogueHistory.value[dialogueHistory.value.length - 1].text = finalText.replace(/<br\s*\/?>/gi, '\n');
+      }
+      typeText(finalText);
     } catch {
       typeText(scene.text);
     } finally {
@@ -1453,7 +1469,8 @@ const handleSelect = (option: Option) => {
 const handleBoxClick = () => {
   if (isTyping.value) {
     if (typingTimer) clearInterval(typingTimer);
-    displayedText.value = (currentSceneData.value?.text || "").replace(/<br\s*\/?>/gi, '\n');
+    typingTimer = null;
+    displayedText.value = currentFullText.value || (currentSceneData.value?.text || "").replace(/<br\s*\/?>/gi, '\n');
     isTyping.value = false;
     if (isAutoPlay.value) scheduleAutoNext();
   } else if (canClickNext.value) {
@@ -1505,6 +1522,8 @@ const startGame = () => {
 // =========================================================================
 let coverAnimId: number | null = null;
 let stageAnimId: number | null = null;
+let cleanupCoverCanvas: (() => void) | null = null;
+let cleanupStageCanvas: (() => void) | null = null;
 
 interface PlasmaNode {
   x: number;
@@ -1518,11 +1537,11 @@ interface PlasmaNode {
   maxLife: number;
 }
 
-const initCoverCanvas = () => {
+const initCoverCanvas = (): (() => void) | null => {
   const canvas = coverCanvasRef.value;
-  if (!canvas) return;
+  if (!canvas) return null;
   const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+  if (!ctx) return null;
 
   const dpr = window.devicePixelRatio || 1;
   let w = canvas.parentElement?.clientWidth || window.innerWidth;
@@ -1534,7 +1553,7 @@ const initCoverCanvas = () => {
     h = canvas.parentElement.clientHeight;
     canvas.width = w * dpr;
     canvas.height = h * dpr;
-    ctx.scale(dpr, dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   };
   updateSize();
   window.addEventListener('resize', updateSize);
@@ -1820,16 +1839,20 @@ const initCoverCanvas = () => {
   };
   draw();
 
-  onUnmounted(() => {
+  return () => {
+    if (coverAnimId !== null) {
+      cancelAnimationFrame(coverAnimId);
+      coverAnimId = null;
+    }
     window.removeEventListener('resize', updateSize);
-  });
+  };
 };
 
-const initStageCanvas = () => {
+const initStageCanvas = (): (() => void) | null => {
   const canvas = stageCanvasRef.value;
-  if (!canvas) return;
+  if (!canvas) return null;
   const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+  if (!ctx) return null;
 
   const dpr = window.devicePixelRatio || 1;
   let w = canvas.parentElement?.clientWidth || window.innerWidth;
@@ -1841,7 +1864,7 @@ const initStageCanvas = () => {
     h = canvas.parentElement.clientHeight;
     canvas.width = w * dpr;
     canvas.height = h * dpr;
-    ctx.scale(dpr, dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   };
   updateStageSize();
   window.addEventListener('resize', updateStageSize);
@@ -1876,20 +1899,44 @@ const initStageCanvas = () => {
   };
   drawStage();
 
-  onUnmounted(() => {
+  return () => {
+    if (stageAnimId !== null) {
+      cancelAnimationFrame(stageAnimId);
+      stageAnimId = null;
+    }
     window.removeEventListener('resize', updateStageSize);
-  });
+  };
 };
+
+watch(gameStarted, async (started) => {
+  await nextTick();
+  if (started) {
+    cleanupCoverCanvas?.();
+    cleanupCoverCanvas = null;
+    cleanupStageCanvas?.();
+    cleanupStageCanvas = initStageCanvas();
+  } else {
+    cleanupStageCanvas?.();
+    cleanupStageCanvas = null;
+    cleanupCoverCanvas?.();
+    cleanupCoverCanvas = initCoverCanvas();
+  }
+});
 
 onMounted(() => {
   customScriptJson.value = JSON.stringify(defaultScriptData, null, 2);
-  initCoverCanvas();
-  initStageCanvas();
+  if (!gameStarted.value) {
+    cleanupCoverCanvas = initCoverCanvas();
+  } else {
+    cleanupStageCanvas = initStageCanvas();
+  }
 });
 
 onUnmounted(() => {
-  if (coverAnimId) cancelAnimationFrame(coverAnimId);
-  if (stageAnimId) cancelAnimationFrame(stageAnimId);
+  cleanupCoverCanvas?.();
+  cleanupCoverCanvas = null;
+  cleanupStageCanvas?.();
+  cleanupStageCanvas = null;
   if (typingTimer) clearInterval(typingTimer);
   if (autoPlayTimer) clearTimeout(autoPlayTimer);
 });

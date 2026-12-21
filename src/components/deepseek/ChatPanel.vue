@@ -1,308 +1,453 @@
 <template>
-  <div class="w-full h-full flex flex-col bg-white overflow-hidden min-h-0">
+  <div class="w-full h-full flex flex-col bg-white overflow-hidden min-h-0 relative">
 
-    <!-- 1. 头部：系统配置抽屉唤起按钮 + 模型选择器 + 导出功能 -->
-    <div class="flex flex-col sm:flex-row items-center justify-between px-4 py-2.5 border-b border-zinc-200 bg-white sticky top-0 z-30 shrink-0 gap-2">
-      <div class="flex items-center gap-1.5 w-full sm:w-auto">
-        <!-- 历史边栏视图切换按钮 -->
+    <!-- 1. 极简通透顶栏（模型选择 + 侧栏切换 + 按需滑出参数抽屉） -->
+    <header class="h-13 shrink-0 px-4 sm:px-6 border-b border-slate-100 bg-white/90 backdrop-blur-md flex items-center justify-between gap-2 z-30">
+      <div class="flex items-center gap-1.5 min-w-0">
+        <!-- 展开/收起左侧历史目录（桌面端收起时显示图标按钮） -->
         <button
+          type="button"
           @click="$emit('toggle-sidebar')"
-          class="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer shadow-2xs border"
-          :class="isSidebarVisible ? 'bg-blue-50/80 text-blue-700 border-blue-200 hover:bg-blue-100/70' : 'bg-white text-zinc-700 border-slate-200 hover:bg-slate-50 hover:text-blue-600 hover:border-blue-200'"
-          :title="isSidebarVisible ? '收起历史对话' : '展开历史对话'"
+          class="hidden xl:inline-flex items-center justify-center w-8 h-8 rounded-lg transition-colors cursor-pointer shrink-0"
+          :class="isSidebarVisible ? 'text-blue-600 bg-blue-50/70' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'"
+          :title="isSidebarVisible ? '收起历史会话' : '展开历史会话'"
+          aria-label="切换历史会话侧栏"
         >
-          <!-- 侧边栏分栏视图图标 (Sidebar Layout View Icon) -->
-          <svg class="h-3.5 w-3.5 shrink-0" :class="isSidebarVisible ? 'text-blue-600' : 'text-zinc-500'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
-            <line x1="9" y1="3" x2="9" y2="21"/>
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+            <line x1="9" y1="3" x2="9" y2="21" />
           </svg>
-          <span class="hidden sm:inline">历史对话</span>
         </button>
 
-        <!-- 模型配置面板视图切换按钮 -->
+        <!-- 侧栏收起时提供快速新建对话入口 -->
         <button
-          @click="$emit('open-settings')"
-          class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer shadow-2xs border"
-          :class="isDesktopConfigVisible ? 'bg-blue-50/80 text-blue-700 border-blue-200 hover:bg-blue-100/70' : 'bg-white text-zinc-700 border-slate-200 hover:bg-slate-50 hover:text-blue-600 hover:border-blue-200'"
-          :title="isDesktopConfigVisible ? '收起模型配置' : '展开模型配置'"
+          v-if="!isSidebarVisible"
+          type="button"
+          @click="$emit('create-new')"
+          class="hidden xl:inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50/60 transition-colors cursor-pointer shrink-0"
+          title="开启新对话"
+          aria-label="开启新对话"
         >
-          <!-- 面板参数视图图标 (Control Panel View Icon) -->
-          <svg class="h-3.5 w-3.5 shrink-0" :class="isDesktopConfigVisible ? 'text-blue-600' : 'text-zinc-500'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
-            <line x1="15" y1="3" x2="15" y2="21"/>
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
           </svg>
-          <span class="hidden sm:inline">模型配置</span>
         </button>
 
-        <div class="h-4 w-[1px] bg-zinc-200 mx-1"></div>
-
-        <!-- 现代化模型选择器组件 (Categorized, Searchable, Rich Metadata) -->
+        <!-- 模型选择器（云端 / 本地服务 / 浏览器离线三轨） -->
         <ModelSelector
           :model-value="modelName || ''"
+          :active-provider="activeProvider"
           :available-models="availableModels || []"
           :loading="modelsLoading"
           :error="modelLoadError"
+          :ollama-models="ollamaModels"
+          :ollama-status="ollamaStatus"
+          :ollama-error="ollamaError"
+          :lm-studio-models="lmStudioModels"
+          :lm-studio-status="lmStudioStatus"
+          :lm-studio-error="lmStudioError"
+          :pull-state="pullState"
+          :web-llm-models="webLlmModels"
+          :web-gpu-supported="webGpuSupported"
+          :web-llm-loaded-id="webLlmLoadedId"
+          :web-llm-loading-id="webLlmLoadingId"
+          :web-llm-load-progress="webLlmLoadProgress"
+          :web-llm-load-text="webLlmLoadText"
+          :web-llm-load-error="webLlmLoadError"
+          :web-llm-cached-ids="webLlmCachedIds"
           @update:model-value="$emit('update:modelName', $event)"
+          @select-model="$emit('select-model', $event)"
           @refresh-models="$emit('refresh-models')"
+          @refresh-local="$emit('refresh-local')"
+          @pull-ollama="$emit('pull-ollama', $event)"
+          @cancel-pull-ollama="$emit('cancel-pull-ollama')"
+          @delete-ollama="$emit('delete-ollama', $event)"
+          @open-local-config="$emit('open-local-config')"
+          @open-cloud-config="$emit('open-cloud-config')"
+          @check-webllm-cache="$emit('check-webllm-cache')"
+          @load-webllm="$emit('load-webllm', $event)"
+          @delete-webllm-cache="$emit('delete-webllm-cache', $event)"
         />
       </div>
 
-      <!-- 右侧操作区：导出与生成状态 -->
-      <div class="flex items-center gap-2">
-        <!-- 导出对话记录 -->
+      <!-- 右侧操作区：流式态指示 + 导出 + 右侧抽屉参数调节 -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <div v-if="isProcessing" class="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-md bg-blue-50/70 text-blue-600 mr-1">
+          <AgentVisualizer variant="bar" state="thinking" size="sm" />
+          <span class="text-[11px] font-medium">正在输出</span>
+        </div>
+
         <el-dropdown v-if="conversationHistory.length > 0" trigger="click" @command="handleExport">
-          <button 
-            class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-zinc-600 bg-white hover:bg-slate-50 border border-slate-200 rounded-md transition-colors cursor-pointer shadow-2xs"
+          <button
+            type="button"
+            class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-medium text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
             title="导出对话记录"
           >
-            <svg class="w-3.5 h-3.5 text-zinc-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
             </svg>
-            <span class="hidden sm:inline">导出对话</span>
+            <span class="hidden sm:inline">导出</span>
           </button>
           <template #dropdown>
             <el-dropdown-menu class="p-1 min-w-[150px]">
-              <el-dropdown-item command="markdown" class="text-xs">
-                <span>导出为 Markdown (.md)</span>
-              </el-dropdown-item>
-              <el-dropdown-item command="json" class="text-xs">
-                <span>导出为 JSON (.json)</span>
-              </el-dropdown-item>
-              <el-dropdown-item command="text" class="text-xs">
-                <span>复制纯文本内容</span>
-              </el-dropdown-item>
+              <el-dropdown-item command="markdown" class="text-xs">导出为 Markdown (.md)</el-dropdown-item>
+              <el-dropdown-item command="json" class="text-xs">导出为 JSON (.json)</el-dropdown-item>
+              <el-dropdown-item command="text" class="text-xs">复制纯文本内容</el-dropdown-item>
             </el-dropdown-menu>
           </template>
         </el-dropdown>
 
-        <div v-if="isProcessing" class="flex items-center gap-3 w-full sm:w-auto justify-end">
-          <span class="text-[10px] font-mono font-medium text-zinc-400 uppercase tracking-widest animate-pulse">
-            生成中... {{ streamProgress }}%
-          </span>
-          <div class="w-24 h-1.5 bg-zinc-100 rounded-full overflow-hidden">
-            <div class="h-full bg-blue-600 rounded-full transition-all duration-300 ease-out" :style="{ width: streamProgress + '%' }"></div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 2. 主内容区域 -->
-    <div class="flex-1 overflow-hidden relative">
-      <!-- 对话内容 -->
-      <div class="chat-container h-full relative bg-white" ref="chatContainerRef" @scroll="handleScroll">
-        
-        <div class="relative z-10 min-h-full flex flex-col p-4 sm:p-6">
-          <!-- 思考状态提示 -->
-          <transition enter-active-class="transition duration-300 ease-out" enter-from-class="opacity-0 -translate-y-2" enter-to-class="opacity-100 translate-y-0" leave-active-class="transition duration-200 ease-in" leave-from-class="opacity-100 translate-y-0" leave-to-class="opacity-0 -translate-y-2">
-            <div v-if="isThinking" class="sticky top-0 z-20 mb-8 mx-auto max-w-fit">
-              <div class="relative overflow-hidden flex items-center gap-3 px-4 py-2 bg-white rounded-sm border border-zinc-200 shadow-sm ring-1 ring-zinc-900/5">
-                <div class="absolute inset-0 bg-gradient-to-r from-transparent via-zinc-100/50 to-transparent -translate-x-full animate-[shimmer_2s_infinite]"></div>
-                <div class="relative flex items-center gap-2.5">
-                  <div class="flex h-2.5 w-2.5">
-                    <span class="animate-ping absolute inline-flex h-2.5 w-2.5 rounded-full bg-blue-400 opacity-75"></span>
-                    <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-blue-600"></span>
-                  </div>
-                  <span class="text-[10px] font-bold text-blue-700 tracking-wide leading-none">AI 正在处理</span>
-                </div>
-              </div>
-            </div>
-          </transition>
-
-          <!-- 消息列表 -->
-          <div class="flex-1 space-y-2">
-            <MessageItem 
-              v-for="(item, index) in conversationHistory" 
-              :key="index" 
-              :message="item" 
-              :index="index" 
-              :isLast="index === conversationHistory.length - 1" 
-              :isThinking="isThinking" 
-              :isProcessing="isProcessing"
-              :isStopped="isLastMessageStopped"
-              :reasoning="index === conversationHistory.length - 1 && item.role === 'assistant' ? (reasoningContent || item.reasoning) : item.reasoning"
-              :isReasoningModel="showReasoningTab"
-              @regenerate="$emit('regenerate')"
-              @open-settings="$emit('open-settings')"
-              @switch-free-model="$emit('switch-free-model')"
-            />
-            
-            <!-- 后续问题推荐 -->
-            <FollowUpSuggestions
-              :suggestions="followUpSuggestions || []"
-              :isLoading="isLoadingFollowUp || false"
-              :show="showFollowUp || false"
-              @select="$emit('select-follow-up', $event)"
-              @refresh="$emit('refresh-follow-up')"
-            />
-          </div>
-
-          <!-- 空状态 -->
-          <div v-if="conversationHistory.length === 0" class="flex-1 flex flex-col justify-center">
-            <EmptyState 
-              :hotTopics="hotTopics" 
-              :isLoadingTopics="isLoadingTopics" 
-              @select-question="$emit('select-question', $event)" 
-              @refresh-topics="$emit('refresh-topics')" 
-            />
-          </div>
-        </div>
-      </div>
-
-      <!-- 回到底部悬浮按钮 -->
-      <transition enter-active-class="transition duration-200 ease-out" enter-from-class="opacity-0 translate-y-2" enter-to-class="opacity-100 translate-y-0" leave-active-class="transition duration-150 ease-in" leave-from-class="opacity-100 translate-y-0" leave-to-class="opacity-0 translate-y-2">
+        <!-- 按需展开右侧参数调节抽屉 -->
         <button
-          v-if="showScrollToBottom"
-          @click="scrollToBottom"
-          class="absolute bottom-6 right-6 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-white text-zinc-600 shadow-md border border-zinc-200/80 hover:text-blue-600 hover:border-blue-200 transition-all cursor-pointer group"
-          title="回到底部"
+          type="button"
+          @click="$emit('open-settings')"
+          @mouseenter="settingsHovered = true"
+          @mouseleave="settingsHovered = false"
+          class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-medium transition-colors cursor-pointer"
+          :class="isDesktopConfigVisible ? 'bg-blue-50 text-blue-600' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'"
+          title="模型与采样参数调节"
         >
-          <svg class="h-4 w-4 transition-transform group-hover:translate-y-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
-          </svg>
+          <AnimateIcon
+            name="sliders"
+            :active="Boolean(isDesktopConfigVisible) || settingsHovered"
+            class="w-3.5 h-3.5"
+          />
+          <span class="hidden sm:inline">参数调节</span>
         </button>
-      </transition>
+      </div>
+    </header>
+
+    <!-- 浏览器离线模型加载进度条（关闭下拉后仍可实时查看） -->
+    <div
+      v-if="webLlmLoadingId"
+      class="shrink-0 px-4 sm:px-6 py-2 bg-indigo-50/90 border-b border-indigo-100 flex items-center gap-3 z-20"
+    >
+      <div class="w-3.5 h-3.5 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin shrink-0" />
+      <div class="min-w-0 flex-1 space-y-1">
+        <div class="flex items-center justify-between text-[11px] text-indigo-900 gap-2">
+          <span class="truncate font-medium">正在加载浏览器离线模型 {{ webLlmLoadingId }}</span>
+          <span class="font-mono font-semibold shrink-0">{{ webLlmLoadProgress }}%</span>
+        </div>
+        <div class="w-full h-1 rounded-full bg-indigo-100 overflow-hidden">
+          <div
+            class="h-full rounded-full bg-indigo-600 transition-all duration-200"
+            :style="{ width: `${webLlmLoadProgress}%` }"
+          />
+        </div>
+      </div>
     </div>
 
-    <!-- 3. 底部输入区域 -->
-    <div class="p-4 sm:p-6 bg-white/80 backdrop-blur-md border-t border-zinc-100 shrink-0 z-20">
-      <div class="max-w-4xl mx-auto">
-        
-        <!-- 上传的图片预览栏 -->
-        <div v-if="uploadedImages && uploadedImages.length > 0" class="mb-3 flex flex-wrap gap-2 p-2 bg-zinc-50 rounded-lg border border-zinc-200">
-          <div 
-            v-for="(img, idx) in uploadedImages" 
-            :key="idx"
-            class="relative group w-16 h-16 rounded-md overflow-hidden border border-zinc-300 bg-white shadow-2xs"
-          >
-            <img :src="img.preview" :alt="img.file.name" class="w-full h-full object-cover" />
-            <button
-              type="button"
-              @click="$emit('remove-image', idx)"
-              class="absolute top-0.5 right-0.5 w-4 h-4 bg-zinc-900/80 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer hover:bg-red-600"
-              title="删除图片"
-            >
-              <svg class="w-2.5 h-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-          </div>
-          <span class="self-center text-xs text-zinc-400 ml-1">{{ uploadedImages.length }}/4 张图片</span>
-        </div>
+    <!-- 2. 主内容区：空态垂直居中创作流 / 对话态顶部滚动流 + 底部悬浮输入台 -->
+    <div
+      class="flex-1 min-h-0 flex flex-col relative"
+      :class="conversationHistory.length === 0 ? 'justify-center overflow-y-auto px-4 sm:px-6 py-8 custom-scrollbar' : ''"
+    >
+      <!-- 空状态欢迎语（仅居中态显示在输入框正上方） -->
+      <div
+        v-if="conversationHistory.length === 0"
+        class="max-w-3xl w-full mx-auto mb-6 text-center flex flex-col items-center space-y-3"
+      >
+        <AgentVisualizer variant="aura" state="idle" size="md" />
+        <h1 class="text-2xl sm:text-[28px] font-semibold text-slate-900 tracking-tight">
+          今天想一起创作什么？
+        </h1>
+        <p class="text-xs sm:text-sm text-slate-400">
+          支持深度思考推理、对话内直接生成画作，以及语音实时录入与朗读
+        </p>
+      </div>
 
-        <div class="relative rounded-2xl border border-zinc-200/90 bg-white shadow-xs transition-all duration-200 focus-within:border-blue-500 focus-within:shadow-sm focus-within:ring-1 focus-within:ring-blue-500/15">
-          
-          <!-- 隐藏的文件上传 input -->
-          <input 
-            type="file" 
-            ref="fileInputRef" 
-            accept="image/*" 
-            multiple 
-            class="hidden" 
-            @change="handleFileInputChange"
+      <!-- 已有消息流（可滚动阅读区） -->
+      <div
+        v-else
+        ref="chatContainerRef"
+        @scroll="handleScroll"
+        class="chat-container flex-1 min-h-0 px-4 sm:px-6 pt-6 pb-4 relative"
+      >
+        <div class="max-w-3xl mx-auto space-y-2">
+          <MessageItem
+            v-for="(item, index) in conversationHistory"
+            :key="index"
+            :message="item"
+            :index="index"
+            :isLast="index === conversationHistory.length - 1"
+            :isThinking="isThinking"
+            :isProcessing="isProcessing"
+            :isStopped="isLastMessageStopped"
+            :reasoning="index === conversationHistory.length - 1 && item.role === 'assistant' ? (reasoningContent || item.reasoning) : item.reasoning"
+            :isReasoningModel="showReasoningTab"
+            :speakingIndex="speakingMessageIndex"
+            :ttsLoadingIndex="ttsLoadingIndex"
+            @regenerate="$emit('regenerate')"
+            @open-settings="$emit('open-settings')"
+            @switch-free-model="$emit('switch-free-model')"
+            @speak-message="(idx, text) => $emit('speak-message', idx, text)"
+            @open-in-canvas="$emit('open-in-canvas', $event)"
           />
 
-          <!-- 文本输入框 -->
-          <textarea
-            id="message-input"
-            ref="inputRef"
-            :value="userInput"
-            @input="handleInput"
-            @keydown.enter.exact.prevent="handleEnter"
-            @keydown.enter.shift.exact="handleShiftEnter"
-            rows="3"
-            placeholder="输入消息，Enter 发送，Shift + Enter 换行..."
-            class="w-full resize-none border-0 bg-transparent px-4 pt-3.5 pb-14 text-sm leading-relaxed text-zinc-900 placeholder-zinc-400 focus:outline-hidden focus:ring-0 font-sans"
-          ></textarea>
-
-          <!-- 底部工具栏 -->
-          <div class="absolute bottom-2.5 left-3 right-3 flex items-center justify-between pointer-events-none">
-            <div class="flex items-center gap-1.5 pointer-events-auto">
-              <!-- 深度思考 (R1) 快捷开关 (DeepSeek 官方风格) -->
-              <button
-                type="button"
-                @click="toggleReasoningMode"
-                class="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-all cursor-pointer select-none"
-                :class="showReasoningTab
-                  ? 'bg-blue-50 text-blue-600 border border-blue-200 shadow-2xs font-semibold'
-                  : 'bg-zinc-50 hover:bg-zinc-100 text-zinc-600 border border-zinc-200/80'"
-                :title="showReasoningTab ? '深度思考 (R1) 已开启：将展现完整思维链' : '点击开启深度思考 (R1) 推理模式'"
-              >
-                <svg class="w-3.5 h-3.5" :class="showReasoningTab ? 'text-blue-600' : 'text-zinc-500'" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
-                </svg>
-                <span>深度思考 (R1)</span>
-              </button>
-
-              <!-- 图片上传/识图按钮 -->
-              <button
-                type="button"
-                @click="triggerImageUpload"
-                class="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 transition-colors cursor-pointer"
-                title="上传图片（支持多模态视觉模型）"
-              >
-                <svg class="w-3.5 h-3.5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                </svg>
-                <span class="hidden sm:inline">识图</span>
-              </button>
-
-              <!-- 优化提示词 -->
-              <button
-                type="button"
-                @click="$emit('optimize')"
-                :disabled="isTransforming || !userInput.trim()"
-                class="flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 rounded-lg transition-colors disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
-                title="优化/扩展当前提示词"
-              >
-                <svg v-if="!isTransforming" class="w-3.5 h-3.5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
-                </svg>
-                <div v-else class="w-3 h-3 border-2 border-zinc-400 border-t-transparent rounded-full animate-spin"></div>
-                <span class="hidden sm:inline">优化</span>
-              </button>
-
-              <!-- 清空历史 -->
-              <button
-                v-if="conversationHistory.length > 0"
-                type="button"
-                @click="$emit('clear')"
-                class="flex items-center gap-1 px-2.5 py-1 text-xs text-zinc-400 hover:text-zinc-600 hover:bg-zinc-100 rounded-lg transition-colors cursor-pointer"
-                title="清空当前对话"
-              >
-                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                </svg>
-                <span class="hidden sm:inline">清空</span>
-              </button>
-            </div>
-
-            <!-- 发送/停止按钮 -->
-            <div class="pointer-events-auto">
-              <button
-                v-if="isProcessing"
-                @click="$emit('stop')"
-                class="flex items-center justify-center w-8 h-8 rounded-xl bg-zinc-900 text-white hover:bg-zinc-800 transition-all cursor-pointer shadow-sm active:scale-95"
-                title="停止生成"
-              >
-                <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor">
-                  <rect x="6" y="6" width="12" height="12" rx="2" ry="2"></rect>
-                </svg>
-              </button>
-              <button
-                v-else
-                @click="$emit('send')"
-                :disabled="!userInput.trim()"
-                class="flex items-center justify-center w-8 h-8 rounded-xl bg-blue-600 text-white hover:bg-blue-700 active:scale-95 transition-all disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer shadow-sm"
-              >
-                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5l7 7-7 7" />
-                </svg>
-              </button>
-            </div>
-          </div>
+          <FollowUpSuggestions
+            :suggestions="followUpSuggestions || []"
+            :isLoading="isLoadingFollowUp || false"
+            :show="showFollowUp || false"
+            @select="$emit('select-follow-up', $event)"
+            @refresh="$emit('refresh-follow-up')"
+          />
         </div>
 
-        <p class="text-center mt-3 text-[10px] text-zinc-400 tracking-wide font-light">内容由人工智能生成，可能不完全准确，仅供参考。</p>
+        <!-- 回到底部悬浮按钮 -->
+        <transition
+          enter-active-class="transition duration-200 ease-out"
+          enter-from-class="opacity-0 translate-y-2"
+          enter-to-class="opacity-100 translate-y-0"
+          leave-active-class="transition duration-150 ease-in"
+          leave-from-class="opacity-100 translate-y-0"
+          leave-to-class="opacity-0 translate-y-2"
+        >
+          <button
+            v-if="showScrollToBottom"
+            @click="scrollToBottom"
+            class="fixed bottom-36 right-8 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-white text-slate-600 shadow-md border border-slate-200/80 hover:text-blue-600 hover:border-blue-200 transition-all cursor-pointer"
+            title="回到底部"
+          >
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+            </svg>
+          </button>
+        </transition>
+      </div>
+
+      <!-- 3. 悬浮三合一多模态输入框（空态居于屏幕视觉中心，对话态停靠底部无分割线渐隐） -->
+      <div
+        :class="conversationHistory.length === 0
+          ? 'max-w-3xl w-full mx-auto'
+          : 'shrink-0 px-4 sm:px-6 pt-2 pb-4 bg-gradient-to-t from-white via-white/95 to-transparent relative z-20'"
+      >
+        <div class="max-w-3xl mx-auto">
+
+          <!-- 上传的图片预览栏 -->
+          <div v-if="uploadedImages && uploadedImages.length > 0" class="mb-2.5 flex flex-wrap gap-2 p-2 bg-slate-50 rounded-xl border border-slate-200/80">
+            <div
+              v-for="(img, idx) in uploadedImages"
+              :key="idx"
+              class="relative group w-14 h-14 rounded-lg overflow-hidden border border-slate-200 bg-white shadow-2xs"
+            >
+              <img :src="img.preview" :alt="img.file.name" class="w-full h-full object-cover" />
+              <button
+                type="button"
+                @click="$emit('remove-image', idx)"
+                class="absolute top-0.5 right-0.5 w-4 h-4 bg-slate-900/80 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer hover:bg-rose-600"
+                title="删除图片"
+              >
+                <svg class="w-2.5 h-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            <span class="self-center text-xs text-slate-400 ml-1">{{ uploadedImages.length }}/4 张</span>
+          </div>
+
+          <div class="relative rounded-2xl border border-slate-200/90 bg-white shadow-[0_12px_36px_-16px_rgba(15,23,42,0.12)] transition-all duration-200 focus-within:border-blue-500/80 focus-within:shadow-[0_16px_42px_-16px_rgba(37,99,235,0.16)]">
+            <input
+              type="file"
+              ref="fileInputRef"
+              accept="image/*"
+              multiple
+              class="hidden"
+              @change="handleFileInputChange"
+            />
+
+            <textarea
+              id="message-input"
+              ref="inputRef"
+              :value="userInput"
+              @input="handleInput"
+              @keydown.enter.exact.prevent="handleEnter"
+              @keydown.enter.shift.exact="handleShiftEnter"
+              :rows="conversationHistory.length === 0 ? 3 : 2"
+              :placeholder="composerMode === 'image' ? '描述想生成的画面，Enter 直接在对话中出图...' : '输入问题、粘贴代码或点击右下角麦克风说话（Enter 发送）...'"
+              class="w-full resize-none border-0 bg-transparent px-4 pt-3.5 pb-13 text-sm sm:text-[15px] leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-0 font-sans"
+            />
+
+            <!-- 悬浮控台内部工具条 -->
+            <div class="absolute bottom-2.5 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
+              <div class="flex flex-wrap items-center gap-1.5 pointer-events-auto">
+                <!-- 深度思考 -->
+                <button
+                  type="button"
+                  @click="handleToggleReasoning"
+                  class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer select-none border"
+                  :class="composerMode === 'chat' && showReasoningTab
+                    ? 'bg-blue-50 text-blue-600 border-blue-200 shadow-2xs font-semibold'
+                    : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200/80'"
+                  :title="showReasoningTab ? '深度思考 (R1) 已开启' : '点击开启深度思考 (R1)'"
+                >
+                  <svg class="w-3.5 h-3.5" :class="composerMode === 'chat' && showReasoningTab ? 'text-blue-600' : 'text-slate-500'" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                  </svg>
+                  <span>深度思考</span>
+                </button>
+
+                <!-- 对话内画图 -->
+                <button
+                  type="button"
+                  @click="toggleImageMode"
+                  class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer select-none border"
+                  :class="composerMode === 'image'
+                    ? 'bg-blue-50 text-blue-600 border-blue-200 shadow-2xs font-semibold'
+                    : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200/80'"
+                  title="开启后直接在对话流中生成画作"
+                >
+                  <svg class="w-3.5 h-3.5" :class="composerMode === 'image' ? 'text-blue-600' : 'text-slate-500'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                    <circle cx="8.5" cy="8.5" r="1.5" />
+                    <polyline points="21 15 16 10 5 21" />
+                  </svg>
+                  <span>画图</span>
+                </button>
+
+                <!-- 画图比例紧凑选择 -->
+                <div
+                  v-if="composerMode === 'image'"
+                  class="hidden sm:inline-flex items-center p-0.5 rounded-lg bg-slate-100 border border-slate-200/70"
+                >
+                  <button
+                    v-for="opt in quickImageRatios"
+                    :key="opt.value"
+                    type="button"
+                    @click="$emit('update:chatImageSize', opt.value)"
+                    class="px-2 py-0.5 rounded-md text-[10px] font-mono transition-colors cursor-pointer"
+                    :class="chatImageSize === opt.value ? 'bg-white text-blue-600 font-semibold shadow-2xs' : 'text-slate-500 hover:text-slate-800'"
+                  >
+                    {{ opt.label }}
+                  </button>
+                </div>
+
+                <!-- 识图上传 -->
+                <button
+                  v-if="composerMode === 'chat'"
+                  type="button"
+                  @click="triggerImageUpload"
+                  class="flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer"
+                  :class="supportsVision
+                    ? 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                    : 'text-slate-400 opacity-60 hover:bg-slate-50'"
+                  :title="supportsVision ? '上传图片（当前视觉模型支持识图）' : '当前模型不支持视觉识图'"
+                >
+                  <svg class="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                  <span class="hidden sm:inline">识图</span>
+                </button>
+
+                <!-- 提示词润色 -->
+                <button
+                  type="button"
+                  @click="$emit('optimize')"
+                  :disabled="isTransforming || !userInput.trim()"
+                  class="flex items-center gap-1 px-2 py-1 text-xs font-medium text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                  title="优化/扩展当前提示词"
+                >
+                  <svg v-if="!isTransforming" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                  </svg>
+                  <div v-else class="w-3 h-3 border-2 border-slate-400 border-t-transparent rounded-full animate-spin"></div>
+                  <span class="hidden sm:inline">润色</span>
+                </button>
+
+                <!-- 清空 -->
+                <button
+                  v-if="conversationHistory.length > 0"
+                  type="button"
+                  @click="$emit('clear')"
+                  class="flex items-center gap-1 px-2 py-1 text-xs text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                  title="清空当前对话"
+                >
+                  <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  </svg>
+                  <span class="hidden sm:inline">清空</span>
+                </button>
+              </div>
+
+              <!-- 语音录入 + 发送/停止按钮 -->
+              <div class="pointer-events-auto flex items-center gap-1.5">
+                <button
+                  type="button"
+                  @click="$emit('toggle-voice-input')"
+                  :disabled="isVoiceTranscribing || isProcessing"
+                  class="inline-flex items-center justify-center gap-1.5 h-8 px-2.5 rounded-lg border text-xs font-medium transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  :class="isVoiceRecording
+                    ? 'bg-rose-50 border-rose-200 text-rose-600 shadow-2xs'
+                    : 'bg-white border-slate-200/85 text-slate-600 hover:text-blue-600 hover:border-blue-200 hover:bg-blue-50/40'"
+                  :title="isVoiceRecording ? '点击停止并识别语音' : '点击开始语音输入'"
+                >
+                  <span
+                    v-if="isVoiceTranscribing"
+                    class="w-3.5 h-3.5 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"
+                  />
+                  <AgentVisualizer
+                    v-else-if="isVoiceRecording"
+                    variant="bar"
+                    state="listening"
+                    size="sm"
+                  />
+                  <svg v-else class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                    <line x1="12" y1="19" x2="12" y2="23" />
+                    <line x1="8" y1="23" x2="16" y2="23" />
+                  </svg>
+                  <span v-if="isVoiceRecording" class="text-[11px] font-semibold">停止</span>
+                  <span v-else-if="isVoiceTranscribing" class="text-[11px]">识别中</span>
+                </button>
+
+                <button
+                  v-if="isProcessing"
+                  type="button"
+                  @click="$emit('stop')"
+                  class="flex items-center justify-center w-8 h-8 rounded-lg bg-slate-900 text-white hover:bg-slate-800 transition-all cursor-pointer shadow-sm active:scale-95"
+                  title="停止生成"
+                >
+                  <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor">
+                    <rect x="6" y="6" width="12" height="12" rx="2" ry="2"></rect>
+                  </svg>
+                </button>
+                <button
+                  v-else
+                  type="button"
+                  @click="$emit('send')"
+                  :disabled="!userInput.trim()"
+                  class="flex items-center justify-center w-8 h-8 rounded-lg bg-blue-600 text-white hover:bg-blue-700 active:scale-95 transition-all disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer shadow-sm"
+                  :title="composerMode === 'image' ? '生成图像 (Enter)' : '发送消息 (Enter)'"
+                >
+                  <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5l7 7-7 7" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <p
+            v-if="conversationHistory.length > 0"
+            class="text-center mt-2 text-[10px] text-slate-400 tracking-wide"
+          >
+            内容由人工智能生成，仅供参考。
+          </p>
+        </div>
+      </div>
+
+      <!-- 空状态下方推荐灵感芯片与热门话题 -->
+      <div
+        v-if="conversationHistory.length === 0"
+        class="max-w-3xl w-full mx-auto mt-5"
+      >
+        <EmptyState
+          :hotTopics="hotTopics"
+          :isLoadingTopics="isLoadingTopics"
+          @select-question="$emit('select-question', $event)"
+          @refresh-topics="$emit('refresh-topics')"
+          @select-mode="handleEmptyModeSelect"
+        />
       </div>
     </div>
   </div>
@@ -315,13 +460,27 @@ import MessageItem from './chat/MessageItem.vue';
 import EmptyState from './chat/EmptyState.vue';
 import FollowUpSuggestions from './chat/FollowUpSuggestions.vue';
 import ModelSelector from './ModelSelector.vue';
-import { getModelConfig } from '@/constants/modelConfig';
+import AgentVisualizer from '@/components/ui/AgentVisualizer.vue';
+import AnimateIcon from '@/components/ui/AnimateIcon.vue';
+import type { ChatProvider } from '@/constants/modelConfig';
+import type { LocalModelInfo, LocalServiceStatus, PullProgressState } from '@/services/localModelService';
+import type { WebLlmModelOption } from '@/services/webLlmService';
+
+interface GeneratedImageArtifact {
+  url: string;
+  prompt: string;
+  model?: string;
+  seed: number | null;
+  imageSize?: string;
+}
 
 interface Message {
   role: string;
   content: string;
   reasoning?: string;
   images?: string[];
+  generatedImage?: GeneratedImageArtifact;
+  isGeneratingImage?: boolean;
   usage?: {
     prompt_tokens: number;
     completion_tokens: number;
@@ -344,6 +503,7 @@ interface SiliconFlowModel {
 
 const props = defineProps<{
   modelName?: string;
+  activeProvider?: ChatProvider;
   conversationHistory: Message[];
   reasoningContent: string;
   isProcessing: boolean;
@@ -367,13 +527,38 @@ const props = defineProps<{
   availableModels?: SiliconFlowModel[];
   modelsLoading?: boolean;
   modelLoadError?: string;
+  ollamaModels?: LocalModelInfo[];
+  ollamaStatus?: LocalServiceStatus;
+  ollamaError?: string;
+  lmStudioModels?: LocalModelInfo[];
+  lmStudioStatus?: LocalServiceStatus;
+  lmStudioError?: string;
+  pullState?: PullProgressState;
+  webLlmModels?: WebLlmModelOption[];
+  webGpuSupported?: boolean;
+  webLlmLoadedId?: string | null;
+  webLlmLoadingId?: string | null;
+  webLlmLoadProgress?: number;
+  webLlmLoadText?: string;
+  webLlmLoadError?: string;
+  webLlmCachedIds?: string[];
+  composerMode?: 'chat' | 'image';
+  chatImageSize?: string;
+  isVoiceRecording?: boolean;
+  isVoiceTranscribing?: boolean;
+  speakingMessageIndex?: number | null;
+  ttsLoadingIndex?: number | null;
 }>();
 
 const emit = defineEmits<{
   'open-settings': [];
   'toggle-sidebar': [];
+  'create-new': [];
   'update:userInput': [value: string];
   'update:modelName': [value: string];
+  'select-model': [payload: { modelId: string; provider: ChatProvider }];
+  'update:composerMode': [mode: 'chat' | 'image'];
+  'update:chatImageSize': [size: string];
   'send': [];
   'regenerate': [];
   'clear': [];
@@ -387,30 +572,107 @@ const emit = defineEmits<{
   'upload-images': [files: File[]];
   'remove-image': [index: number];
   'refresh-models': [];
+  'refresh-local': [];
+  'pull-ollama': [modelName: string];
+  'cancel-pull-ollama': [];
+  'delete-ollama': [modelName: string];
+  'open-local-config': [];
+  'open-cloud-config': [];
+  'check-webllm-cache': [];
+  'load-webllm': [modelId: string];
+  'delete-webllm-cache': [modelId: string];
   'switch-free-model': [];
+  'toggle-voice-input': [];
+  'speak-message': [index: number, content: string];
+  'open-in-canvas': [payload: GeneratedImageArtifact];
 }>();
 
-const currentModelConfig = computed(() => {
-  return props.modelName ? getModelConfig(props.modelName) : undefined;
-});
+const settingsHovered = ref(false);
+
+const quickImageRatios = [
+  { label: '1:1', value: '1024x1024' },
+  { label: '16:9', value: '2048x1152' },
+  { label: '3:4', value: '960x1280' },
+];
 
 const toggleReasoningMode = () => {
+  const provider = props.activeProvider || 'cloud';
+
+  if (provider === 'webllm') {
+    if (props.showReasoningTab) {
+      const target = 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC';
+      emit('select-model', { modelId: target, provider: 'webllm' });
+      ElMessage({ type: 'info', message: '已切换为浏览器离线轻量对话模型' });
+    } else {
+      const target = 'Qwen3-1.7B-q4f16_1-MLC';
+      emit('select-model', { modelId: target, provider: 'webllm' });
+      ElMessage({ type: 'success', message: '已切换为浏览器离线思考模型 (Qwen3 1.7B)' });
+    }
+    return;
+  }
+
+  if (provider === 'ollama' || provider === 'lmstudio') {
+    const localPool = provider === 'ollama' ? (props.ollamaModels || []) : (props.lmStudioModels || []);
+    if (props.showReasoningTab) {
+      const chatModel = localPool.find((m) => m.type === 'chat');
+      if (chatModel) {
+        emit('select-model', { modelId: chatModel.id, provider });
+        ElMessage({ type: 'info', message: `已切换为本地对话模型：${chatModel.name}` });
+      } else {
+        ElMessage.info('当前本地未检测到其他对话模型，可在模型选择器中拉取或切换');
+      }
+    } else {
+      const reasonModel = localPool.find((m) => m.type === 'reasoning');
+      if (reasonModel) {
+        emit('select-model', { modelId: reasonModel.id, provider });
+        ElMessage({ type: 'success', message: `已切换为本地思考模型：${reasonModel.name}` });
+      } else {
+        ElMessage.info('当前本地未检测到推理模型（如 deepseek-r1 / qwen3），可在模型选择器「本地服务」中一键拉取');
+      }
+    }
+    return;
+  }
+
   if (props.showReasoningTab) {
-    // 切换回快速对话模型
     const fallbackModel = 'Qwen/Qwen2.5-7B-Instruct';
     emit('update:modelName', fallbackModel);
-    ElMessage({
-      type: 'info',
-      message: '已切换为「快速模式」'
-    });
+    ElMessage({ type: 'info', message: '已切换为「快速模式」' });
   } else {
-    // 切换到深度思考模型
     const reasoningModel = 'deepseek-ai/DeepSeek-R1-Distill-Qwen-7B';
     emit('update:modelName', reasoningModel);
-    ElMessage({
-      type: 'success',
-      message: '已开启「深度思考 (R1)」推理模式'
-    });
+    ElMessage({ type: 'success', message: '已开启「深度思考 (R1)」推理模式' });
+  }
+};
+
+const handleToggleReasoning = () => {
+  if (props.composerMode === 'image') {
+    emit('update:composerMode', 'chat');
+    if (!props.showReasoningTab) {
+      toggleReasoningMode();
+    }
+    return;
+  }
+  toggleReasoningMode();
+};
+
+const toggleImageMode = () => {
+  const next = props.composerMode === 'image' ? 'chat' : 'image';
+  emit('update:composerMode', next);
+  nextTick(() => inputRef.value?.focus());
+};
+
+const handleEmptyModeSelect = (mode: 'chat' | 'image' | 'voice') => {
+  if (mode === 'image') {
+    emit('update:composerMode', 'image');
+    nextTick(() => inputRef.value?.focus());
+  } else if (mode === 'voice') {
+    emit('toggle-voice-input');
+  } else {
+    emit('update:composerMode', 'chat');
+    if (!props.showReasoningTab) {
+      toggleReasoningMode();
+    }
+    nextTick(() => inputRef.value?.focus());
   }
 };
 
@@ -431,10 +693,14 @@ const handleEnter = () => {
 };
 
 const handleShiftEnter = () => {
-  // Allow default behavior to insert a newline
+  // 允许换行
 };
 
 const triggerImageUpload = () => {
+  if (!props.supportsVision) {
+    ElMessage.warning('当前模型不支持视觉识图，请先在模型选择器中切换到视觉多模态模型（如 Qwen2-VL / InternVL2）');
+    return;
+  }
   fileInputRef.value?.click();
 };
 
@@ -462,16 +728,13 @@ const scrollToBottom = () => {
   }
 };
 
-/**
- * 导出对话记录
- */
 const handleExport = async (format: 'markdown' | 'json' | 'text') => {
   if (props.conversationHistory.length === 0) return;
 
   if (format === 'markdown') {
     let mdContent = `# 对话记录 - ${new Date().toLocaleString()}\n\n`;
     props.conversationHistory.forEach((msg) => {
-      const roleName = msg.role === 'user' ? '🧑 用户' : '🤖 AI 助手';
+      const roleName = msg.role === 'user' ? '用户' : 'MagicForge AI';
       mdContent += `### ${roleName}\n\n`;
       if (msg.reasoning) {
         mdContent += `> **思考过程**:\n> ${msg.reasoning.replace(/\n/g, '\n> ')}\n\n`;
@@ -523,12 +786,11 @@ const formatErrorTitle = (err: string) => {
 const formatErrorDesc = (err: string) => {
   const lower = err.toLowerCase();
   if (lower.includes('insufficient') || lower.includes('balance') || lower.includes('30001')) {
-    return '您的 SiliconFlow (硅基流动) 账户余额不足，请前往平台充值或在配置面板中更换有效的 API Key。';
+    return '您的 SiliconFlow 账户余额不足，请前往平台充值或更换有效的 API Key。';
   }
   if (lower.includes('401') || lower.includes('invalid_api_key')) {
-    return '当前填写的 API Key 无法通过平台鉴权，请检查密钥是否正确或已过期。';
+    return '当前填写的 API Key 无法通过平台鉴权，请检查密钥是否正确。';
   }
-  // Try extracting clean message from JSON
   if (err.includes('{')) {
     try {
       const obj = JSON.parse(err.substring(err.indexOf('{')));
@@ -556,57 +818,30 @@ defineExpose({
 </script>
 
 <style scoped>
-/* 容器滚动 */
 .chat-container {
   overflow-y: auto;
   scroll-behavior: smooth;
   scrollbar-width: thin;
-  scrollbar-color: #e4e4e7 transparent;
+  scrollbar-color: #e2e8f0 transparent;
 }
 
-.chat-container::-webkit-scrollbar {
+.chat-container::-webkit-scrollbar,
+.custom-scrollbar::-webkit-scrollbar {
   width: 5px;
 }
 
-.chat-container::-webkit-scrollbar-track {
-  background: transparent;
-  margin: 4px;
-}
-
-.chat-container::-webkit-scrollbar-thumb {
-  background-color: #e4e4e7;
-  border-radius: 20px;
-  transition: background-color 0.3s;
-}
-
-.chat-container::-webkit-scrollbar-thumb:hover {
-  background-color: #d4d4d8;
-}
-
-/* 自定义滚动条 */
-.custom-scrollbar::-webkit-scrollbar {
-  width: 4px;
-}
+.chat-container::-webkit-scrollbar-track,
 .custom-scrollbar::-webkit-scrollbar-track {
   background: transparent;
 }
+
+.chat-container::-webkit-scrollbar-thumb,
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background-color: #e4e4e7;
+  background-color: #e2e8f0;
   border-radius: 20px;
 }
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background-color: #d4d4d8;
-}
 
-/* 隐藏 textarea 拖拽图标 */
 textarea::-webkit-resizer {
   display: none;
-}
-
-/* Shimmer 动画 */
-@keyframes shimmer {
-  100% {
-    transform: translateX(100%);
-  }
 }
 </style>

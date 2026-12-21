@@ -12,9 +12,9 @@ export function generateThemedArtwork(prompt: string, seed: number, ratio: strin
   else if (p.includes('photo') || p.includes('胶片') || p.includes('微距') || p.includes('摄影') || p.includes('dew')) theme = 'film';
   else if (p.includes('3d') || p.includes('盲盒') || p.includes('黏土') || p.includes('clay') || p.includes('cute')) theme = 'clay';
 
-  const [wRatio, hRatio] = ratio.split(':').map(Number);
+  const [wRatio, hRatio] = ratio.split(/[:xX]/).map(Number);
   const w = 1024;
-  const h = Math.round((1024 * (hRatio || 1)) / (wRatio || 1));
+  const h = wRatio > 0 && hRatio > 0 ? Math.round((1024 * hRatio) / wRatio) : 1024;
 
   const svgContent = buildSvgArtwork(theme, prompt, seed, w, h);
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgContent)}`;

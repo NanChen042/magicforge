@@ -1,6 +1,15 @@
 import { defineStore } from 'pinia'
 import DeepseekService from '../services/deepseekService'
-import { GAME_SCRIPTS, type GameScript } from '../constants/gameScripts'
+import { GAME_SCRIPTS, type GameScript, type ScriptTrait } from '../constants/gameScripts'
+
+export function getTraitInitialStats(trait?: ScriptTrait) {
+  return {
+    gaming: trait?.bonus?.gaming ?? 15,
+    study: trait?.bonus?.study ?? 15,
+    social: trait?.bonus?.social ?? 10,
+    other: trait?.bonus?.other ?? 0
+  }
+}
 
 export interface GameLog {
   sceneId: number
@@ -62,6 +71,7 @@ export const useGameStore = defineStore('game', {
     gameLogs: [] as GameLog[],
     activeScriptId: GAME_SCRIPTS[0].id,
     activeScript: GAME_SCRIPTS[0] as GameScript,
+    customScripts: [] as GameScript[],
     activeTraitId: 'gaming',
 
     // 故事进度追踪
@@ -86,7 +96,7 @@ export const useGameStore = defineStore('game', {
     },
 
     setScript(scriptId: string) {
-      const found = GAME_SCRIPTS.find(s => s.id === scriptId)
+      const found = this.customScripts.find(s => s.id === scriptId) || GAME_SCRIPTS.find(s => s.id === scriptId)
       if (found) {
         this.activeScriptId = found.id
         this.activeScript = found
@@ -96,6 +106,12 @@ export const useGameStore = defineStore('game', {
     },
 
     setCustomScript(customScript: GameScript) {
+      const existingIdx = this.customScripts.findIndex(s => s.id === customScript.id)
+      if (existingIdx >= 0) {
+        this.customScripts.splice(existingIdx, 1, customScript)
+      } else {
+        this.customScripts.unshift(customScript)
+      }
       this.activeScriptId = customScript.id
       this.activeScript = customScript
       this.initialScene = customScript.initialScene as GameScene
@@ -113,16 +129,7 @@ export const useGameStore = defineStore('game', {
       this.gameLogs = []
       
       const foundTrait = this.activeScript.traits.find(t => t.id === traitId)
-      if (foundTrait?.bonus) {
-        this.storyProgress.mainQuests = {
-          gaming: foundTrait.bonus.gaming ?? 15,
-          study: foundTrait.bonus.study ?? 15,
-          social: foundTrait.bonus.social ?? 10,
-          other: foundTrait.bonus.other ?? 0
-        }
-      } else {
-        this.storyProgress.mainQuests = { gaming: 15, study: 15, social: 10, other: 0 }
-      }
+      this.storyProgress.mainQuests = getTraitInitialStats(foundTrait)
 
       this.storyProgress.relationships = {}
       this.storyProgress.flags = new Set<string>()
@@ -249,16 +256,7 @@ export const useGameStore = defineStore('game', {
       this.gameLogs = []
       
       const foundTrait = this.activeScript.traits.find(t => t.id === this.activeTraitId)
-      if (foundTrait?.bonus) {
-        this.storyProgress.mainQuests = {
-          gaming: foundTrait.bonus.gaming ?? 15,
-          study: foundTrait.bonus.study ?? 15,
-          social: foundTrait.bonus.social ?? 10,
-          other: foundTrait.bonus.other ?? 0
-        }
-      } else {
-        this.storyProgress.mainQuests = { gaming: 15, study: 15, social: 10, other: 0 }
-      }
+      this.storyProgress.mainQuests = getTraitInitialStats(foundTrait)
       
       this.storyProgress.relationships = {}
       this.storyProgress.flags = new Set<string>()

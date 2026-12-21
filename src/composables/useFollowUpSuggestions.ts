@@ -9,7 +9,8 @@ import { API_CONFIG } from '../services/deepseekService';
 export function useFollowUpSuggestions() {
   const suggestions = ref<string[]>([]);
   const isLoading = ref(false);
-  const lastContext = ref('');
+  const lastUserQuestion = ref('');
+  const lastAiAnswer = ref('');
 
   /**
    * 根据对话内容生成相关问题
@@ -26,7 +27,8 @@ export function useFollowUpSuggestions() {
     }
 
     isLoading.value = true;
-    lastContext.value = `${userQuestion}\n${aiAnswer}`;
+    lastUserQuestion.value = userQuestion;
+    lastAiAnswer.value = aiAnswer;
 
     const client = new DeepseekClient({
       apiKey,
@@ -68,11 +70,11 @@ AI回答摘要：${aiAnswer.slice(0, 500)}${aiAnswer.length > 500 ? '...' : ''}
         suggestions.value = newSuggestions;
       } else {
         // 如果生成失败，使用通用问题
-        suggestions.value = getDefaultSuggestions(userQuestion);
+        suggestions.value = getDefaultSuggestions();
       }
     } catch (error) {
       console.error('生成相关问题失败:', error);
-      suggestions.value = getDefaultSuggestions(userQuestion);
+      suggestions.value = getDefaultSuggestions();
     } finally {
       isLoading.value = false;
     }
@@ -85,17 +87,15 @@ AI回答摘要：${aiAnswer.slice(0, 500)}${aiAnswer.length > 500 ? '...' : ''}
     apiKey: string,
     model: string
   ): Promise<void> => {
-    if (!lastContext.value) return;
-    
-    const [userQuestion, aiAnswer] = lastContext.value.split('\n');
-    await generateSuggestions(userQuestion || '', aiAnswer || '', apiKey, model);
+    if (!lastUserQuestion.value && !lastAiAnswer.value) return;
+
+    await generateSuggestions(lastUserQuestion.value, lastAiAnswer.value, apiKey, model);
   };
 
   /**
    * 获取默认推荐问题
    */
-  const getDefaultSuggestions = (topic: string): string[] => {
-    const keywords = topic.slice(0, 10);
+  const getDefaultSuggestions = (): string[] => {
     return [
       `能详细解释一下吗？`,
       `有什么实际应用案例？`,
@@ -108,7 +108,8 @@ AI回答摘要：${aiAnswer.slice(0, 500)}${aiAnswer.length > 500 ? '...' : ''}
    */
   const clearSuggestions = () => {
     suggestions.value = [];
-    lastContext.value = '';
+    lastUserQuestion.value = '';
+    lastAiAnswer.value = '';
   };
 
   return {

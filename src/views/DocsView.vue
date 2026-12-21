@@ -283,7 +283,6 @@ import typescript from 'highlight.js/lib/languages/typescript'
 import python from 'highlight.js/lib/languages/python'
 import bash from 'highlight.js/lib/languages/bash'
 import json from 'highlight.js/lib/languages/json'
-import 'highlight.js/styles/atom-one-dark.css'
 
 hljs.registerLanguage('typescript', typescript)
 hljs.registerLanguage('python', python)
@@ -343,7 +342,7 @@ const docContents: Record<string, any> = {
       { type: 'table', headers: ['功能模块', '核心模型 / 引擎', '主要特性', '典型应用场景'], rows: [
         ['智能对话 (Chat)', 'DeepSeek-R1 / V3', '思维链实时推演、多轮上下文记忆、Markdown 完美渲染与公式解析', '高等数学推导、代码调试、学术论文润色、商业策划'],
         ['灵感画板 (Image)', 'Flux / SD-3.5', '文生图渲染、负向提示词优化、多画幅比例切换与高清下载', '插画创作、概念设计、游戏原画、自媒体封面配图'],
-        ['智能语音 (Audio)', 'CosyVoice-300M', '高保真拟真语音合成 (TTS)、多角色发音人音色、情感语气微调', '有声小说录制、短视频口播配音、虚拟角色旁白合成'],
+        ['智能语音 (Audio)', 'CosyVoice2-0.5B / MOSS-TTSD', '高保真拟真语音合成 (TTS)、多角色发音人音色与语音转写 (ASR)', '有声小说录制、短视频口播配音、虚拟角色旁白与录音转写'],
         ['提示词工程 (Prompts)', 'Prompt Engine', '工业级分类提示词库、标签检索、一键复制与一键注入对话工坊', '提示词学习、工作流模版复用、系统级人设构建'],
         ['第13号列车 (Story)', 'Narrative State Engine', '悬疑科幻 AVG 互动推演、线索收集、多分支抉择与动态结局', '沉浸式叙事体验、剧本推演、AI 互动小说创作']
       ]},
@@ -351,7 +350,7 @@ const docContents: Record<string, any> = {
       { type: 'p', content: '平台采用现代轻量化响应式架构，具备多项工业级优化：' },
       { type: 'steps', items: [
         { title: '极速流式打字机 (Server-Sent Events)', desc: '模型输出采用逐字流式协议分发，首字响应低于 50ms，带来丝滑流畅的交互打字机体验。' },
-        { title: '多模态数据本地安全存储', desc: '用户的 API Key 与创作历史完全保存在浏览器本地 LocalStorage，不经中间服务器转存，隐私安全无忧。' },
+        { title: '多模态数据本地安全存储', desc: '对话与历史记录保存在浏览器本地 LocalStorage；API Key 仅暂存当前会话内存，不经中间服务器转存。' },
         { title: '全终端响应式自适应', desc: '专为桌面端大屏、iPad 平板与移动端手机进行了深度排版适配，在任何设备上皆能舒适创作。' }
       ]}
     ]
@@ -367,11 +366,11 @@ const docContents: Record<string, any> = {
       { type: 'steps', items: [
         { title: '步骤一：注册并登录平台', desc: '前往 SiliconFlow 官网 (cloud.siliconflow.cn)，使用手机号或邮箱完成注册登录。新用户通常获赠免费体验额度。' },
         { title: '步骤二：创建并复制专属密钥', desc: '在左侧菜单栏进入「API 密钥」，点击「新建 API 密钥」，输入名称后生成 sk-xxxxxxx 格式的密钥字符串，点击复制。' },
-        { title: '步骤三：在 MagicForge 中保存', desc: '回到 MagicForge 页面，点击顶部右上角的「模型配置」或对话输入框下方的齿轮按钮，在弹出面板中粘贴密钥并点击保存。' }
+        { title: '步骤三：在 MagicForge 中保存', desc: '回到 MagicForge 页面，点击顶部导航栏的「配置 API」按钮（或智能对话页的「模型配置」面板），在弹出面板中粘贴密钥并点击保存。' }
       ]},
-      { type: 'tip', title: '本地加密安全说明', content: 'MagicForge 严格遵守隐私保护准则：您的 API Key 将直接加密储存在当前浏览器的 LocalStorage 中，所有请求直接由浏览器向 SiliconFlow API 发起，绝不经过任何第三方服务器中转。' },
+      { type: 'tip', title: '本地隐私安全说明', content: 'MagicForge 严格遵守零留存隐私准则：您在界面填写的 API Key 仅暂存于当前会话内存中，不会写入浏览器 LocalStorage 持久化明文存储（刷新页面后需重新输入，本地研发可通过 .env 配置默认值）。所有请求均由浏览器直连目标 API，绝不经过任何第三方服务器中转。' },
       { type: 'h2', id: 'verify', content: '验证连通性与常见报错' },
-      { type: 'p', content: '保存后可在「模型配置」面板中点击「测试连接」。若提示「401 Unauthorized」，请检查密钥前后是否有空格，或确认账号额度是否正常。' }
+      { type: 'p', content: '在顶部「配置 API」弹窗中点击「测试连接」即可校验连通性与可用模型数量。若提示「401 Unauthorized」，请检查密钥前后是否有空格，或确认账号额度是否正常。' }
     ]
   },
   'quickstart-guide': {
@@ -438,8 +437,9 @@ blurry, low quality, distorted, extra limbs, bad anatomy, missing fingers, defor
       { type: 'h2', id: 'aspect-ratios', content: '画布比例适用场景' },
       { type: 'table', headers: ['比例尺寸', '像素分辨率', '最佳用途'], rows: [
         ['1:1 正方形', '1024 x 1024', '头像、社交媒体方图、图标徽章设计'],
-        ['16:9 宽屏', '1024 x 576', '壁纸背景、视频横版封面、电影概念镜头'],
-        ['9:16 竖屏', '576 x 1024', '手机壁纸、短视频封面、人物全身立绘']
+        ['16:9 宽屏', '2048 x 1152', '壁纸背景、视频横版封面、电影概念镜头'],
+        ['9:16 竖屏', '720 x 1280', '手机壁纸、短视频封面、人物全身立绘'],
+        ['4:3 标准横幅', '1024 x 768', '概念插画、展示横图与场景渲染']
       ]}
     ]
   },
@@ -603,6 +603,10 @@ const nextDoc = computed(() => {
 
 function selectDoc(id: string) {
   currentDocId.value = id
+  const mainEl = document.querySelector('main')
+  if (mainEl) {
+    mainEl.scrollTo({ top: 0, behavior: 'smooth' })
+  }
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 

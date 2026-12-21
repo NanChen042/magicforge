@@ -2,28 +2,34 @@ import MarkdownIt from 'markdown-it';
 import hljs from 'highlight.js';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
-import mermaid from 'mermaid';
 
-// Initialize mermaid once
-if (typeof window !== 'undefined') {
-  try {
-    mermaid.initialize({
-      startOnLoad: false,
-      theme: 'neutral',
-      securityLevel: 'strict',
-      fontFamily: 'Inter, system-ui, sans-serif',
-      themeVariables: {
-        primaryColor: '#eff6ff',
-        primaryTextColor: '#1e3a8a',
-        primaryBorderColor: '#93c5fd',
-        lineColor: '#64748b',
-        secondaryColor: '#f8fafc',
-        tertiaryColor: '#ffffff'
-      }
+let mermaidModulePromise: Promise<typeof import('mermaid').default> | null = null;
+
+/**
+ * Lazy-load and initialize Mermaid only when diagrams are actually rendered.
+ */
+async function getMermaid() {
+  if (!mermaidModulePromise) {
+    mermaidModulePromise = import('mermaid').then((mod) => {
+      const mermaid = mod.default;
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: 'neutral',
+        securityLevel: 'strict',
+        fontFamily: 'Inter, system-ui, sans-serif',
+        themeVariables: {
+          primaryColor: '#eff6ff',
+          primaryTextColor: '#1e3a8a',
+          primaryBorderColor: '#93c5fd',
+          lineColor: '#64748b',
+          secondaryColor: '#f8fafc',
+          tertiaryColor: '#ffffff'
+        }
+      });
+      return mermaid;
     });
-  } catch (e) {
-    console.warn('Failed to initialize mermaid', e);
   }
+  return mermaidModulePromise;
 }
 
 const md = new MarkdownIt({
@@ -59,22 +65,31 @@ function renderMath(content: string, displayMode: boolean): string {
 }
 
 /**
- * Pre-process LaTeX Math before Markdown-it parses paragraphs and escapes characters
+ * Pre-process LaTeX Math before Markdown-it parses paragraphs and escapes characters.
+ * Code blocks and inline code spans are preserved first so `$` inside code is never parsed as math.
  */
 function preprocessMath(text: string): { processedText: string; mathPlaceholders: Map<string, string> } {
   const mathPlaceholders = new Map<string, string>();
+  const codePlaceholders = new Map<string, string>();
   let placeholderId = 0;
+  let codeId = 0;
+
+  let processedText = text.replace(/(```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$)|`[^`\n]+`)/g, (match) => {
+    const id = `\uE000MFCODE${codeId++}\uE001`;
+    codePlaceholders.set(id, match);
+    return id;
+  });
 
   // 1. Block Math: $$ ... $$ or \[ ... \]
-  let processedText = text.replace(/\$\$([\s\S]+?)\$\$/g, (_, math) => {
-    const id = `__KATEX_BLOCK_${placeholderId++}__`;
+  processedText = processedText.replace(/\$\$([\s\S]+?)\$\$/g, (_, math) => {
+    const id = `\uE000MFMATHB${placeholderId++}\uE001`;
     const rendered = `<div class="katex-block-wrapper my-3 text-center overflow-x-auto py-2">${renderMath(math, true)}</div>`;
     mathPlaceholders.set(id, rendered);
     return id;
   });
 
   processedText = processedText.replace(/\\\[([\s\S]+?)\\\]/g, (_, math) => {
-    const id = `__KATEX_BLOCK_${placeholderId++}__`;
+    const id = `\uE000MFMATHB${placeholderId++}\uE001`;
     const rendered = `<div class="katex-block-wrapper my-3 text-center overflow-x-auto py-2">${renderMath(math, true)}</div>`;
     mathPlaceholders.set(id, rendered);
     return id;
@@ -83,17 +98,21 @@ function preprocessMath(text: string): { processedText: string; mathPlaceholders
   // 2. Inline Math: $ ... $ (avoiding $$ and escaped \$) or \( ... \)
   processedText = processedText.replace(/(?<!\\)\$([^\$\n]+?)(?<!\\)\$/g, (_, math) => {
     // Basic heuristic: check if math contains standard math characters
-    const id = `__KATEX_INLINE_${placeholderId++}__`;
+    const id = `\uE000MFMATHI${placeholderId++}\uE001`;
     const rendered = `<span class="katex-inline-wrapper">${renderMath(math, false)}</span>`;
     mathPlaceholders.set(id, rendered);
     return id;
   });
 
   processedText = processedText.replace(/\\\(([\s\S]+?)\\\)/g, (_, math) => {
-    const id = `__KATEX_INLINE_${placeholderId++}__`;
+    const id = `\uE000MFMATHI${placeholderId++}\uE001`;
     const rendered = `<span class="katex-inline-wrapper">${renderMath(math, false)}</span>`;
     mathPlaceholders.set(id, rendered);
     return id;
+  });
+
+  codePlaceholders.forEach((originalCode, id) => {
+    processedText = processedText.replace(id, () => originalCode);
   });
 
   return { processedText, mathPlaceholders };
@@ -135,31 +154,59 @@ function highlightCode(code: string, language: string): string {
 let codeBlockId = 0;
 let mermaidBlockId = 0;
 
-// Keep a table from being rendered while its last row is still arriving over SSE.
-// This prevents half-written pipes from becoming stray paragraphs during streaming.
+// Keep a trailing table from being rendered while its last row is still arriving over SSE.
+// Completed tables followed by normal prose paragraphs are preserved untouched.
 function stabilizeStreamingMarkdown(text: string): string {
   const lines = text.split(/\r?\n/);
-  const tableStart = lines.findIndex((line) => /^\s*\|.*\|\s*$/.test(line));
-  if (tableStart < 0) return text;
+  const separatorRegex = /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$/;
 
-  const separatorOffset = lines
-    .slice(tableStart + 1)
-    .findIndex((line) => /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(line));
-  if (separatorOffset < 0) return text;
+  let lastTableStart = -1;
+  let lastSeparatorIndex = -1;
+  let lastTableEnd = -1;
 
-  const separatorIndex = tableStart + 1 + separatorOffset;
-  let stableEnd = separatorIndex + 1;
-  for (let index = stableEnd; index < lines.length; index += 1) {
-    const line = lines[index];
-    if (!line.trim() || !line.includes('|')) break;
-    if (/\|\s*$/.test(line)) stableEnd = index + 1;
+  for (let i = 0; i < lines.length - 1; i += 1) {
+    if (/^\s*\|.*\|\s*$/.test(lines[i]) && separatorRegex.test(lines[i + 1])) {
+      lastTableStart = i;
+      lastSeparatorIndex = i + 1;
+      let end = i + 2;
+      while (end < lines.length && lines[end].trim() && lines[end].includes('|')) {
+        end += 1;
+      }
+      lastTableEnd = end;
+      i = end - 1;
+    }
   }
 
-  if (stableEnd <= separatorIndex + 1) {
-    return lines.slice(0, tableStart).join('\n').trimEnd();
+  if (lastTableStart < 0 || lastSeparatorIndex < 0) return text;
+
+  const hasContentAfterTable = lines.slice(lastTableEnd).some((line) => line.trim().length > 0);
+  if (hasContentAfterTable) return text;
+
+  const expectedCols = lines[lastSeparatorIndex]
+    .trim()
+    .replace(/^\||\|$/g, '')
+    .split('|').length;
+
+  let stableEnd = lastSeparatorIndex + 1;
+  for (let index = lastSeparatorIndex + 1; index < lastTableEnd; index += 1) {
+    const line = lines[index].trim();
+    const rowCols = line.replace(/^\||\|$/g, '').split('|').length;
+    if (/\|\s*$/.test(line) && rowCols >= expectedCols) {
+      stableEnd = index + 1;
+    } else {
+      break;
+    }
   }
 
-  return [...lines.slice(0, tableStart), ...lines.slice(tableStart, stableEnd)].join('\n');
+  if (stableEnd <= lastSeparatorIndex + 1) {
+    return lines.slice(0, lastTableStart).join('\n').trimEnd();
+  }
+
+  if (stableEnd < lastTableEnd) {
+    return lines.slice(0, stableEnd).join('\n');
+  }
+
+  return text;
 }
 
 md.renderer.rules.table_open = () => '<div class="markdown-table-wrap"><table class="markdown-table">';
@@ -255,8 +302,8 @@ export function unwrapJsonEnvelope(text: string): string {
     try {
       const parsed = JSON.parse(candidate);
       if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
-        // A. 检查是否为剧本场景对象 (具有 description 或 options 字段)
-        if (parsed.description || (parsed.options && Array.isArray(parsed.options))) {
+        // A. 检查是否为剧本场景对象 (必须同时具备 description, dialog 字符串与 options 数组)
+        if (typeof parsed.description === 'string' && typeof parsed.dialog === 'string' && Array.isArray(parsed.options)) {
           const scriptText = convertSceneJsonToScript(parsed);
           if (scriptText) return scriptText;
         }
@@ -285,9 +332,9 @@ export function formatMarkdown(text: string, options?: { streaming?: boolean }):
   const { processedText, mathPlaceholders } = preprocessMath(unwrapped);
   let html = md.render(processedText);
 
-  // Restore KaTeX placeholders
+  // Restore KaTeX placeholders safely without interpreting `$` replacement patterns
   mathPlaceholders.forEach((renderedMath, placeholder) => {
-    html = html.replace(placeholder, renderedMath);
+    html = html.replace(placeholder, () => renderedMath);
   });
 
   return html;
@@ -299,15 +346,26 @@ export function formatMarkdown(text: string, options?: { streaming?: boolean }):
 export async function renderMermaidCharts(container?: HTMLElement): Promise<void> {
   if (typeof window === 'undefined') return;
   const root = container || document;
-  const elements = root.querySelectorAll<HTMLElement>('.mermaid-chart:not([data-processed="true"])');
-  if (!elements || elements.length === 0) return;
+  const elements = Array.from(root.querySelectorAll<HTMLElement>('.mermaid-chart:not([data-processed="true"])'));
+  if (elements.length === 0) return;
+
+  for (const el of elements) {
+    el.setAttribute('data-processed', 'true');
+  }
+
+  let mermaid;
+  try {
+    mermaid = await getMermaid();
+  } catch (err) {
+    console.warn('Failed to load mermaid module:', err);
+    return;
+  }
 
   for (let i = 0; i < elements.length; i++) {
     const el = elements[i];
     const code = el.getAttribute('data-mermaid') || el.textContent || '';
     const id = `mermaid-svg-${Date.now()}-${i}`;
     try {
-      el.setAttribute('data-processed', 'true');
       const { svg } = await mermaid.render(id, code);
       el.innerHTML = svg;
     } catch (err) {

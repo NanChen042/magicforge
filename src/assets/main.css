@@ -50,3 +50,35 @@ code, pre, kbd {
   outline: 3px solid rgba(37, 99, 235, 0.18);
   outline-offset: 2px;
 }
+
+/* ============================================================================
+   全局弹窗统一样式（修复 Tailwind v4 与 Element Plus 默认内边距/遮罩冲突）
+   ============================================================================ */
+.el-overlay {
+  background-color: rgba(15, 23, 42, 0.36) !important;
+  backdrop-filter: blur(8px) saturate(140%);
+  -webkit-backdrop-filter: blur(8px) saturate(140%);
+}
+
+.el-dialog.api-config-dialog,
+.el-dialog.custom-preview-dialog {
+  padding: 0 !important;
+  border-radius: 16px !important;
+  background: #ffffff !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  box-shadow:
+    0 24px 64px -16px rgba(15, 23, 42, 0.24),
+    0 0 0 1px rgba(255, 255, 255, 0.65) inset !important;
+  overflow: hidden !important;
+  max-width: calc(100vw - 2rem);
+}
+
+.el-dialog.api-config-dialog .el-dialog__header,
+.el-dialog.api-config-dialog .el-dialog__body,
+.el-dialog.api-config-dialog .el-dialog__footer,
+.el-dialog.custom-preview-dialog .el-dialog__header,
+.el-dialog.custom-preview-dialog .el-dialog__body,
+.el-dialog.custom-preview-dialog .el-dialog__footer {
+  padding: 0 !important;
+  margin: 0 !important;
+}

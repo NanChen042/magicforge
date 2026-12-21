@@ -6,103 +6,124 @@
       <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full">
         <div class="flex justify-between items-center h-full">
           
-          <!-- 左侧：品牌 Logo (全新 MagicForge 专属灵感晶核徽标) -->
-          <router-link to="/" class="flex items-center gap-3 cursor-pointer group shrink-0" aria-label="MagicForge 首页">
-            <!-- 品牌徽标容器 -->
-            <div class="relative w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-sky-500 shadow-md shadow-blue-500/25 flex items-center justify-center overflow-hidden transition-all group-hover:scale-105 group-hover:shadow-blue-500/40 duration-300 ring-1 ring-white/20">
-              
-              <!-- 熔炉折射光晕 -->
-              <div class="absolute inset-0 bg-radial from-white/30 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
-
-              <!-- 专属品牌矢量：灵感晶核与星芒熔炉 (MagicForge Star Mark) -->
-              <svg class="w-5 h-5 drop-shadow-[0_2px_4px_rgba(0,0,0,0.3)]" viewBox="0 0 24 24" fill="none">
-                <!-- 底部熔炉几何支撑环 -->
-                <path d="M12 21L4.5 16.5V7.5L12 3L19.5 7.5V16.5L12 21Z" stroke="rgba(255,255,255,0.4)" stroke-width="1.2" stroke-linejoin="round" />
-                <!-- 内部璀璨四芒星核 (AI Spark of MagicForge) -->
-                <path d="M12 5C12 8.5 15.5 12 19 12C15.5 12 12 15.5 12 19C12 15.5 8.5 12 5 12C8.5 12 12 8.5 12 5Z" fill="#ffffff" />
-                <!-- 中心微距高光光子 -->
-                <circle cx="12" cy="12" r="1.5" fill="#38bdf8" />
-              </svg>
-            </div>
-
-            <!-- 品牌文字标识 -->
-            <div class="flex flex-col">
-              <div class="flex items-center text-[17px] font-extrabold tracking-tight leading-none">
-                <span class="text-slate-900 group-hover:text-blue-600 transition-colors">Magic</span>
-                <span class="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-sky-500">Forge</span>
-              </div>
-              <span class="text-[10px] font-medium text-slate-400 tracking-wider mt-1">多模态智能工坊</span>
-            </div>
+          <!-- 左侧：品牌 Logo -->
+          <router-link to="/" class="flex items-center cursor-pointer shrink-0 select-none" aria-label="MagicForge 首页">
+            <img
+              src="@/assets/magicforge-logo.png"
+              alt="MagicForge 多模态智能 · 释放无限创造力"
+              class="h-8 sm:h-9 w-auto object-contain"
+            />
           </router-link>
 
-          <!-- 中间：官网主导航。平板与桌面端展示一级入口与下拉菜单 -->
-          <nav class="hidden md:flex items-center gap-1 ml-6 lg:ml-10 mr-auto" aria-label="主导航">
-            <router-link 
-              v-for="item in primaryNavItems" 
-              :key="item.path" 
-              :to="item.path" 
-              class="relative px-3 py-2 rounded-md text-sm font-medium transition-colors duration-200 ease-out group flex items-center gap-1.5" 
-              :class="$route.path === item.path ? 'text-blue-600' : 'text-slate-600 hover:text-slate-950 hover:bg-slate-50'"
+          <!-- 中间：扁平化一级主导航 + 单一互动体验轻量下拉 -->
+          <nav class="hidden md:flex items-center gap-0.5 lg:gap-1 ml-6 lg:ml-8 mr-auto h-full" aria-label="主导航">
+            <router-link
+              v-for="item in directNavItems"
+              :key="item.path"
+              :to="item.path"
+              class="relative h-full px-3 text-sm font-medium transition-colors duration-200 ease-out flex items-center whitespace-nowrap"
+              :class="$route.path === item.path ? 'text-blue-600 font-semibold' : 'text-slate-600 hover:text-slate-950'"
               :aria-current="$route.path === item.path ? 'page' : undefined"
             >
               <span>{{ item.name }}</span>
               <span
                 v-if="$route.path === item.path"
-                class="absolute left-3 right-3 -bottom-[1px] h-0.5 rounded-full bg-blue-600"
+                class="absolute left-3 right-3 bottom-0 h-0.5 rounded-t-full bg-blue-600"
                 aria-hidden="true"
               ></span>
             </router-link>
 
-            <div 
-              v-for="group in navGroups" 
-              :key="group.key" 
-              class="relative group py-1"
+            <!-- 互动体验轻量纯文字下拉 -->
+            <div
+              class="relative h-full flex items-center"
+              @mouseenter="openExperienceMenu"
+              @mouseleave="scheduleCloseExperienceMenu"
             >
               <button
                 type="button"
-                class="relative flex items-center gap-1 px-3 py-2 rounded-md text-sm font-medium transition-colors duration-150 cursor-pointer select-none"
-                :class="isNavGroupActive(group) ? 'text-blue-600' : 'text-slate-600 group-hover:text-slate-950 group-hover:bg-slate-50'"
-                :aria-haspopup="true"
+                class="relative h-full px-3 text-sm font-medium flex items-center gap-1 transition-colors cursor-pointer select-none whitespace-nowrap"
+                :class="isExperienceActive
+                  ? 'text-blue-600 font-semibold'
+                  : (experienceMenuOpen ? 'text-slate-950' : 'text-slate-600 hover:text-slate-950')"
+                :aria-expanded="experienceMenuOpen"
+                aria-haspopup="true"
+                @click.stop="toggleExperienceMenu"
               >
-                <span>{{ group.name }}</span>
-                <svg class="w-3.5 h-3.5 transition-transform duration-200 group-hover:rotate-180 text-slate-400 group-hover:text-slate-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <span>互动体验</span>
+                <svg
+                  class="w-3.5 h-3.5 transition-transform duration-200 text-slate-400"
+                  :class="{ 'rotate-180 text-slate-600': experienceMenuOpen }"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
                   <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" />
                 </svg>
-                <span
-                  v-if="isNavGroupActive(group)"
-                  class="absolute left-3 right-3 -bottom-[1px] h-0.5 rounded-full bg-blue-600"
-                  aria-hidden="true"
-                ></span>
               </button>
 
-              <!-- 原生 CSS 高性能悬浮浮层 (零延迟、零卡顿、无 JS 定时器介入) -->
-              <div 
-                class="absolute left-0 top-full pt-1.5 z-50 invisible opacity-0 -translate-y-1 group-hover:visible group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-150 ease-out pointer-events-none group-hover:pointer-events-auto"
+              <span
+                v-if="isExperienceActive"
+                class="absolute left-3 right-3 bottom-0 h-0.5 rounded-t-full bg-blue-600 pointer-events-none"
+                aria-hidden="true"
+              ></span>
+
+              <Transition
+                enter-active-class="transition duration-150 ease-out"
+                enter-from-class="opacity-0 -translate-y-1"
+                enter-to-class="opacity-100 translate-y-0"
+                leave-active-class="transition duration-100 ease-in"
+                leave-from-class="opacity-100 translate-y-0"
+                leave-to-class="opacity-0 -translate-y-1"
               >
-                <div class="w-56 rounded-md border border-slate-200/90 bg-white p-1 shadow-lg shadow-slate-900/8">
-                  <router-link
-                    v-for="item in group.items"
-                    :key="item.path"
-                    :to="item.path"
-                    class="flex items-center gap-3 rounded px-3 py-2.5 text-sm transition-colors"
-                    :class="$route.path === item.path ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-950'"
-                  >
-                    <component :is="item.icon" class="h-4 w-4 shrink-0" :class="$route.path === item.path ? 'text-blue-600' : 'text-slate-400'" />
-                    <span>{{ item.name }}</span>
-                  </router-link>
+                <div
+                  v-if="experienceMenuOpen"
+                  class="absolute left-0 top-full pt-1.5 z-50"
+                  @click.stop
+                >
+                  <div class="w-40 rounded-lg border border-slate-200/80 bg-white/95 backdrop-blur-md py-1 shadow-md shadow-slate-900/6">
+                    <router-link
+                      v-for="item in experienceItems"
+                      :key="item.path"
+                      :to="item.path"
+                      class="flex items-center gap-2.5 px-3 py-2 text-sm font-medium transition-colors"
+                      :class="$route.path === item.path ? 'text-blue-600 bg-blue-50/70' : 'text-slate-600 hover:text-slate-950 hover:bg-slate-50'"
+                      @click="closeMenus"
+                    >
+                      <component
+                        :is="item.icon"
+                        class="w-4 h-4 shrink-0"
+                        :class="$route.path === item.path ? 'text-blue-600' : 'text-slate-400'"
+                      />
+                      <span>{{ item.name }}</span>
+                    </router-link>
+                  </div>
                 </div>
-              </div>
+              </Transition>
             </div>
+
+            <!-- 提示词 -->
+            <router-link
+              to="/prompt-library"
+              class="relative h-full px-3 text-sm font-medium transition-colors duration-200 ease-out flex items-center whitespace-nowrap"
+              :class="$route.path === '/prompt-library' ? 'text-blue-600 font-semibold' : 'text-slate-600 hover:text-slate-950'"
+              :aria-current="$route.path === '/prompt-library' ? 'page' : undefined"
+            >
+              <span>提示词</span>
+              <span
+                v-if="$route.path === '/prompt-library'"
+                class="absolute left-3 right-3 bottom-0 h-0.5 rounded-t-full bg-blue-600"
+                aria-hidden="true"
+              ></span>
+            </router-link>
           </nav>
 
-          <!-- 右侧：帮助中心 (带图标) + 唯一主行动 (开始创作) -->
-          <div class="hidden sm:flex items-center gap-2 lg:gap-3 ml-4 lg:ml-6 relative">
-            
-            <!-- 帮助中心 -->
-            <router-link 
-              to="/docs" 
-              class="flex items-center gap-1.5 px-3 py-2 rounded-md text-sm font-medium transition-colors select-none"
-              :class="$route.path === '/docs' ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'"
+          <!-- 右侧：帮助中心 + 极简 API 设置图标 + 立即体验直接入口 -->
+          <div class="hidden sm:flex items-center gap-1.5 lg:gap-2 ml-4 relative">
+            <router-link
+              to="/docs"
+              class="flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-sm font-medium transition-colors select-none whitespace-nowrap"
+              :class="$route.path === '/docs' ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'"
               title="帮助中心与开发文档"
             >
               <svg class="w-4 h-4" :class="$route.path === '/docs' ? 'text-blue-600' : 'text-slate-400'" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -111,46 +132,34 @@
               <span>帮助中心</span>
             </router-link>
 
-            <!-- 开始创作 按钮 -->
+            <!-- 极简 API 凭证设置图标按钮 -->
             <button
               type="button"
-              class="px-4 py-2 rounded-md bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-sm font-semibold shadow-sm shadow-blue-600/15 transition-colors flex items-center gap-2 cursor-pointer"
-              :aria-expanded="startMenuOpen"
-              aria-haspopup="true"
-              @click.stop="startMenuOpen = !startMenuOpen"
+              @click.stop="apiStore.openSettingsModal()"
+              class="relative w-9 h-9 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100/90 transition-colors cursor-pointer select-none"
+              :title="apiStore.apiKey ? 'API 凭证已就绪（点击修改）' : 'API 设置'"
+              :aria-label="apiStore.apiKey ? 'API 凭证已就绪，点击打开设置' : '打开 API 设置'"
             >
-              <span>开始创作</span>
-              <svg class="w-4 h-4 transition-transform" :class="startMenuOpen ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" />
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 0 1 3 3m3 0a6 6 0 0 1-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1 1 21.75 8.25Z" />
               </svg>
+              <span
+                class="absolute top-2 right-2 w-1.5 h-1.5 rounded-full"
+                :class="apiStore.apiKey ? 'bg-emerald-500' : 'bg-slate-300'"
+                aria-hidden="true"
+              />
             </button>
 
-            <Transition
-              enter-active-class="transition duration-150 ease-out"
-              enter-from-class="opacity-0 -translate-y-1"
-              enter-to-class="opacity-100 translate-y-0"
-              leave-active-class="transition duration-100 ease-in"
-              leave-from-class="opacity-100 translate-y-0"
-              leave-to-class="opacity-0 -translate-y-1"
+            <!-- 单一主行动直达按钮 -->
+            <router-link
+              to="/api-demo"
+              class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-sm font-semibold shadow-sm shadow-blue-600/15 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
             >
-              <div v-if="startMenuOpen" class="absolute right-0 top-full mt-2 w-72 rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg shadow-slate-900/8">
-                <p class="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">选择创作入口</p>
-                <router-link
-                  v-for="item in creationOptions"
-                  :key="item.path"
-                  :to="item.path"
-                  class="flex items-start gap-3 rounded-md px-3 py-2.5 transition-colors"
-                  :class="$route.path === item.path ? 'bg-blue-50 text-blue-700' : 'text-slate-700 hover:bg-slate-50'"
-                  @click="closeMenus"
-                >
-                  <component :is="item.icon" class="mt-0.5 h-4 w-4 shrink-0" :class="$route.path === item.path ? 'text-blue-600' : 'text-slate-400'" />
-                  <span>
-                    <span class="block text-sm font-semibold">{{ item.name }}</span>
-                    <span class="mt-0.5 block text-xs text-slate-400">{{ item.description }}</span>
-                  </span>
-                </router-link>
-              </div>
-            </Transition>
+              <span>立即体验</span>
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+              </svg>
+            </router-link>
           </div>
 
           <!-- 移动端汉堡菜单按钮 (仅手机端 < 768px 展示) -->
@@ -182,18 +191,27 @@
               <component :is="item.icon" class="w-4 h-4" :class="$route.path === item.path ? 'text-blue-600' : 'text-slate-400'" />
               <span class="text-xs font-semibold tracking-wide">{{ item.name }}</span>
             </router-link>
-            <div class="mt-3 border-t border-slate-100 pt-3">
-              <p class="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">开始创作</p>
-              <router-link
-                v-for="item in creationOptions"
-                :key="item.path"
-                :to="item.path"
-                @click="mobileMenuOpen = false"
-                class="flex items-center gap-3 rounded-md px-3.5 py-2.5 text-sm transition-colors"
-                :class="$route.path === item.path ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-50'"
+            <div class="mt-3 border-t border-slate-100 pt-3 flex items-center gap-2">
+              <button
+                type="button"
+                @click="mobileMenuOpen = false; apiStore.openSettingsModal()"
+                class="flex-1 flex items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
               >
-                <component :is="item.icon" class="h-4 w-4" :class="$route.path === item.path ? 'text-blue-600' : 'text-slate-400'" />
-                <span>{{ item.name }}</span>
+                <svg class="w-4 h-4 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 0 1 3 3m3 0a6 6 0 0 1-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1 1 21.75 8.25Z" />
+                </svg>
+                <span>API 凭证设置</span>
+                <span class="w-1.5 h-1.5 rounded-full" :class="apiStore.apiKey ? 'bg-emerald-500' : 'bg-slate-300'"></span>
+              </button>
+              <router-link
+                to="/api-demo"
+                @click="mobileMenuOpen = false"
+                class="flex-1 flex items-center justify-center gap-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 px-3 py-2.5 text-xs font-semibold text-white transition-colors"
+              >
+                <span>立即体验</span>
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                </svg>
               </router-link>
             </div>
           </nav>
@@ -202,7 +220,7 @@
     </header>
 
     <main class="flex-1 w-full pt-16 box-border relative overflow-auto flex flex-col min-h-0">
-      <!-- 沉浸式应用页面（首页、聊天、画板、游戏、列车、MCP）采用 100% 视口无约束布局 -->
+      <!-- 沉浸式应用页面（首页、聊天、画板、语音、游戏、列车、文档）采用 100% 视口无约束布局 -->
       <template v-if="isImmersiveRoute">
         <router-view v-slot="{ Component }">
           <component :is="Component" class="flex-1 min-h-0 w-full" />
@@ -232,12 +250,16 @@
         </div>
       </div>
     </footer>
+
+    <ApiConfigModal />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { useRoute } from 'vue-router';
+import { useApiStore } from '@/stores/api';
+import ApiConfigModal from '@/components/common/ApiConfigModal.vue';
 import { 
   House, 
   ChatDotRound, 
@@ -250,57 +272,85 @@ import {
 } from '@element-plus/icons-vue';
 
 const route = useRoute();
+const apiStore = useApiStore();
 const mobileMenuOpen = ref(false);
-const startMenuOpen = ref(false);
+const experienceMenuOpen = ref(false);
+let closeGroupTimer: ReturnType<typeof setTimeout> | null = null;
+
+const clearCloseTimer = () => {
+  if (closeGroupTimer !== null) {
+    clearTimeout(closeGroupTimer);
+    closeGroupTimer = null;
+  }
+};
+
+const openExperienceMenu = () => {
+  clearCloseTimer();
+  experienceMenuOpen.value = true;
+};
+
+const scheduleCloseExperienceMenu = () => {
+  clearCloseTimer();
+  closeGroupTimer = setTimeout(() => {
+    experienceMenuOpen.value = false;
+  }, 140);
+};
+
+const toggleExperienceMenu = () => {
+  clearCloseTimer();
+  experienceMenuOpen.value = !experienceMenuOpen.value;
+};
+
+const closeMenus = () => {
+  clearCloseTimer();
+  experienceMenuOpen.value = false;
+};
+
+const handleKeydown = (e: KeyboardEvent) => {
+  if (e.key === 'Escape') {
+    closeMenus();
+    mobileMenuOpen.value = false;
+  }
+};
+
+onMounted(() => {
+  window.addEventListener('click', closeMenus);
+  window.addEventListener('keydown', handleKeydown);
+});
+
+onUnmounted(() => {
+  clearCloseTimer();
+  window.removeEventListener('click', closeMenus);
+  window.removeEventListener('keydown', handleKeydown);
+});
 
 watch(() => route.path, () => {
   mobileMenuOpen.value = false;
-  startMenuOpen.value = false;
+  closeMenus();
 });
 
 const isImmersiveRoute = computed(() => {
-  const immersivePaths = ['/', '/api-demo', '/ai-image', '/ai-audio', '/game', '/scenario', '/mcp', '/docs'];
+  const immersivePaths = ['/', '/api-demo', '/ai-image', '/ai-audio', '/game', '/scenario', '/docs'];
   return immersivePaths.includes(route.path);
 });
 
 const navItems = [
-  { path: '/', name: '首页', icon: House },
-  { path: '/api-demo', name: '智能对话', icon: ChatDotRound },
-  { path: '/ai-image', name: '灵感画板', icon: Picture },
-  { path: '/ai-audio', name: '智能语音', icon: Microphone },
-  { path: '/game', name: '永恒之刃', icon: MagicStick },
-  { path: '/scenario', name: '第13号列车', icon: Film },
-  { path: '/prompt-library', name: '提示词工程', icon: Document },
-  { path: '/docs', name: '帮助中心', icon: Reading }
+  { path: '/', name: '首页', description: '返回平台主视觉', icon: House },
+  { path: '/api-demo', name: '智能对话', description: 'DeepSeek-R1 思维链推理', icon: ChatDotRound },
+  { path: '/ai-image', name: '灵感画板', description: 'FLUX / Kolors 多模型生图', icon: Picture },
+  { path: '/ai-audio', name: '智能语音', description: 'CosyVoice2 合成与转写', icon: Microphone },
+  { path: '/game', name: '永恒之刃', description: 'AI 驱动赛博战术 RPG 推演', icon: MagicStick },
+  { path: '/scenario', name: '第13号列车', description: '近地轨道无限流互动小说', icon: Film },
+  { path: '/prompt-library', name: '提示词工程', description: '高阶 Prompt 模板精选库', icon: Document },
+  { path: '/docs', name: '帮助中心', description: '开发文档与 API 接入参考', icon: Reading }
 ];
 
-const primaryNavItems = [navItems[0], navItems[6]];
-const navGroups = [
-  {
-    key: 'products',
-    name: '产品',
-    items: [navItems[1], navItems[2], navItems[3]]
-  },
-  {
-    key: 'experiences',
-    name: '互动体验',
-    items: [navItems[4], navItems[5]]
-  }
-];
+const directNavItems = [navItems[0], navItems[1], navItems[2], navItems[3]];
+const experienceItems = [navItems[4], navItems[5]];
 
-const isNavGroupActive = (group: typeof navGroups[number]) => {
-  return group.items.some((item) => item.path === route.path);
-};
-
-const creationOptions = [
-  { path: '/api-demo', name: '智能对话', description: '与模型对话，探索复杂问题', icon: ChatDotRound },
-  { path: '/ai-image', name: '灵感画板', description: '用文字生成视觉作品', icon: Picture },
-  { path: '/ai-audio', name: '智能语音', description: '生成语音或转写音频', icon: Microphone }
-];
-
-const closeMenus = () => {
-  startMenuOpen.value = false;
-};
+const isExperienceActive = computed(() => {
+  return experienceItems.some((item) => item.path === route.path);
+});
 </script>
 
 <style scoped>

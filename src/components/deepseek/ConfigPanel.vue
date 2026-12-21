@@ -32,17 +32,34 @@
     <!-- Scroll Content -->
     <div class="custom-scrollbar flex-1 space-y-5 overflow-y-auto p-4">
       
-      <!-- Section 1: API Key & Connection -->
+      <!-- Section 1: Active Engine & API Key -->
       <section class="space-y-3.5">
         <div class="flex items-center justify-between">
           <h2 class="text-[11px] font-bold text-zinc-500 tracking-wider">
-            API 凭证配置
+            当前运行引擎
           </h2>
+          <button
+            type="button"
+            @click="apiStore.openSettingsModal(resolvedProvider === 'cloud' ? 'cloud' : 'local')"
+            class="text-[11px] font-medium text-blue-600 hover:underline cursor-pointer"
+          >
+            切换/配置引擎
+          </button>
+        </div>
+
+        <div class="rounded-lg border p-2.5 flex items-center justify-between gap-2" :class="engineCardClass">
+          <div class="min-w-0">
+            <div class="text-xs font-semibold truncate">{{ engineTitle }}</div>
+            <div class="text-[10px] opacity-80 truncate mt-0.5">{{ engineSubtitle }}</div>
+          </div>
+          <span class="px-1.5 py-0.5 text-[10px] font-mono rounded bg-white/80 border border-current/15 shrink-0">
+            {{ resolvedProvider === 'cloud' ? 'API' : '免 Key' }}
+          </span>
         </div>
 
         <div>
           <label class="mb-1.5 block text-xs font-semibold text-zinc-700" for="api-key">
-            SiliconFlow API Key
+            云端 API Key（绘图与语音共用）
           </label>
           <div class="relative">
             <input
@@ -56,7 +73,7 @@
             />
           </div>
           <div class="mt-1.5 flex items-center justify-between text-[11px] text-zinc-400">
-            <span>密钥仅保存在当前浏览器本地</span>
+            <span>密钥仅暂存于当前会话内存（不写入 LocalStorage）</span>
             <a
               class="text-blue-600 hover:text-blue-700 font-medium transition-colors"
               href="https://cloud.siliconflow.cn/account/ak"
@@ -315,11 +332,13 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { getModelCapabilities } from '@/constants/modelConfig';
+import { getModelCapabilities, type ChatProvider } from '@/constants/modelConfig';
+import { useApiStore } from '@/stores/api';
 
 const props = defineProps<{
   apiKey: string;
   modelName: string;
+  activeProvider?: ChatProvider;
   systemPrompt?: string;
   streaming: boolean;
   temperature: number;
@@ -329,6 +348,36 @@ const props = defineProps<{
   frequencyPenalty: number;
   presencePenalty: number;
 }>();
+
+const apiStore = useApiStore();
+const resolvedProvider = computed<ChatProvider>(() => props.activeProvider || apiStore.activeProvider || 'cloud');
+
+const engineTitle = computed(() => {
+  switch (resolvedProvider.value) {
+    case 'ollama': return 'Ollama 本地引擎';
+    case 'lmstudio': return 'LM Studio 本地引擎';
+    case 'webllm': return 'WebGPU 浏览器离线';
+    default: return '云端 OpenAI 兼容接口';
+  }
+});
+
+const engineSubtitle = computed(() => {
+  switch (resolvedProvider.value) {
+    case 'ollama': return apiStore.ollamaUrl;
+    case 'lmstudio': return apiStore.lmStudioUrl;
+    case 'webllm': return '本地浏览器缓存运行，无需网络与密钥';
+    default: return apiStore.apiUrl;
+  }
+});
+
+const engineCardClass = computed(() => {
+  switch (resolvedProvider.value) {
+    case 'ollama': return 'bg-emerald-50/70 border-emerald-200 text-emerald-800';
+    case 'lmstudio': return 'bg-teal-50/70 border-teal-200 text-teal-800';
+    case 'webllm': return 'bg-indigo-50/70 border-indigo-200 text-indigo-800';
+    default: return 'bg-blue-50/70 border-blue-200 text-blue-800';
+  }
+});
 
 defineEmits<{
   'update:apiKey': [value: string];

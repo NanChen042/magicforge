@@ -62,7 +62,8 @@ const router = createRouter({
 
 // 设置页面标题
 router.beforeEach((to, from, next) => {
-  document.title = `${to.meta.title || 'Deepseek API客户端'}`
+  const title = to.meta.title ? `${to.meta.title} - MagicForge` : 'MagicForge - 多模态智能工坊'
+  document.title = title
   next()
 })
 

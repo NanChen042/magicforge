@@ -4,6 +4,109 @@
 export type ModelType = 'chat' | 'reasoning' | 'multimodal' | 'ocr' | 'translate' | 'coder';
 
 /**
+ * 聊天模型运行时提供方
+ */
+export type ChatProvider = 'cloud' | 'ollama' | 'lmstudio' | 'webllm';
+
+/**
+ * 云端 OpenAI 兼容厂商预设
+ */
+export interface CloudProviderPreset {
+  id: 'siliconflow' | 'deepseek' | 'openrouter' | 'custom';
+  name: string;
+  baseUrl: string;
+  keyUrl: string;
+  note: string;
+}
+
+export const CLOUD_PROVIDER_PRESETS: CloudProviderPreset[] = [
+  {
+    id: 'siliconflow',
+    name: 'SiliconFlow',
+    baseUrl: 'https://api.siliconflow.cn/v1',
+    keyUrl: 'https://cloud.siliconflow.cn/account/ak',
+    note: '支持对话、绘图与语音全模态（推荐）',
+  },
+  {
+    id: 'deepseek',
+    name: 'DeepSeek 官方',
+    baseUrl: 'https://api.deepseek.com/v1',
+    keyUrl: 'https://platform.deepseek.com/api_keys',
+    note: '官方满血 DeepSeek-V3 / R1',
+  },
+  {
+    id: 'openrouter',
+    name: 'OpenRouter',
+    baseUrl: 'https://openrouter.ai/api/v1',
+    keyUrl: 'https://openrouter.ai/keys',
+    note: '聚合 Claude / GPT / Gemini 等全球模型',
+  },
+  {
+    id: 'custom',
+    name: '自定义兼容',
+    baseUrl: '',
+    keyUrl: '',
+    note: '兼容 OneAPI / NewAPI / 火山 / 通义等',
+  },
+];
+
+/**
+ * 推荐的 Ollama 本地可拉取模型
+ */
+export interface RecommendedOllamaModel {
+  id: string;
+  name: string;
+  sizeLabel: string;
+  type: ModelType;
+  description: string;
+}
+
+export const RECOMMENDED_OLLAMA_MODELS: RecommendedOllamaModel[] = [
+  {
+    id: 'deepseek-r1:8b',
+    name: 'DeepSeek-R1 8B',
+    sizeLabel: '~4.9 GB',
+    type: 'reasoning',
+    description: '深度思考逻辑推理主力',
+  },
+  {
+    id: 'qwen3:8b',
+    name: 'Qwen3 8B',
+    sizeLabel: '~5.2 GB',
+    type: 'reasoning',
+    description: '通义千问新一代混合推理模型',
+  },
+  {
+    id: 'qwen2.5:7b',
+    name: 'Qwen2.5 7B',
+    sizeLabel: '~4.7 GB',
+    type: 'chat',
+    description: '中文综合与日常对话首选',
+  },
+  {
+    id: 'gemma3:4b',
+    name: 'Gemma 3 4B',
+    sizeLabel: '~3.3 GB',
+    type: 'multimodal',
+    description: '轻量多模态图文模型',
+  },
+  {
+    id: 'llama3.2:3b',
+    name: 'Llama 3.2 3B',
+    sizeLabel: '~2.0 GB',
+    type: 'chat',
+    description: '极速轻量日常对话',
+  },
+  {
+    id: 'qwen2.5-coder:7b',
+    name: 'Qwen2.5 Coder 7B',
+    sizeLabel: '~4.7 GB',
+    type: 'coder',
+    description: '本地代码生成与重构专精',
+  },
+];
+
+/**
  * 模型配置接口
  */
 export interface ModelConfig {
@@ -244,23 +347,35 @@ export function isReasoningModel(modelId: string): boolean {
   const config = getModelConfig(modelId);
   if (config) return config.type === 'reasoning';
   const lower = modelId.toLowerCase();
-  return lower.includes('r1') || lower.includes('reasoner') || lower.includes('qwq') || lower.includes('deepseek-r1') || lower.includes('thinking');
+  return lower.includes('r1') || lower.includes('reasoner') || lower.includes('qwq') || lower.includes('qwen3') || lower.includes('deepseek-r1') || lower.includes('thinking');
+}
+
+/**
+ * 推断本地/离线模型能力类型
+ */
+export function inferLocalModelType(modelId: string): ModelType {
+  const lower = (modelId || '').toLowerCase();
+  if (/(r1|qwq|qwen3|reasoning|reasoner|thinking)/i.test(lower)) return 'reasoning';
+  if (/(vl|vision|llava|gemma3|minicpm-v|glm-4v|internvl)/i.test(lower)) return 'multimodal';
+  if (/(coder|deepseek-coder|codellama|starcoder)/i.test(lower)) return 'coder';
+  return 'chat';
 }
 
 /**
  * 判断模型是否支持多模态
  */
 export function isMultimodalModel(modelId: string): boolean {
+  if (!modelId) return false;
   const config = getModelConfig(modelId);
-  return config?.type === 'multimodal';
+  if (config) return config.type === 'multimodal';
+  return /(vl|vision|internvl|llava|minicpm-v|glm-4v)/i.test(modelId);
 }
 
 /**
  * 判断模型是否支持视觉输入（图片）
  */
 export function supportsVision(modelId: string): boolean {
-  const config = getModelConfig(modelId);
-  return config?.type === 'multimodal';
+  return isMultimodalModel(modelId);
 }
 
 /**

@@ -4,12 +4,23 @@ import DeepseekClient from '../services/DeepseekClient';
 import { API_CONFIG, updateApiConfig } from '../services/deepseekService';
 import { useApiStore } from '@/stores/api';
 import { getModelCapabilities } from '@/constants/modelConfig';
+import { useWebLlm } from '@/services/webLlmService';
+
+export interface GeneratedImageArtifact {
+  url: string;
+  prompt: string;
+  model?: string;
+  seed: number | null;
+  imageSize?: string;
+}
 
 export interface ChatMessage {
   role: string;
   content: string;
   reasoning?: string;
   images?: string[];
+  generatedImage?: GeneratedImageArtifact;
+  isGeneratingImage?: boolean;
   isError?: boolean;
   errorCode?: string;
   error?: string;
@@ -28,7 +39,8 @@ export interface ChatMessage {
 export function useDeepseekApi() {
   // 基础配置
   const apiStore = useApiStore();
-  const { apiKey, apiUrl } = storeToRefs(apiStore);
+  const { apiKey, apiUrl, activeProvider, ollamaUrl, lmStudioUrl } = storeToRefs(apiStore);
+  const webLlm = useWebLlm();
   const isProcessing = ref(false);
   const error = ref('');
   const streamProgress = ref(0);
@@ -61,7 +73,7 @@ export function useDeepseekApi() {
     }
   });
 
-  // 创建客户端实例
+  // 创建客户端实例（支持云端 / Ollama 本地 / LM Studio 本地）
   const createClient = (options?: {
     temperature?: number;
     maxTokens?: number;
@@ -72,18 +84,54 @@ export function useDeepseekApi() {
     presencePenalty?: number;
   }) => {
     const model = options?.model ?? API_CONFIG.model;
+    const provider = activeProvider.value;
     const capabilities = getModelCapabilities(model);
+
+    const resolveBaseUrl = () => {
+      if (provider === 'ollama') {
+        return `${ollamaUrl.value.replace(/\/$/, '').replace(/\/(api|v1)$/i, '')}/v1`;
+      }
+      if (provider === 'lmstudio') {
+        return `${lmStudioUrl.value.replace(/\/$/, '').replace(/\/v1$/i, '')}/v1`;
+      }
+      return apiUrl.value || API_CONFIG.baseUrl;
+    };
+
+    const resolvedKey = provider === 'cloud' ? (apiKey.value || API_CONFIG.apiKey) : '';
+
     return new DeepseekClient({
-      apiKey: apiKey.value || API_CONFIG.apiKey,
-      baseURL: apiUrl.value || API_CONFIG.baseUrl,
+      apiKey: resolvedKey,
+      baseURL: resolveBaseUrl(),
       model,
       temperature: capabilities.temperature ? (options?.temperature ?? API_CONFIG.temperature) : undefined,
       maxTokens: options?.maxTokens ?? API_CONFIG.maxTokens,
       topP: capabilities.topP ? (options?.topP ?? API_CONFIG.topP) : undefined,
-      topK: capabilities.topK ? (options?.topK ?? API_CONFIG.topK) : undefined,
-      frequencyPenalty: capabilities.frequencyPenalty ? (options?.frequencyPenalty ?? API_CONFIG.frequencyPenalty) : undefined,
-      presencePenalty: capabilities.presencePenalty ? (options?.presencePenalty ?? API_CONFIG.presencePenalty) : undefined
+      topK: provider === 'cloud' && capabilities.topK ? (options?.topK ?? API_CONFIG.topK) : undefined,
+      frequencyPenalty: provider === 'cloud' && capabilities.frequencyPenalty ? (options?.frequencyPenalty ?? API_CONFIG.frequencyPenalty) : undefined,
+      presencePenalty: provider === 'cloud' && capabilities.presencePenalty ? (options?.presencePenalty ?? API_CONFIG.presencePenalty) : undefined
     });
+  };
+
+  /**
+   * 实时拆分内嵌在 content 中的 <think>...</think> 思考过程（适配 Ollama DeepSeek-R1 / Qwen3 / WebLLM）
+   */
+  const splitInlineThinkTags = (raw: string): { reasoning: string; content: string } | null => {
+    const openIdx = raw.indexOf('<think>');
+    if (openIdx === -1) return null;
+    const closeIdx = raw.indexOf('</think>', openIdx + 7);
+    if (closeIdx === -1) {
+      return {
+        reasoning: raw.slice(openIdx + 7).replace(/^\s+/, ''),
+        content: raw.slice(0, openIdx).trim(),
+      };
+    }
+    const reasoning = raw.slice(openIdx + 7, closeIdx).trim();
+    const before = raw.slice(0, openIdx).trim();
+    const after = raw.slice(closeIdx + 8).replace(/^\s+/, '');
+    return {
+      reasoning,
+      content: before ? `${before}\n${after}` : after,
+    };
   };
 
   // 更新配置
@@ -176,36 +224,56 @@ export function useDeepseekApi() {
         });
       }
 
-      // 创建客户端并发送请求
-      const client = createClient(options);
+      // 调用 WebGPU 浏览器离线模型或 OpenAI 兼容端点
       let response;
+      const targetModel = options?.model ?? API_CONFIG.model;
 
-      try {
-        if (client.chat?.completions?.create) {
-          response = await client.chat.completions.create({
-            messages,
-            stream: false
-          });
-        } else if (client.completions?.create) {
-          response = await client.completions.create({
-            messages,
-            stream: false
-          });
-        } else {
-          response = await client.chatCompletion({
-            messages,
-            stream: false
-          });
+      if (activeProvider.value === 'webllm') {
+        response = await webLlm.chatCompletion({
+          model: targetModel,
+          messages,
+          stream: false,
+          temperature: options?.temperature ?? API_CONFIG.temperature,
+          max_tokens: options?.maxTokens ?? API_CONFIG.maxTokens,
+          top_p: options?.topP ?? API_CONFIG.topP,
+        });
+      } else {
+        const client = createClient(options);
+        try {
+          if (client.chat?.completions?.create) {
+            response = await client.chat.completions.create({
+              messages,
+              stream: false
+            });
+          } else if (client.completions?.create) {
+            response = await client.completions.create({
+              messages,
+              stream: false
+            });
+          } else {
+            response = await client.chatCompletion({
+              messages,
+              stream: false
+            });
+          }
+        } catch (err) {
+          console.error('尝试多种API调用格式均失败:', err);
+          throw err;
         }
-      } catch (err) {
-        console.error('尝试多种API调用格式均失败:', err);
-        throw err;
       }
 
       // 处理响应
-      if (response.choices && response.choices.length > 0) {
-        const assistantMessage = response.choices[0].message.content;
-        const reasoning = response.choices[0].message.reasoning_content;
+      if (response?.choices && response.choices.length > 0) {
+        let assistantMessage = response.choices[0].message.content || '';
+        let reasoning = response.choices[0].message.reasoning_content || '';
+
+        if (!reasoning && assistantMessage.includes('<think>')) {
+          const parsed = splitInlineThinkTags(assistantMessage);
+          if (parsed) {
+            reasoning = parsed.reasoning;
+            assistantMessage = parsed.content;
+          }
+        }
 
         // 更新思维链内容
         if (reasoning) {
@@ -269,6 +337,10 @@ export function useDeepseekApi() {
     if (isProcessing.value) {
       isProcessing.value = false;
       isLastMessageStopped.value = true;
+
+      if (activeProvider.value === 'webllm') {
+        webLlm.interrupt();
+      }
 
       if (abortController.value) {
         abortController.value.abort();
@@ -364,50 +436,99 @@ export function useDeepseekApi() {
         });
       }
 
-      // 创建客户端并发送请求
-      const client = createClient(options);
+      // 创建客户端并发送请求（支持云端 / Ollama / LM Studio / WebLLM）
+      const provider = activeProvider.value;
+      const targetModel = options?.model ?? API_CONFIG.model;
+      let rawContent = '';
       let fullContent = '';
       let fullReasoning = '';
+      let hasExplicitReasoning = false;
       let isFirstContent = true;
 
-      if (client.chat?.completions?.create) {
-        const stream = await client.chat.completions.create({
-          messages,
-          stream: true,
-          stream_options: { include_usage: true },
-          // @ts-ignore: API类型定义中可能没有包含signal属性
-          signal: abortController.value.signal
-        });
+      const stream: AsyncIterable<any> | null = provider === 'webllm'
+        ? await webLlm.chatCompletion({
+            model: targetModel,
+            messages,
+            stream: true,
+            temperature: options?.temperature ?? API_CONFIG.temperature,
+            max_tokens: options?.maxTokens ?? API_CONFIG.maxTokens,
+            top_p: options?.topP ?? API_CONFIG.topP,
+          })
+        : await createClient(options).chat.completions.create({
+            messages,
+            stream: true,
+            ...(provider === 'cloud' ? { stream_options: { include_usage: true } } : {}),
+            // @ts-ignore: API类型定义中可能没有包含signal属性
+            signal: abortController.value.signal
+          });
 
+      if (stream) {
         for await (const chunk of stream) {
           if (!isProcessing.value) break;
 
-          const content = chunk.choices?.[0]?.delta?.content || '';
-          const reasoning = chunk.choices?.[0]?.delta?.reasoning_content || '';
+          const contentDelta = chunk.choices?.[0]?.delta?.content || '';
+          const reasoningDelta = chunk.choices?.[0]?.delta?.reasoning_content || '';
 
-          // 处理思维链内容
-          if (reasoning) {
-            fullReasoning += reasoning;
+          // 1. 显式 reasoning_content 字段（SiliconFlow DeepSeek-R1 / OpenAI 兼容推理接口）
+          if (reasoningDelta) {
+            hasExplicitReasoning = true;
+            fullReasoning += reasoningDelta;
             reasoningContent.value = fullReasoning;
             conversationHistory[aiResponseIndex].reasoning = fullReasoning;
 
             if (callbacks?.onReasoning) {
-              callbacks.onReasoning(reasoning);
+              callbacks.onReasoning(reasoningDelta);
             }
           }
 
-          // 处理普通内容
-          if (content) {
-            if (isFirstContent) {
-              isFirstContent = false;
-              isThinking.value = false;
-            }
+          // 2. 正文增量（若无显式 reasoning_content，则实时拆解内联 <think>...</think> 标签）
+          if (contentDelta) {
+            rawContent += contentDelta;
 
-            fullContent += content;
-            conversationHistory[aiResponseIndex].content = fullContent;
+            if (!hasExplicitReasoning) {
+              const split = splitInlineThinkTags(rawContent);
+              if (split) {
+                const prevReasoningLen = fullReasoning.length;
+                const prevContentLen = fullContent.length;
+                fullReasoning = split.reasoning;
+                fullContent = split.content;
+                reasoningContent.value = fullReasoning;
+                conversationHistory[aiResponseIndex].reasoning = fullReasoning;
+                conversationHistory[aiResponseIndex].content = fullContent;
 
-            if (callbacks?.onContent) {
-              callbacks.onContent(content);
+                if (fullReasoning.length > prevReasoningLen && callbacks?.onReasoning) {
+                  callbacks.onReasoning(fullReasoning.slice(prevReasoningLen));
+                }
+                if (fullContent.length > prevContentLen) {
+                  if (isFirstContent) {
+                    isFirstContent = false;
+                    isThinking.value = false;
+                  }
+                  if (callbacks?.onContent) {
+                    callbacks.onContent(fullContent.slice(prevContentLen));
+                  }
+                }
+              } else {
+                if (isFirstContent) {
+                  isFirstContent = false;
+                  isThinking.value = false;
+                }
+                fullContent = rawContent;
+                conversationHistory[aiResponseIndex].content = fullContent;
+                if (callbacks?.onContent) {
+                  callbacks.onContent(contentDelta);
+                }
+              }
+            } else {
+              if (isFirstContent) {
+                isFirstContent = false;
+                isThinking.value = false;
+              }
+              fullContent = rawContent;
+              conversationHistory[aiResponseIndex].content = fullContent;
+              if (callbacks?.onContent) {
+                callbacks.onContent(contentDelta);
+              }
             }
           }
 
@@ -422,12 +543,12 @@ export function useDeepseekApi() {
         }
       }
 
-      // 兜底提取 <think> 标签（某些推理模型会将思考过程作为 <think>...</think> 放在 content 中）
-      if (!fullReasoning && fullContent.includes('<think>')) {
-        const thinkMatch = fullContent.match(/<think>([\s\S]*?)(?:<\/think>|$)/i);
-        if (thinkMatch) {
-          fullReasoning = thinkMatch[1].trim();
-          fullContent = fullContent.replace(/<think>[\s\S]*?(?:<\/think>|$)/i, '').trim();
+      // 兜底提取 <think> 标签
+      if (!fullReasoning && rawContent.includes('<think>')) {
+        const parsed = splitInlineThinkTags(rawContent);
+        if (parsed) {
+          fullReasoning = parsed.reasoning;
+          fullContent = parsed.content;
           reasoningContent.value = fullReasoning;
           conversationHistory[aiResponseIndex].reasoning = fullReasoning;
           conversationHistory[aiResponseIndex].content = fullContent;

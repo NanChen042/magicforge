@@ -165,7 +165,7 @@
                   初始能力倾向
                 </span>
                 <span class="text-xs text-zinc-400 font-normal">
-                  基准 50 点 + 天赋加成
+                  初始属性总览
                 </span>
               </div>
 
@@ -349,9 +349,11 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { ElMessage } from 'element-plus'
 import { GAME_SCRIPTS, type GameScript } from '@/constants/gameScripts'
 import { DeepseekService } from '@/services/deepseekService'
 import { useApiStore } from '@/stores/api'
+import { useGameStore, getTraitInitialStats } from '@/stores/game'
 import { getModelConfig } from '@/constants/modelConfig'
 import ModelSelector from '@/components/deepseek/ModelSelector.vue'
 
@@ -360,8 +362,9 @@ const emit = defineEmits<{
 }>()
 
 const apiStore = useApiStore()
+const gameStore = useGameStore()
 
-const availableScripts = ref<GameScript[]>([...GAME_SCRIPTS])
+const availableScripts = computed<GameScript[]>(() => [...gameStore.customScripts, ...GAME_SCRIPTS])
 const selectedScriptId = ref<string>('lost_echo_zero')
 const selectedTraitId = ref<string>('gaming')
 const playerName = ref<string>('代号·ZERO-07')
@@ -396,15 +399,9 @@ const currentTraitBonus = computed(() => {
   return currentTrait.value?.bonus || {}
 })
 
-// 计算初始属性（基准 50 点 + 特质加成）
+// 计算初始属性（与 gameStore.startNewGame 完全一致）
 const currentComputedStats = computed(() => {
-  const bonus = currentTraitBonus.value as Record<string, number>
-  return {
-    gaming: 50 + (bonus.gaming || 0),
-    study: 50 + (bonus.study || 0),
-    social: 50 + (bonus.social || 0),
-    other: 50 + (bonus.other || 0)
-  }
+  return getTraitInitialStats(currentTrait.value)
 })
 
 const currentStatColors: Record<string, string> = {
@@ -447,7 +444,7 @@ const rollRandomName = () => {
 
 const handleStartGame = () => {
   if (!playerName.value.trim()) {
-    alert('请输入角色代号或主角姓名')
+    ElMessage.warning('请输入角色代号或主角姓名')
     return
   }
   DeepseekService.setActiveScript(currentScript.value)
@@ -456,7 +453,7 @@ const handleStartGame = () => {
 
 const handleImportCustomScript = () => {
   if (!customScriptJson.value.trim()) {
-    alert('请输入剧本 JSON 文本')
+    ElMessage.warning('请输入剧本 JSON 文本')
     return
   }
   try {
@@ -464,14 +461,14 @@ const handleImportCustomScript = () => {
     if (!parsed.id || !parsed.title || !parsed.initialScene) {
       throw new Error('缺少必要字段: id, title, 或 initialScene')
     }
-    availableScripts.value.unshift(parsed)
+    gameStore.setCustomScript(parsed)
     selectedScriptId.value = parsed.id
     selectedTraitId.value = parsed.traits?.[0]?.id || 'gaming'
     showScriptWorkshop.value = false
     customScriptJson.value = ''
-    alert(`成功载入自定义剧本《${parsed.title}》！`)
+    ElMessage.success(`成功载入自定义剧本《${parsed.title}》！`)
   } catch (err: any) {
-    alert('JSON 格式错误: ' + (err.message || '请检查格式'))
+    ElMessage.error('JSON 格式错误: ' + (err.message || '请检查格式'))
   }
 }
 </script>

@@ -95,10 +95,14 @@ export function useImageGenerator() {
   };
 
   // 生成图片
-  const generateImage = async () => {
+  const generateImage = async (): Promise<{
+    images: { url: string }[];
+    seed: number | null;
+    duration: number | null;
+  } | null> => {
     if (!formData.prompt) {
       ElMessage.warning("请输入提示词");
-      return;
+      return null;
     }
 
     if (formData.num_inference_steps > 50) {
@@ -128,13 +132,19 @@ export function useImageGenerator() {
       });
 
       const endTime = Date.now();
-      generationTime.value = parseFloat(((endTime - startTime) / 1000).toFixed(1));
+      const duration = parseFloat(((endTime - startTime) / 1000).toFixed(1));
+      generationTime.value = duration;
 
       generatedImages.value = result.images;
       lastSeed.value = result.seed;
       progress.value = 100;
 
       ElMessage.success("图片生成成功");
+      return {
+        images: result.images,
+        seed: result.seed ?? null,
+        duration,
+      };
     } catch (error: any) {
       progress.value = 0;
 
@@ -179,7 +189,11 @@ export function useImageGenerator() {
           message: '检测到 API 账户余额不足，系统已自动启用本地高精度艺术渲染引擎为您呈现画面！',
           duration: 4000
         });
-        return;
+        return {
+          images: mockList,
+          seed: seedVal,
+          duration: 1.2,
+        };
       }
 
       if (errorCode && errorMessageMap[errorCode]) {
@@ -197,6 +211,7 @@ export function useImageGenerator() {
       }
 
       console.error("图片生成失败:", error);
+      return null;
     } finally {
       stopProgressTimer();
       setTimeout(() => {

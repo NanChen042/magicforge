@@ -5,16 +5,16 @@
       message.role === 'user' ? 'justify-end' : 'justify-start'
     ]"
   >
-    <div 
+    <div
       :class="[
-        'flex w-full max-w-4xl mx-auto gap-3.5',
+        'flex w-full max-w-3xl mx-auto gap-3.5',
         message.role === 'user' ? 'flex-row-reverse' : 'flex-row'
       ]"
     >
-      <!-- 头像：仅 AI 显示头像 -->
-      <div v-if="message.role !== 'user'" class="shrink-0 mt-1 relative">
-        <div class="w-8 h-8 rounded-full overflow-hidden flex items-center justify-center shadow-sm border border-zinc-200/80 bg-white">
-          <img src="@/assets/ai.png" alt="AI Avatar" class="w-full h-full object-cover" />
+      <!-- 头像：使用项目真实 MagicForge Logo 标识 -->
+      <div v-if="message.role !== 'user'" class="shrink-0 mt-0.5 relative">
+        <div class="w-7 h-7 rounded-lg overflow-hidden flex items-center justify-center shadow-2xs border border-slate-200/80 bg-white p-1">
+          <img src="@/assets/magicforge-mark.png" alt="MagicForge" class="w-full h-full object-contain" />
         </div>
       </div>
 
@@ -33,45 +33,37 @@
           />
         </div>
         
-        <!-- 可折叠的思考过程区域 (ChatGPT / DeepSeek 风格) -->
+        <!-- 可折叠的思考过程区域 (Claude / DeepSeek 极简左边框样式) -->
         <div v-if="hasReasoning || showThinking" class="mb-3">
-          <!-- 折叠按钮 -->
-          <button 
+          <button
             @click="toggleReasoning"
-            class="w-full flex items-center gap-2 px-3 py-1.5 rounded-xs transition-all duration-150 font-mono text-xs"
-            :class="showThinking 
-              ? 'bg-zinc-100 text-zinc-600' 
-              : 'bg-zinc-50 hover:bg-zinc-100 text-zinc-500 hover:text-zinc-700'"
+            class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-150 font-sans text-xs cursor-pointer"
+            :class="showThinking
+              ? 'bg-blue-50/60 border-blue-200/70 text-blue-700'
+              : 'bg-slate-50/80 hover:bg-slate-100 border-slate-200/70 text-slate-600'"
           >
-            <!-- 思考中动画 -->
             <div v-if="showThinking" class="flex items-center gap-2">
-              <div class="relative flex h-2 w-2">
-                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-zinc-400 opacity-75"></span>
-                <span class="relative inline-flex rounded-full h-2 w-2 bg-zinc-600"></span>
-              </div>
-              <span class="font-medium">思考中...</span>
+              <AgentVisualizer variant="bar" state="thinking" size="sm" />
+              <span class="font-medium">深度思考中...</span>
             </div>
-            
-            <!-- 已完成思考 -->
-            <div v-else class="flex items-center gap-2">
-              <svg class="w-3.5 h-3.5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+
+            <div v-else class="flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
               </svg>
               <span class="font-medium">已深度思考</span>
-              <span class="text-[10px] text-zinc-400">({{ reasoningWordCount }} 字)</span>
+              <span class="text-[11px] font-mono text-slate-400">({{ reasoningWordCount }} 字)</span>
             </div>
-            
-            <!-- 展开/收起图标 -->
-            <svg 
-              class="w-3.5 h-3.5 ml-auto transition-transform duration-200" 
+
+            <svg
+              class="w-3.5 h-3.5 text-slate-400 transition-transform duration-200"
               :class="isReasoningExpanded ? 'rotate-180' : ''"
               fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"
             >
               <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
             </svg>
           </button>
-          
-          <!-- 思考内容（可折叠） -->
+
           <Transition
             enter-active-class="transition-all duration-300 ease-out"
             enter-from-class="max-h-0 opacity-0"
@@ -81,19 +73,17 @@
             leave-to-class="max-h-0 opacity-0"
           >
             <div v-show="isReasoningExpanded" class="overflow-hidden">
-              <div class="mt-2 p-3 bg-zinc-50 rounded-xs border border-zinc-100 font-mono">
-                <!-- 思考中骨架屏 -->
-                <div v-if="showThinking && !reasoning" class="space-y-2">
-                  <div class="h-2 bg-zinc-200 rounded-xs w-3/4 animate-pulse"></div>
-                  <div class="h-2 bg-zinc-200 rounded-xs w-full animate-pulse delay-75"></div>
-                  <div class="h-2 bg-zinc-200 rounded-xs w-5/6 animate-pulse delay-150"></div>
+              <div class="mt-2.5 pl-3.5 border-l-2 border-slate-200/90 py-0.5">
+                <div v-if="showThinking && !reasoning" class="space-y-2 py-1">
+                  <div class="h-2 bg-slate-200/80 rounded-full w-3/4 animate-pulse"></div>
+                  <div class="h-2 bg-slate-200/80 rounded-full w-full animate-pulse delay-75"></div>
+                  <div class="h-2 bg-slate-200/80 rounded-full w-5/6 animate-pulse delay-150"></div>
                 </div>
-                
-                <!-- 思考内容 -->
-                <div 
-                  v-else 
+
+                <div
+                  v-else
                   ref="reasoningContainerRef"
-                  class="reasoning-content text-xs text-zinc-600 leading-relaxed max-h-[300px] overflow-y-auto custom-scrollbar"
+                  class="reasoning-content text-xs text-slate-500 leading-relaxed max-h-[280px] overflow-y-auto custom-scrollbar"
                   v-html="formattedReasoning"
                   @scroll="handleReasoningScroll"
                 ></div>
@@ -115,6 +105,56 @@
           @switch-free="$emit('switch-free-model')"
         />
 
+        <!-- 1.5 对话内直出画作卡片（工具卡片 + 送入无限画布无缝跳转） -->
+        <div
+          v-if="message.isGeneratingImage"
+          class="w-full max-w-sm aspect-square rounded-xl overflow-hidden border border-slate-200/85 bg-white shadow-xs my-1"
+        >
+          <DiffusionLoader :progress="62" :estimated-time="10" compact />
+        </div>
+
+        <div
+          v-else-if="message.generatedImage"
+          class="max-w-md rounded-xl overflow-hidden border border-slate-200/85 bg-white shadow-sm my-1"
+        >
+          <div class="relative bg-slate-100 overflow-hidden group cursor-pointer" @click="openImagePreview(message.generatedImage.url)">
+            <img
+              :src="message.generatedImage.url"
+              :alt="message.generatedImage.prompt"
+              class="w-full max-h-[380px] object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+            />
+          </div>
+
+          <div class="px-3.5 py-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-white text-xs">
+            <div class="flex items-center gap-1.5 min-w-0 text-[11px] text-slate-500 truncate">
+              <span class="font-medium text-slate-700 truncate">
+                {{ formatShortModel(message.generatedImage.model) }}
+              </span>
+              <span v-if="message.generatedImage.seed !== null" class="font-mono text-slate-400">
+                #{{ message.generatedImage.seed }}
+              </span>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                @click="downloadGenerated(message.generatedImage.url, message.generatedImage.seed)"
+                class="px-2.5 py-1 rounded-md border border-slate-200/85 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 text-[11px] font-medium transition-colors cursor-pointer"
+              >
+                下载
+              </button>
+              <button
+                type="button"
+                @click="$emit('open-in-canvas', message.generatedImage)"
+                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-blue-50 hover:bg-blue-100 border border-blue-200/70 text-blue-600 text-[11px] font-semibold transition-colors cursor-pointer"
+              >
+                <span>送入无限画布</span>
+                <span aria-hidden="true">↗</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
         <!-- 2. 正常内容区域 -->
         <div
           v-else-if="formattedContent"
@@ -124,9 +164,9 @@
           v-html="formattedContent"
         ></div>
         
-        <!-- 3. 生成中动画 -->
-        <div v-else-if="message.role === 'assistant' && isProcessing && isLast" class="flex items-center gap-2 text-xs text-zinc-400 py-0.5 font-mono">
-          <div class="w-1.5 h-1.5 rounded-full bg-blue-600 animate-ping"></div>
+        <!-- 3. 生成中动画（LiveKit Bar 律动） -->
+        <div v-else-if="message.role === 'assistant' && isProcessing && isLast" class="flex items-center gap-2 text-xs text-slate-500 py-0.5 font-mono">
+          <AgentVisualizer variant="bar" state="thinking" size="sm" />
           <span class="text-blue-600">生成响应中...</span>
         </div>
         
@@ -142,11 +182,12 @@
         </div>
 
         <!-- 底部工具栏 -->
-        <div v-if="message.role !== 'user' && !message.isError" class="mt-3 pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 transition-opacity duration-200 select-none">
+        <div v-if="message.role !== 'user' && !message.isError && !message.isGeneratingImage" class="mt-3 pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 transition-opacity duration-200 select-none">
           <div class="flex items-center gap-1">
             <!-- 复制按钮 -->
-            <button 
-              @click="handleCopy" 
+            <button
+              v-if="message.content"
+              @click="handleCopy"
               class="flex items-center gap-1 text-xs font-medium transition-colors px-2 py-0.5 rounded hover:bg-slate-100 cursor-pointer"
               :class="copySuccess ? 'text-emerald-700 font-semibold' : 'text-zinc-500 hover:text-zinc-800'"
               title="复制回答"
@@ -158,10 +199,36 @@
               <span>{{ copySuccess ? '已复制' : '复制' }}</span>
             </button>
 
+            <!-- 一键 TTS 语音朗读按钮 -->
+            <button
+              v-if="message.content"
+              type="button"
+              @click="$emit('speak-message', index, message.content)"
+              class="flex items-center gap-1 text-xs font-medium transition-colors px-2 py-0.5 rounded hover:bg-blue-50 cursor-pointer"
+              :class="speakingIndex === index ? 'text-blue-600 bg-blue-50/80 font-semibold' : 'text-zinc-500 hover:text-blue-600'"
+              :title="speakingIndex === index ? '停止朗读' : '语音朗读此条回答 (CosyVoice2)'"
+            >
+              <span
+                v-if="ttsLoadingIndex === index"
+                class="w-3 h-3 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"
+              />
+              <AgentVisualizer
+                v-else-if="speakingIndex === index"
+                variant="bar"
+                state="speaking"
+                size="sm"
+              />
+              <svg v-else class="w-3.5 h-3.5 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                <path stroke-linecap="round" d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+              </svg>
+              <span>{{ ttsLoadingIndex === index ? '合成中' : speakingIndex === index ? '停止' : '朗读' }}</span>
+            </button>
+
             <!-- 重新生成按钮 (仅最后一条 AI 回答显示) -->
-            <button 
+            <button
               v-if="isLast && !isProcessing"
-              @click="$emit('regenerate')" 
+              @click="$emit('regenerate')"
               class="flex items-center gap-1 text-xs font-medium text-zinc-500 hover:text-blue-600 hover:bg-blue-50 transition-colors px-2 py-0.5 rounded cursor-pointer"
               title="重新生成本次回答"
             >
@@ -200,14 +267,26 @@
 <script setup lang="ts">
 import { computed, ref, watch, nextTick, onMounted } from 'vue';
 import { formatMarkdown, renderMermaidCharts } from '@/utils/markdown';
-import { copyToClipboard, extractPlainText } from '@/utils/clipboard';
+import { copyToClipboard } from '@/utils/clipboard';
 import ApiErrorBanner from '../../common/ApiErrorBanner.vue';
+import AgentVisualizer from '@/components/ui/AgentVisualizer.vue';
+import DiffusionLoader from '@/components/image-generator/DiffusionLoader.vue';
+
+interface GeneratedImageArtifact {
+  url: string;
+  prompt: string;
+  model?: string;
+  seed: number | null;
+  imageSize?: string;
+}
 
 interface Message {
   role: string;
   content: string;
   reasoning?: string;
   images?: string[];
+  generatedImage?: GeneratedImageArtifact;
+  isGeneratingImage?: boolean;
   isError?: boolean;
   errorCode?: string;
   error?: string;
@@ -228,13 +307,32 @@ const props = defineProps<{
   isStopped?: boolean;
   reasoning?: string;
   isReasoningModel?: boolean;
+  speakingIndex?: number | null;
+  ttsLoadingIndex?: number | null;
 }>();
 
 defineEmits<{
   'regenerate': [];
   'open-settings': [];
   'switch-free-model': [];
+  'speak-message': [index: number, content: string];
+  'open-in-canvas': [payload: GeneratedImageArtifact];
 }>();
+
+const formatShortModel = (model?: string) => {
+  if (!model) return 'AI 绘图';
+  const parts = model.split('/');
+  return parts[parts.length - 1];
+};
+
+const downloadGenerated = (url: string, seed: number | null) => {
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `magicforge-chat-${seed ?? Date.now()}.png`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+};
 
 const copySuccess = ref(false);
 const isReasoningExpanded = ref(false);
@@ -311,6 +409,7 @@ const formattedContent = computed(() => {
 });
 
 const renderCharts = () => {
+  if (props.isProcessing && props.isLast) return;
   nextTick(() => {
     if (contentContainerRef.value) {
       renderMermaidCharts(contentContainerRef.value);
@@ -318,7 +417,7 @@ const renderCharts = () => {
   });
 };
 
-watch(() => props.message.content, () => {
+watch([() => props.message.content, () => props.isProcessing], () => {
   renderCharts();
 });
 
@@ -331,8 +430,8 @@ const wrapperClasses = computed(() => {
   return [
     'relative text-sm transition-all duration-200',
     isUser
-      ? 'inline-flex w-fit max-w-[80%] sm:max-w-[42rem] rounded-lg rounded-tr-sm bg-blue-600 px-3 py-2 !text-white shadow-sm font-medium leading-6'
-      : 'px-2 py-2 sm:px-3 sm:py-3 text-zinc-900 leading-relaxed font-sans w-full min-w-0'
+      ? 'inline-flex w-fit max-w-[82%] sm:max-w-[38rem] rounded-2xl rounded-tr-sm bg-slate-100/95 border border-slate-200/60 px-4 py-2.5 text-slate-900 font-normal leading-relaxed'
+      : 'py-0.5 text-slate-800 leading-relaxed font-sans w-full min-w-0'
   ];
 });
 
@@ -342,12 +441,13 @@ const openImagePreview = (imgUrl: string) => {
 
 const handleCopy = async () => {
   try {
-    const textToCopy = extractPlainText(props.message.content);
-    await copyToClipboard(textToCopy);
-    copySuccess.value = true;
-    setTimeout(() => {
-      copySuccess.value = false;
-    }, 2000);
+    const ok = await copyToClipboard(props.message.content);
+    if (ok) {
+      copySuccess.value = true;
+      setTimeout(() => {
+        copySuccess.value = false;
+      }, 2000);
+    }
   } catch (err) {
     console.error('复制失败:', err);
   }
@@ -375,7 +475,7 @@ const handleCopy = async () => {
 
 :deep(.message-content.user-message-content),
 :deep(.message-content.user-message-content *) {
-  color: #ffffff !important;
+  color: #0f172a !important;
 }
 
 :deep(.message-content p) {

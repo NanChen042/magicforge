@@ -1,514 +1,474 @@
 <template>
-  <div class="audio-workbench min-h-full w-full bg-white text-zinc-800 py-6 sm:py-8 px-4 sm:px-6 lg:px-8 font-sans">
-    <div class="max-w-6xl mx-auto space-y-6">
-      
-      <!-- Studio Header -->
-      <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-200/80">
-        <div>
-          <div class="flex items-center gap-2 mb-1.5">
-            <span class="px-2.5 py-0.5 rounded-full bg-blue-50/80 text-blue-700 border border-blue-200/60 text-[11px] font-bold tracking-tight">
-              语音工坊
-            </span>
-            <span class="text-xs text-zinc-400">SiliconFlow 原生驱动</span>
-          </div>
-          <h1 class="text-2xl sm:text-3xl font-extrabold text-zinc-900 tracking-tight">
-            智能语音工作站
-          </h1>
-          <p class="text-xs sm:text-sm text-zinc-500 mt-1">
-            集成 CosyVoice2、MOSS-TTSD、SenseVoice 与 TeleSpeech 等主流开源与免费语音大模型。
-          </p>
-        </div>
+  <div class="audio-studio min-h-full w-full bg-white text-slate-900 font-sans py-6 sm:py-8 lg:py-10 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-7xl mx-auto space-y-5">
 
-        <!-- Connection Status Pill -->
-        <div class="flex items-center gap-2 self-start sm:self-center">
-          <div
-            class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs border transition-all select-none"
-            :class="apiStore.apiKey 
-              ? 'bg-emerald-50/80 border-emerald-200/70 text-emerald-800' 
-              : 'bg-amber-50/80 border-amber-200/70 text-amber-800'"
-          >
-            <span class="relative flex h-2 w-2">
-              <span 
-                v-if="apiStore.apiKey" 
-                class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"
-              ></span>
-              <span 
-                class="relative inline-flex rounded-full h-2 w-2"
-                :class="apiStore.apiKey ? 'bg-emerald-500' : 'bg-amber-500'"
-              ></span>
-            </span>
-            <span class="font-medium tracking-tight">
-              {{ apiStore.apiKey ? 'API 密钥已就绪' : '未配置 API 密钥' }}
-            </span>
-          </div>
-        </div>
-      </header>
-
-      <!-- Clean Minimalist Navigation Tabs -->
-      <nav class="flex items-center gap-8 border-b border-zinc-200/80 mb-6">
+      <!-- 与顶部导航栏对齐的轻量工作台工具栏 -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <!-- 左侧模式分段切换 -->
+        <div
+          role="tablist"
+          aria-label="语音工作台模式"
+          class="inline-flex items-center p-1 rounded-full bg-slate-100/85 border border-slate-200/70"
+        >
         <button
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === 'speech'"
           @click="activeTab = 'speech'"
-          class="relative pb-3 flex items-center gap-2 text-sm transition-colors cursor-pointer select-none outline-none focus:outline-none focus-visible:outline-none focus:ring-0"
-          :class="activeTab === 'speech' ? 'text-blue-600 font-bold' : 'text-zinc-400 hover:text-zinc-700 font-medium'"
+          @mouseenter="hoveredTab = 'speech'"
+          @mouseleave="hoveredTab = null"
+          class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs sm:text-[13px] transition-all cursor-pointer select-none outline-none"
+          :class="activeTab === 'speech'
+            ? 'bg-white text-slate-900 font-semibold shadow-xs border border-slate-200/60'
+            : 'text-slate-500 hover:text-slate-800 font-medium border border-transparent'"
         >
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
-            <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
-            <line x1="12" y1="19" x2="12" y2="23"></line>
-            <line x1="8" y1="23" x2="16" y2="23"></line>
-          </svg>
-          <span>文本转语音 (TTS)</span>
-          <span
-            v-if="activeTab === 'speech'"
-            class="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 rounded-full"
-          ></span>
+          <AnimateIcon
+            name="volume"
+            :active="activeTab === 'speech' || hoveredTab === 'speech'"
+            class="w-3.5 h-3.5"
+            :class="activeTab === 'speech' ? 'text-blue-600' : 'text-slate-400'"
+          />
+          <span>文本转语音</span>
         </button>
 
         <button
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === 'transcription'"
           @click="activeTab = 'transcription'"
-          class="relative pb-3 flex items-center gap-2 text-sm transition-colors cursor-pointer select-none outline-none focus:outline-none focus-visible:outline-none focus:ring-0"
-          :class="activeTab === 'transcription' ? 'text-blue-600 font-bold' : 'text-zinc-400 hover:text-zinc-700 font-medium'"
+          @mouseenter="hoveredTab = 'transcription'"
+          @mouseleave="hoveredTab = null"
+          class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs sm:text-[13px] transition-all cursor-pointer select-none outline-none"
+          :class="activeTab === 'transcription'
+            ? 'bg-white text-slate-900 font-semibold shadow-xs border border-slate-200/60'
+            : 'text-slate-500 hover:text-slate-800 font-medium border border-transparent'"
         >
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-            <polyline points="14 2 14 8 20 8"></polyline>
-            <line x1="16" y1="13" x2="8" y2="13"></line>
-            <line x1="16" y1="17" x2="8" y2="17"></line>
-            <polyline points="10 9 9 9 8 9"></polyline>
-          </svg>
-          <span>语音转写 (ASR)</span>
-          <span
-            v-if="activeTab === 'transcription'"
-            class="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 rounded-full"
-          ></span>
+          <AnimateIcon
+            name="audio-lines"
+            :active="activeTab === 'transcription' || hoveredTab === 'transcription'"
+            class="w-3.5 h-3.5"
+            :class="activeTab === 'transcription' ? 'text-blue-600' : 'text-slate-400'"
+          />
+          <span>语音转写</span>
         </button>
-      </nav>
-
-      <!-- TAB 1: TEXT-TO-SPEECH (TTS) -->
-      <div v-if="activeTab === 'speech'" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        
-        <!-- Left: Input & Audio Output Deck (7 cols) -->
-        <div class="lg:col-span-7 space-y-4">
-          
-          <!-- Text Input Card -->
-          <div class="bg-white rounded-xl border border-zinc-200/90 p-5 sm:p-6 shadow-xs space-y-4">
-            <div class="flex items-center justify-between">
-              <label class="text-xs font-bold text-zinc-800 flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full bg-blue-600"></span>
-                <span>待合成文本</span>
-              </label>
-              <span class="px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-500 font-mono text-[11px]">
-                {{ speechText.length }}/4096 字符
-              </span>
-            </div>
-
-            <textarea
-              v-model="speechText"
-              rows="6"
-              class="w-full resize-none rounded-lg border border-zinc-200 bg-zinc-50/30 p-3.5 text-sm leading-relaxed text-zinc-800 placeholder-zinc-400 outline-none transition-all hover:border-zinc-300 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/15 custom-scrollbar"
-              placeholder="在此输入需要合成语音的中英文文本，支持故事叙述、新闻播报、角色台词等..."
-            ></textarea>
-
-            <!-- Quick Presets -->
-            <div class="flex flex-wrap items-center gap-2 pt-1">
-              <span class="text-xs text-zinc-400 font-medium mr-0.5">快捷示例:</span>
-              <button
-                v-for="p in speechPresets"
-                :key="p.label"
-                type="button"
-                @click="speechText = p.text"
-                class="px-2.5 py-1 rounded-md bg-blue-50/70 hover:bg-blue-100 text-blue-700 hover:text-blue-800 border border-blue-200/60 text-xs font-medium transition-all cursor-pointer shadow-2xs select-none"
-              >
-                {{ p.label }}
-              </button>
-            </div>
-
-            <!-- Action Button -->
-            <div class="pt-2">
-              <button
-                @click="generateSpeech"
-                :disabled="speechLoading || !speechText.trim()"
-                class="w-full py-3.5 px-6 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-bold text-sm tracking-wide shadow-md shadow-blue-600/25 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <span v-if="speechLoading" class="flex items-center gap-2">
-                  <div class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                  <span>正在端到端生成高拟真语音...</span>
-                </span>
-                <span v-else class="flex items-center gap-2">
-                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
-                  </svg>
-                  <span>开始合成语音</span>
-                </span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Studio Audio Player Card (Visible when audio generated) -->
-          <div v-if="speechUrl" class="bg-white rounded-xl border border-zinc-200/90 p-5 sm:p-6 shadow-xs text-zinc-800 space-y-4 animate-fade-in">
-            <div class="flex items-center justify-between border-b border-zinc-100 pb-3.5">
-              <div class="flex items-center gap-3">
-                <div class="w-8 h-8 rounded-lg bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center text-xs shadow-2xs">
-                  ▶
-                </div>
-                <div>
-                  <h3 class="text-xs font-bold text-zinc-800">
-                    合成音频试听
-                  </h3>
-                  <p class="text-[11px] text-zinc-500 mt-0.5">
-                    模型: <span class="font-mono text-blue-600 font-semibold">{{ speechModel.split('/')?.[1] || speechModel }}</span> · 音色: {{ currentVoiceMeta?.name || voice }}
-                  </p>
-                </div>
-              </div>
-
-              <!-- Download Button -->
-              <a
-                :href="speechUrl"
-                download="siliconflow-audio.mp3"
-                class="px-3 py-1.5 rounded-lg bg-white hover:bg-blue-50 active:scale-95 border border-zinc-200 hover:border-blue-200 text-xs font-medium text-zinc-700 hover:text-blue-700 transition-all flex items-center gap-1.5 shadow-2xs"
-              >
-                <svg class="w-3.5 h-3.5 text-zinc-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                </svg>
-                <span>下载 MP3</span>
-              </a>
-            </div>
-
-            <!-- Waveform Simulation Visualizer -->
-            <div class="h-11 bg-zinc-50/80 rounded-lg border border-zinc-200/80 flex items-center justify-center gap-1.5 px-4 overflow-hidden">
-              <span
-                v-for="i in 36"
-                :key="i"
-                class="w-1.5 bg-blue-500/80 rounded-full transition-all duration-300"
-                :style="{ height: `${Math.max(10, ((i * 17) % 32) + 6)}px` }"
-              ></span>
-            </div>
-
-            <!-- Native Audio Player Controls -->
-            <div class="pt-1">
-              <audio :src="speechUrl" controls autoplay class="w-full h-10 rounded-lg"></audio>
-            </div>
-          </div>
-
-          <!-- Error Alert Card -->
-          <div v-if="speechError" class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs space-y-1">
-            <div class="font-bold flex items-center gap-1.5 text-rose-800">
-              <span>语音合成发生异常</span>
-            </div>
-            <p class="text-rose-600 leading-relaxed">{{ speechError }}</p>
-          </div>
-
-        </div>
-
-        <!-- Right: Studio Parameters & Voice Palette (5 cols) -->
-        <aside class="lg:col-span-5 bg-white rounded-xl border border-zinc-200/90 p-5 sm:p-6 shadow-xs space-y-5">
-          
-          <div class="flex items-center justify-between border-b border-zinc-100 pb-3">
-            <span class="text-xs font-bold text-zinc-800 tracking-tight flex items-center gap-1.5">
-              <svg class="w-4 h-4 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M12 20h9"></path>
-                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
-              </svg>
-              <span>声音与模型配置</span>
-            </span>
-          </div>
-
-          <!-- 1. Model Selector -->
-          <div class="space-y-2.5">
-            <label class="text-xs font-semibold text-zinc-700 block">
-              语音合成模型
-            </label>
-            <div class="space-y-2">
-              <div
-                v-for="m in ttsModelOptions"
-                :key="m.id"
-                @click="speechModel = m.id"
-                class="p-3 rounded-lg border transition-all cursor-pointer flex items-center justify-between select-none"
-                :class="speechModel === m.id 
-                  ? 'border-blue-500 bg-blue-50/50 text-blue-950 ring-1 ring-blue-500/20 shadow-2xs' 
-                  : 'border-zinc-200/80 hover:border-zinc-300 hover:bg-zinc-50/50 bg-white'"
-              >
-                <div>
-                  <div class="flex items-center gap-2">
-                    <span class="text-xs font-bold">{{ m.name }}</span>
-                    <span
-                      v-if="m.badge"
-                      class="px-2 py-0.5 rounded-full text-[10px] font-bold"
-                      :class="m.free ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80' : 'bg-blue-100 text-blue-700'"
-                    >
-                      {{ m.badge }}
-                    </span>
-                  </div>
-                  <p class="text-[11px] text-zinc-500 mt-1">{{ m.desc }}</p>
-                </div>
-                <span v-if="speechModel === m.id" class="text-blue-600 font-bold text-xs ml-2 shrink-0">✓</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- 2. Voice Palette (音色选择) -->
-          <div class="space-y-2.5">
-            <div class="flex items-center justify-between">
-              <label class="text-xs font-semibold text-zinc-700">
-                角色音色
-              </label>
-              <span class="text-[11px] text-zinc-400">
-                当前: <span class="text-blue-600 font-medium">{{ currentVoiceMeta?.name || voice }}</span>
-              </span>
-            </div>
-
-            <div class="grid grid-cols-2 gap-2">
-              <div
-                v-for="v in voicePresets"
-                :key="v.id"
-                @click="voice = v.id"
-                class="p-2.5 rounded-lg border transition-all cursor-pointer text-left relative select-none"
-                :class="voice === v.id 
-                  ? 'border-blue-500 bg-blue-50/60 text-blue-950 ring-1 ring-blue-500/20 shadow-2xs' 
-                  : 'border-zinc-200 hover:border-zinc-300 bg-zinc-50/40 hover:bg-white text-zinc-700'"
-              >
-                <div class="flex items-center justify-between">
-                  <span class="text-xs font-bold">{{ v.name }}</span>
-                  <span
-                    class="text-[10px] px-1.5 py-0.2 rounded-full font-medium"
-                    :class="voice === v.id ? 'bg-blue-100 text-blue-700' : 'bg-zinc-200/70 text-zinc-600'"
-                  >
-                    {{ v.gender }}
-                  </span>
-                </div>
-                <p class="text-[10px] text-zinc-400 mt-0.5 truncate">{{ v.desc }}</p>
-              </div>
-            </div>
-          </div>
-
-          <!-- 3. Speed & Audio Format Slider -->
-          <div class="space-y-3 pt-3 border-t border-zinc-100">
-            <div class="space-y-1.5">
-              <div class="flex items-center justify-between">
-                <div>
-                  <label class="text-xs font-semibold text-zinc-700" for="speed-slider">
-                    朗读语速 (Playback Speed)
-                  </label>
-                  <p class="text-[10px] text-zinc-400">调节语音合成的播放语速 (0.5x ~ 2.0x)</p>
-                </div>
-                <output class="font-mono text-xs font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded border border-blue-100/60">
-                  {{ speed.toFixed(1) }}x
-                </output>
-              </div>
-              <input
-                id="speed-slider"
-                type="range"
-                v-model.number="speed"
-                min="0.5"
-                max="2.0"
-                step="0.1"
-                class="modern-slider w-full cursor-pointer mt-1"
-              />
-            </div>
-
-            <div class="flex items-center justify-between text-xs pt-1">
-              <span class="text-zinc-600 font-medium">音频采样率</span>
-              <span class="font-mono text-zinc-500 bg-zinc-100 px-2 py-0.5 rounded text-[11px]">32,000 Hz</span>
-            </div>
-            <div class="flex items-center justify-between text-xs">
-              <span class="text-zinc-600 font-medium">输出格式</span>
-              <span class="font-mono text-zinc-500 bg-zinc-100 px-2 py-0.5 rounded text-[11px]">MP3 (标准音频)</span>
-            </div>
-          </div>
-
-        </aside>
-
       </div>
 
-      <!-- TAB 2: SPEECH-TO-TEXT (ASR) -->
-      <div v-else-if="activeTab === 'transcription'" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        
-        <!-- Left: Record / Upload & Output (7 cols) -->
-        <div class="lg:col-span-7 space-y-4">
-          
-          <!-- Audio Input Card (Record vs Upload Subtabs) -->
-          <div class="bg-white rounded-xl border border-zinc-200/90 p-5 sm:p-6 shadow-xs space-y-4">
-            
-            <!-- Mode Switcher Header -->
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-100 pb-3.5">
-              <div class="inline-flex p-1 bg-zinc-100/90 rounded-lg border border-zinc-200/60 text-xs font-medium w-fit">
+      <!-- 右侧当前生效状态摘要 + 静默密钥入口 -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="hidden sm:flex items-center gap-2 text-xs text-slate-500 truncate">
+          <template v-if="activeTab === 'speech'">
+            <span class="font-medium text-slate-700">{{ shortSpeechModelName }}</span>
+            <span class="text-slate-300">·</span>
+            <span>{{ currentVoiceMeta?.shortName || voice }}</span>
+            <span class="text-slate-300">·</span>
+            <span class="font-mono tabular-nums text-blue-600 font-medium">{{ speed.toFixed(1) }}×</span>
+          </template>
+          <template v-else>
+            <span class="font-medium text-slate-700">{{ selectedAsrModelName }}</span>
+            <span class="text-slate-300">·</span>
+            <span>{{ asrInputMode === 'record' ? '实时录音' : '文件转写' }}</span>
+          </template>
+        </div>
+
+        <button
+          v-if="!apiStore.apiKey"
+          type="button"
+          @click="apiStore.openSettingsModal()"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-slate-200/80 bg-white hover:border-blue-300 hover:bg-blue-50/40 text-xs text-slate-500 hover:text-blue-600 transition-colors cursor-pointer shrink-0"
+          title="点击配置全局 API Key"
+        >
+          <span class="w-1.5 h-1.5 rounded-full bg-amber-500" aria-hidden="true" />
+          <span>配置 API 密钥</span>
+        </button>
+      </div>
+      </div>
+
+      <!-- 统一比例居中演播室容器（左右对齐顶部导航栏） -->
+      <div class="rounded-2xl border border-slate-200/85 bg-white shadow-[0_12px_40px_-18px_rgba(15,23,42,0.08)] overflow-hidden grid grid-cols-1 lg:grid-cols-[1fr_360px] xl:grid-cols-[1fr_384px]">
+
+        <!-- ========================= 左侧主画布 ========================= -->
+        <main class="min-w-0 flex flex-col bg-white relative">
+          <!-- 顶部极细建筑点阵纹理 -->
+          <div
+            aria-hidden="true"
+            class="pointer-events-none absolute inset-x-0 top-0 h-56 opacity-45"
+            style="
+              background-image: radial-gradient(rgba(148, 163, 184, 0.28) 1px, transparent 1px);
+              background-size: 24px 24px;
+              -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 0%, black 35%, transparent 100%);
+              mask-image: radial-gradient(ellipse 80% 70% at 50% 0%, black 35%, transparent 100%);
+            "
+          />
+
+          <!-- ─── 模式 A：文本转语音 (TTS) ─── -->
+          <template v-if="activeTab === 'speech'">
+            <div class="relative z-10 flex-1 flex flex-col justify-between p-6 sm:p-7 lg:p-8">
+
+              <!-- 无边框编辑区 -->
+              <textarea
+                v-model="speechText"
+                maxlength="4096"
+                rows="8"
+                class="flex-1 min-h-[240px] sm:min-h-[280px] w-full resize-none bg-transparent text-base sm:text-[17px] leading-[1.85] text-slate-800 placeholder:text-slate-300 outline-none custom-scrollbar"
+                placeholder="在此输入或粘贴需要合成语音的中英文文本，支持故事叙述、科技解说与角色台词（Ctrl + Enter 快速生成）..."
+                @keydown.ctrl.enter.prevent="generateSpeech"
+                @keydown.meta.enter.prevent="generateSpeech"
+              />
+
+            <!-- 错误内联提示 -->
+            <div
+              v-if="speechError"
+              class="mt-3 flex items-start justify-between gap-3 rounded-xl border border-rose-200/80 bg-rose-50/70 px-3.5 py-2.5 text-xs text-rose-700"
+            >
+              <span class="leading-relaxed">{{ speechError }}</span>
+              <button
+                type="button"
+                @click="speechError = ''"
+                class="text-rose-400 hover:text-rose-700 shrink-0 cursor-pointer"
+                aria-label="关闭错误提示"
+              >
+                ✕
+              </button>
+            </div>
+
+            <!-- 底部编辑控制栏 -->
+            <div class="border-t border-slate-100 pt-4 mt-4 flex flex-wrap items-center justify-between gap-3">
+              <!-- 示例预设与清空 -->
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button
+                  v-for="p in speechPresets"
+                  :key="p.label"
+                  type="button"
+                  @click="speechText = p.text"
+                  class="px-3 py-1 rounded-full bg-slate-100/80 hover:bg-blue-50 text-slate-600 hover:text-blue-600 border border-transparent hover:border-blue-200/70 text-xs font-medium transition-colors cursor-pointer select-none"
+                >
+                  {{ p.label }}
+                </button>
+                <button
+                  v-if="speechText.length > 0"
+                  type="button"
+                  @click="speechText = ''"
+                  class="px-2.5 py-1 rounded-full text-xs text-slate-400 hover:text-slate-700 hover:bg-slate-100/70 transition-colors cursor-pointer"
+                >
+                  清空
+                </button>
+              </div>
+
+              <!-- 字数计数与主生成按钮 -->
+              <div class="flex items-center gap-3.5 ml-auto">
+                <span class="text-xs font-mono tabular-nums text-slate-400">
+                  {{ speechText.length }} / 4096
+                </span>
+
+                <button
+                  type="button"
+                  @click="generateSpeech"
+                  :disabled="speechLoading || !speechText.trim()"
+                  title="Ctrl + Enter 生成语音"
+                  class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white text-sm font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_8px_20px_-6px_rgba(37,99,235,0.45)] transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed disabled:shadow-none"
+                >
+                  <span
+                    v-if="speechLoading"
+                    class="w-3.5 h-3.5 border-2 border-white/80 border-t-transparent rounded-full animate-spin"
+                  />
+                  <svg
+                    v-else
+                    class="w-4 h-4"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                  >
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                    <path stroke-linecap="round" d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14" />
+                  </svg>
+                  <span>{{ speechLoading ? '正在合成...' : '生成语音' }}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 底部悬浮演播室音频播放器（生成音频后显现） -->
+          <Transition
+            enter-active-class="transition duration-250 ease-out"
+            enter-from-class="opacity-0 translate-y-2"
+            enter-to-class="opacity-100 translate-y-0"
+            leave-active-class="transition duration-150 ease-in"
+            leave-from-class="opacity-100 translate-y-0"
+            leave-to-class="opacity-0 translate-y-2"
+          >
+            <div
+              v-if="speechUrl"
+              class="relative z-20 shrink-0 border-t border-slate-200/80 bg-slate-50/40 px-6 sm:px-7 py-4"
+            >
+              <audio
+                ref="ttsAudioRef"
+                :src="speechUrl"
+                class="hidden"
+                @timeupdate="onTtsTimeUpdate"
+                @loadedmetadata="onTtsLoadedMetadata"
+                @play="ttsIsPlaying = true"
+                @pause="ttsIsPlaying = false"
+                @ended="onTtsEnded"
+              />
+
+              <div class="max-w-3xl mx-auto flex flex-wrap sm:flex-nowrap items-center gap-3.5 sm:gap-4">
+                <!-- 圆形播放/暂停键 -->
+                <button
+                  type="button"
+                  @click="toggleTtsPlay"
+                  class="w-10 h-10 rounded-full bg-blue-600 hover:bg-blue-700 active:scale-95 text-white flex items-center justify-center shadow-sm shadow-blue-600/30 transition-all cursor-pointer shrink-0"
+                  :aria-label="ttsIsPlaying ? '暂停播放' : '播放合成语音'"
+                >
+                  <svg v-if="ttsIsPlaying" class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                    <rect x="6" y="5" width="4" height="14" rx="1" />
+                    <rect x="14" y="5" width="4" height="14" rx="1" />
+                  </svg>
+                  <svg v-else class="w-4 h-4 translate-x-0.5" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M8 5.14v14l11-7-11-7z" />
+                  </svg>
+                </button>
+
+                <!-- 48 柱可拖拽/点击寻址波形条 -->
+                <div class="flex-1 min-w-[180px] flex flex-col gap-1">
+                  <div
+                    role="slider"
+                    tabindex="0"
+                    aria-label="音频播放进度"
+                    :aria-valuemin="0"
+                    :aria-valuemax="Math.round(ttsDuration || 0)"
+                    :aria-valuenow="Math.round(ttsCurrentTime || 0)"
+                    @click="seekTtsWaveform"
+                    class="h-8 flex items-center justify-between gap-[3px] cursor-pointer select-none group"
+                  >
+                    <span
+                      v-for="(barHeight, idx) in ttsWaveformHeights"
+                      :key="idx"
+                      class="flex-1 max-w-[4px] rounded-full transition-colors duration-150"
+                      :class="(idx / ttsWaveformHeights.length) <= ttsProgressRatio
+                        ? 'bg-blue-600'
+                        : 'bg-slate-200 group-hover:bg-slate-300'"
+                      :style="{ height: `${barHeight}px` }"
+                    />
+                  </div>
+                  <div class="flex items-center justify-between text-[11px] text-slate-400">
+                    <span class="truncate">
+                      {{ shortSpeechModelName }} · {{ currentVoiceMeta?.shortName || voice }} · {{ speed.toFixed(1) }}×
+                    </span>
+                    <span class="font-mono tabular-nums text-slate-500 shrink-0 ml-2">
+                      {{ formatAudioTime(ttsCurrentTime) }} / {{ formatAudioTime(ttsDuration) }}
+                    </span>
+                  </div>
+                </div>
+
+                <!-- 下载 MP3 -->
+                <a
+                  :href="speechUrl"
+                  download="magicforge-speech.mp3"
+                  class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-slate-200/90 bg-white hover:bg-slate-50 hover:border-blue-200 text-xs font-medium text-slate-600 hover:text-blue-600 transition-colors shrink-0"
+                >
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-1m-4-4-4 4m0 0-4-4m4 4V4" />
+                  </svg>
+                  <span>MP3</span>
+                </a>
+              </div>
+            </div>
+          </Transition>
+        </template>
+
+        <!-- ─── 模式 B：语音转写 (ASR) ─── -->
+        <template v-else-if="activeTab === 'transcription'">
+          <div class="relative z-10 flex-1 flex flex-col p-6 sm:p-7 lg:p-8 space-y-5">
+
+            <!-- 录入方式切换与自动转写开关 -->
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="inline-flex p-0.5 rounded-full bg-slate-100/80 border border-slate-200/60">
                 <button
                   type="button"
                   @click="asrInputMode = 'record'"
-                  class="px-3.5 py-1.5 rounded-md transition-all duration-150 cursor-pointer flex items-center gap-1.5 select-none outline-none focus:outline-none focus-visible:outline-none focus:ring-0"
-                  :class="asrInputMode === 'record' 
-                    ? 'bg-white text-zinc-900 font-bold shadow-2xs border border-zinc-200/50' 
-                    : 'text-zinc-500 hover:text-zinc-800 hover:bg-zinc-200/40 border border-transparent'"
+                  class="px-3.5 py-1 rounded-full text-xs transition-all cursor-pointer select-none"
+                  :class="asrInputMode === 'record'
+                    ? 'bg-white text-slate-900 font-semibold shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-800 font-medium'"
                 >
-                  <svg class="w-3.5 h-3.5" :class="asrInputMode === 'record' ? 'text-blue-600' : 'text-zinc-400'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
-                    <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
-                    <line x1="12" y1="19" x2="12" y2="23"></line>
-                    <line x1="8" y1="23" x2="16" y2="23"></line>
-                  </svg>
-                  <span>实时麦克风录音</span>
+                  麦克风录音
                 </button>
                 <button
                   type="button"
                   @click="asrInputMode = 'upload'"
-                  class="px-3.5 py-1.5 rounded-md transition-all duration-150 cursor-pointer flex items-center gap-1.5 select-none outline-none focus:outline-none focus-visible:outline-none focus:ring-0"
-                  :class="asrInputMode === 'upload' 
-                    ? 'bg-white text-zinc-900 font-bold shadow-2xs border border-zinc-200/50' 
-                    : 'text-zinc-500 hover:text-zinc-800 hover:bg-zinc-200/40 border border-transparent'"
+                  class="px-3.5 py-1 rounded-full text-xs transition-all cursor-pointer select-none"
+                  :class="asrInputMode === 'upload'
+                    ? 'bg-white text-slate-900 font-semibold shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-800 font-medium'"
                 >
-                  <svg class="w-3.5 h-3.5" :class="asrInputMode === 'upload' ? 'text-blue-600' : 'text-zinc-400'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                    <polyline points="17 8 12 3 7 8"></polyline>
-                    <line x1="12" y1="3" x2="12" y2="15"></line>
-                  </svg>
-                  <span>本地文件上传</span>
+                  上传音频
                 </button>
               </div>
 
-              <!-- Auto-transcribe checkbox for recording -->
-              <label v-if="asrInputMode === 'record'" class="text-xs text-zinc-500 hover:text-zinc-700 flex items-center gap-1.5 cursor-pointer select-none py-1">
-                <input type="checkbox" v-model="autoTranscribeAfterRecord" class="rounded accent-blue-600 cursor-pointer w-3.5 h-3.5" />
+              <button
+                v-if="asrInputMode === 'record'"
+                type="button"
+                role="switch"
+                :aria-checked="autoTranscribeAfterRecord"
+                @click="autoTranscribeAfterRecord = !autoTranscribeAfterRecord"
+                class="inline-flex items-center gap-2 text-xs text-slate-500 hover:text-slate-800 cursor-pointer select-none"
+              >
+                <span
+                  class="relative inline-flex h-4 w-7 items-center rounded-full transition-colors"
+                  :class="autoTranscribeAfterRecord ? 'bg-blue-600' : 'bg-slate-200'"
+                >
+                  <span
+                    class="inline-block h-3 w-3 rounded-full bg-white shadow-xs transition-transform"
+                    :class="autoTranscribeAfterRecord ? 'translate-x-3.5' : 'translate-x-0.5'"
+                  />
+                </span>
                 <span>录音结束自动转写</span>
-              </label>
+              </button>
             </div>
 
-            <!-- MODE 1: CHATGPT-STYLE LIVE MICROPHONE RECORDING -->
-            <div v-if="asrInputMode === 'record'" class="space-y-4">
-              
-              <!-- State 1: Idle (Not recording & No recorded audio) -->
+            <!-- 方式 1：实时麦克风录音 -->
+            <div v-if="asrInputMode === 'record'">
+              <!-- 待机声学舞台 -->
               <div
                 v-if="!isRecording && !recordedAudioUrl"
-                class="py-10 flex flex-col items-center justify-center text-center space-y-3 bg-gradient-to-b from-blue-50/30 to-white rounded-xl border border-dashed border-zinc-300 hover:border-blue-400 transition-all group"
+                class="rounded-2xl border border-slate-200/80 bg-slate-50/40 py-11 px-6 flex flex-col items-center justify-center text-center gap-4"
               >
-                <button
-                  type="button"
-                  @click="startRecording"
-                  class="w-20 h-20 rounded-full bg-blue-600 hover:bg-blue-700 active:scale-95 text-white flex items-center justify-center shadow-lg shadow-blue-600/30 transition-all cursor-pointer ring-4 ring-blue-100 hover:ring-8 hover:ring-blue-200"
-                  title="点击开始录音"
-                >
-                  <svg class="w-9 h-9 transition-transform group-hover:scale-110" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
-                    <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
-                    <line x1="12" y1="19" x2="12" y2="23"></line>
-                    <line x1="8" y1="23" x2="16" y2="23"></line>
-                  </svg>
-                </button>
-                <div class="text-sm font-bold text-zinc-800">点击麦克风，开始实时录音识别</div>
+                <div class="relative flex items-center justify-center">
+                  <span class="absolute w-24 h-24 rounded-full border border-blue-200/60" aria-hidden="true" />
+                  <span class="absolute w-32 h-32 rounded-full border border-blue-100/50" aria-hidden="true" />
+                  <button
+                    type="button"
+                    @click="startRecording"
+                    class="relative w-16 h-16 rounded-full bg-blue-600 hover:bg-blue-700 active:scale-95 text-white flex items-center justify-center shadow-[0_12px_28px_-6px_rgba(37,99,235,0.45)] transition-all cursor-pointer"
+                    title="点击开始录音"
+                  >
+                    <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
+                      <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                      <line x1="12" y1="19" x2="12" y2="23" />
+                      <line x1="8" y1="23" x2="16" y2="23" />
+                    </svg>
+                  </button>
+                </div>
+                <div class="space-y-1">
+                  <div class="text-sm font-semibold text-slate-800">点击麦克风开始实时录音</div>
+                  <div class="text-xs text-slate-400">支持中英双语、多语种及方言即时识别</div>
+                </div>
               </div>
 
-              <!-- State 2: ACTIVE RECORDING (ChatGPT Live Voice Pulsing UI) -->
+              <!-- 录音进行中：32 柱实时音频频谱 -->
               <div
                 v-else-if="isRecording"
-                class="py-6 px-5 bg-gradient-to-b from-blue-50/70 via-indigo-50/30 to-white rounded-xl border border-blue-200 shadow-sm space-y-5"
+                class="rounded-2xl border border-blue-200/80 bg-blue-50/30 p-6 space-y-5"
               >
                 <div class="flex items-center justify-between">
                   <div class="flex items-center gap-2">
-                    <span class="relative flex h-3 w-3">
-                      <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                      <span class="relative inline-flex rounded-full h-3 w-3 bg-red-500"></span>
+                    <span class="relative flex h-2.5 w-2.5">
+                      <span
+                        v-if="!isPaused"
+                        class="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"
+                      />
+                      <span
+                        class="relative inline-flex rounded-full h-2.5 w-2.5"
+                        :class="isPaused ? 'bg-amber-500' : 'bg-rose-500'"
+                      />
                     </span>
-                    <span class="text-xs font-bold text-red-600 tracking-wider">
-                      {{ isPaused ? '录音已暂停' : 'REC 正在聆听录音中...' }}
+                    <span class="text-xs font-semibold" :class="isPaused ? 'text-amber-700' : 'text-rose-600'">
+                      {{ isPaused ? '录音已暂停' : '正在拾音...' }}
                     </span>
                   </div>
-                  <div class="font-mono text-xs font-extrabold text-blue-900 bg-blue-100/80 px-2.5 py-1 rounded-md border border-blue-200 shadow-2xs">
+                  <span class="font-mono tabular-nums text-xs font-semibold text-slate-700 bg-white px-2.5 py-1 rounded-full border border-slate-200/80">
                     {{ formattedRecordTime }}
-                  </div>
+                  </span>
                 </div>
 
-                <!-- Dynamic Frequency Waveform Visualizer (Real-time Audio Analyser) -->
-                <div class="h-16 bg-white rounded-lg border border-blue-100 flex items-center justify-center gap-1.5 px-6 shadow-2xs overflow-hidden">
+                <!-- 实时频率柱状图 -->
+                <div class="h-16 rounded-xl bg-white border border-slate-200/70 flex items-center justify-center gap-1 px-5 overflow-hidden">
                   <span
                     v-for="(height, idx) in visualizerBars"
                     :key="idx"
-                    class="w-1.5 bg-gradient-to-t from-blue-600 to-indigo-400 rounded-full transition-all duration-75"
-                    :style="{ height: `${Math.max(6, isPaused ? 6 : height)}px` }"
-                  ></span>
+                    class="flex-1 max-w-[5px] bg-gradient-to-t from-blue-600 to-sky-400 rounded-full transition-all duration-75"
+                    :style="{ height: `${Math.max(5, isPaused ? 5 : height)}px` }"
+                  />
                 </div>
 
-                <!-- Action Controls for Active Recording -->
-                <div class="flex items-center justify-center gap-3 pt-1">
+                <div class="flex items-center justify-center gap-2.5">
                   <button
                     type="button"
                     @click="cancelRecording"
-                    class="px-3.5 py-2 rounded-lg bg-white hover:bg-zinc-100 text-zinc-600 border border-zinc-200 text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs"
+                    class="px-3.5 py-1.5 rounded-full bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 text-xs font-medium transition-colors cursor-pointer"
                   >
-                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <line x1="18" y1="6" x2="6" y2="18"></line>
-                      <line x1="6" y1="6" x2="18" y2="18"></line>
-                    </svg>
-                    <span>放弃</span>
+                    放弃
                   </button>
-
                   <button
                     type="button"
                     @click="togglePauseRecording"
-                    class="px-3.5 py-2 rounded-lg bg-white hover:bg-zinc-100 text-zinc-700 border border-zinc-200 text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs"
+                    class="px-3.5 py-1.5 rounded-full bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-medium transition-colors cursor-pointer"
                   >
-                    <span v-if="isPaused">▶ 继续</span>
-                    <span v-else>⏸ 暂停</span>
+                    {{ isPaused ? '继续' : '暂停' }}
                   </button>
-
                   <button
                     type="button"
                     @click="stopRecording"
-                    class="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-bold shadow-md shadow-blue-600/20 transition-all cursor-pointer flex items-center gap-2"
+                    class="px-4 py-1.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm shadow-blue-600/25 transition-all cursor-pointer flex items-center gap-1.5"
                   >
-                    <div class="w-2.5 h-2.5 bg-white rounded-xs"></div>
-                    <span>{{ autoTranscribeAfterRecord ? '完成并立即转写' : '完成录音' }}</span>
+                    <span class="w-2 h-2 rounded-xs bg-white" />
+                    <span>{{ autoTranscribeAfterRecord ? '完成并转写' : '完成录音' }}</span>
                   </button>
                 </div>
               </div>
 
-              <!-- State 3: RECORDING COMPLETED (Preview & Transcribe) -->
-              <div v-else-if="recordedAudioUrl" class="p-5 bg-zinc-50/80 rounded-xl border border-zinc-200 space-y-3.5">
-                <div class="flex items-center justify-between">
-                  <div class="flex items-center gap-2">
-                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                    <span class="text-xs font-bold text-zinc-700">录音已就绪 (时长: {{ formattedRecordTime }})</span>
+              <!-- 录音完成预览 -->
+              <div
+                v-else-if="recordedAudioUrl"
+                class="rounded-2xl border border-slate-200/80 bg-slate-50/40 p-5 space-y-4"
+              >
+                <div class="flex items-center justify-between text-xs">
+                  <div class="flex items-center gap-2 text-slate-700 font-medium">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500" />
+                    <span>录音已就绪</span>
+                    <span class="font-mono tabular-nums text-slate-400">({{ formattedRecordTime }})</span>
                   </div>
                   <button
                     type="button"
                     @click="resetRecording"
-                    class="text-xs text-rose-600 hover:underline font-semibold cursor-pointer flex items-center gap-1"
+                    class="text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
                   >
-                    <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <polyline points="1 4 1 10 7 10"></polyline>
-                      <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
-                    </svg>
-                    <span>重新录制</span>
+                    重新录制
                   </button>
                 </div>
 
-                <audio :src="recordedAudioUrl" controls class="w-full h-10 rounded-lg bg-white"></audio>
+                <audio :src="recordedAudioUrl" controls class="w-full h-10 rounded-lg" />
 
-                <button
-                  @click="transcribe"
-                  :disabled="transcriptionLoading"
-                  class="w-full py-3.5 px-6 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-bold text-sm tracking-wide shadow-md shadow-blue-600/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <span v-if="transcriptionLoading" class="flex items-center gap-2">
-                    <div class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                    <span>正在使用 {{ selectedAsrModelName }} 转写...</span>
-                  </span>
-                  <span v-else class="flex items-center gap-2">
-                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-                    </svg>
-                    <span>立即转写识别 ({{ selectedAsrModelName }})</span>
-                  </span>
-                </button>
+                <div class="flex justify-end">
+                  <button
+                    type="button"
+                    @click="transcribe"
+                    :disabled="transcriptionLoading"
+                    class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm shadow-blue-600/25 transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                  >
+                    <span
+                      v-if="transcriptionLoading"
+                      class="w-3.5 h-3.5 border-2 border-white/80 border-t-transparent rounded-full animate-spin"
+                    />
+                    <span>{{ transcriptionLoading ? '正在转写...' : `开始转写 (${selectedAsrModelName})` }}</span>
+                  </button>
+                </div>
               </div>
-
             </div>
 
-            <!-- MODE 2: LOCAL FILE UPLOAD -->
+            <!-- 方式 2：本地音频文件上传 -->
             <div v-else-if="asrInputMode === 'upload'" class="space-y-4">
               <div
-                class="border-2 border-dashed rounded-xl p-8 text-center transition-all cursor-pointer relative"
-                :class="audioFile ? 'border-blue-500 bg-blue-50/20' : 'border-zinc-300 hover:border-blue-400 bg-zinc-50/50'"
+                class="rounded-2xl border border-dashed py-10 px-6 text-center transition-all cursor-pointer"
+                :class="isDragging
+                  ? 'border-blue-600 bg-blue-50/40'
+                  : (audioFile ? 'border-blue-400 bg-blue-50/20' : 'border-slate-300 hover:border-blue-400 bg-slate-50/40')"
                 @click="triggerFileInput"
+                @dragover.prevent="isDragging = true"
+                @dragleave.prevent="isDragging = false"
+                @drop.prevent="handleFileDrop"
               >
                 <input
                   ref="fileInputRef"
@@ -519,179 +479,323 @@
                 />
 
                 <div v-if="audioFile" class="space-y-2">
-                  <div class="w-11 h-11 mx-auto rounded-full bg-blue-100 text-blue-600 flex items-center justify-center shadow-2xs">
-                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M9 18V5l12-2v13"></path>
-                      <circle cx="6" cy="18" r="3"></circle>
-                      <circle cx="18" cy="16" r="3"></circle>
+                  <div class="w-10 h-10 mx-auto rounded-full bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                      <path d="M9 18V5l12-2v13" />
+                      <circle cx="6" cy="18" r="3" />
+                      <circle cx="18" cy="16" r="3" />
                     </svg>
                   </div>
-                  <div class="text-sm font-bold text-zinc-800">{{ audioFile.name }}</div>
-                  <div class="text-xs text-zinc-500">
-                    <span class="font-mono">{{ (audioFile.size / 1024 / 1024).toFixed(2) }} MB · {{ audioFile.type || 'audio/unknown' }}</span>
+                  <div class="text-sm font-semibold text-slate-800">{{ audioFile.name }}</div>
+                  <div class="text-xs font-mono text-slate-400">
+                    {{ (audioFile.size / 1024 / 1024).toFixed(2) }} MB · {{ audioFile.type || 'audio' }}
                   </div>
                   <button
                     type="button"
                     @click.stop="clearAudio"
-                    class="text-xs text-rose-600 hover:underline font-semibold cursor-pointer"
+                    class="text-xs text-rose-500 hover:text-rose-600 hover:underline cursor-pointer"
                   >
-                    移除并更换文件
+                    移除文件
                   </button>
                 </div>
 
                 <div v-else class="space-y-2">
-                  <div class="w-11 h-11 mx-auto rounded-full bg-blue-50 text-blue-600 flex items-center justify-center">
-                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                      <polyline points="17 8 12 3 7 8"></polyline>
-                      <line x1="12" y1="3" x2="12" y2="15"></line>
+                  <div class="w-10 h-10 mx-auto rounded-full bg-white border border-slate-200/80 text-slate-500 flex items-center justify-center shadow-2xs">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                      <polyline points="17 8 12 3 7 8" />
+                      <line x1="12" y1="3" x2="12" y2="15" />
                     </svg>
                   </div>
-                  <div class="text-xs font-bold text-zinc-800">点击上传音频或拖拽至此</div>
-                  <div class="text-[11px] text-zinc-400">支持 MP3, WAV, M4A, OGG, AAC (最大 50MB)</div>
+                  <div class="text-sm font-medium text-slate-700">点击或拖拽音频文件到此处</div>
+                  <div class="text-xs text-slate-400">支持 MP3、WAV、M4A、OGG、AAC、FLAC，最大 50MB</div>
                 </div>
               </div>
 
+              <div class="flex justify-end">
+                <button
+                  type="button"
+                  @click="transcribe"
+                  :disabled="transcriptionLoading || !audioFile"
+                  class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm shadow-blue-600/25 transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                >
+                  <span
+                    v-if="transcriptionLoading"
+                    class="w-3.5 h-3.5 border-2 border-white/80 border-t-transparent rounded-full animate-spin"
+                  />
+                  <span>{{ transcriptionLoading ? '正在转写...' : '开始语音转写' }}</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- 识别结果区 -->
+            <div class="border-t border-slate-100 pt-5 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-semibold text-slate-700">识别文本</span>
+                  <span v-if="transcription" class="text-[11px] font-mono tabular-nums text-slate-400">
+                    {{ transcription.length }} 字
+                  </span>
+                </div>
+
+                <div v-if="transcription" class="flex items-center gap-2">
+                  <button
+                    type="button"
+                    @click="sendToTts"
+                    class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-blue-600 text-xs font-medium transition-colors cursor-pointer"
+                  >
+                    发送到语音合成
+                  </button>
+                  <button
+                    type="button"
+                    @click="transcription = ''"
+                    class="px-2 py-1 text-xs text-slate-400 hover:text-slate-700 cursor-pointer"
+                  >
+                    清空
+                  </button>
+                  <button
+                    type="button"
+                    @click="copyTranscription"
+                    class="px-3 py-1 rounded-full bg-blue-50 hover:bg-blue-100 text-blue-600 text-xs font-medium transition-colors cursor-pointer"
+                  >
+                    {{ copied ? '已复制 ✓' : '复制文本' }}
+                  </button>
+                </div>
+              </div>
+
+              <textarea
+                v-model="transcription"
+                rows="6"
+                readonly
+                class="w-full resize-none rounded-xl border border-slate-200/80 bg-slate-50/40 p-4 text-sm leading-relaxed text-slate-800 placeholder:text-slate-300 outline-none focus:border-blue-400 custom-scrollbar"
+                placeholder="完成录音或上传音频后，转写结果将显示在此处..."
+              />
+            </div>
+
+          </div>
+        </template>
+
+      </main>
+
+      <!-- ========================= 右侧参数检视面板 ========================= -->
+      <aside class="border-t lg:border-t-0 lg:border-l border-slate-200/80 bg-slate-50/50">
+
+        <!-- ─── TTS 右侧参数 ─── -->
+        <template v-if="activeTab === 'speech'">
+          <!-- 1. 合成模型 -->
+          <section class="p-5 sm:p-6 border-b border-slate-200/75 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs font-semibold text-slate-800">合成模型</h2>
+              <span class="text-[11px] text-slate-400">2 个可用</span>
+            </div>
+
+            <div class="space-y-2">
               <button
-                @click="transcribe"
-                :disabled="transcriptionLoading || !audioFile"
-                class="w-full py-3.5 px-6 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-bold text-sm tracking-wide shadow-md shadow-blue-600/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                v-for="m in ttsModelOptions"
+                :key="m.id"
+                type="button"
+                @click="speechModel = m.id"
+                class="w-full text-left p-3.5 rounded-xl border transition-all cursor-pointer select-none"
+                :class="speechModel === m.id
+                  ? 'bg-white border-blue-500/85 shadow-[0_6px_18px_-8px_rgba(37,99,235,0.22)] ring-1 ring-blue-500/15'
+                  : 'bg-white/60 border-slate-200/80 hover:bg-white hover:border-slate-300'"
               >
-                <span v-if="transcriptionLoading" class="flex items-center gap-2">
-                  <div class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                  <span>正在高精度转写文本...</span>
-                </span>
-                <span v-else class="flex items-center gap-2">
-                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-                  </svg>
-                  <span>开始语音转写</span>
-                </span>
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span
+                      class="w-2 h-2 rounded-full shrink-0 transition-colors"
+                      :class="speechModel === m.id ? 'bg-blue-600' : 'bg-slate-300'"
+                    />
+                    <span class="text-xs font-semibold text-slate-900 truncate">{{ m.name }}</span>
+                  </div>
+                  <span
+                    class="px-2 py-0.5 rounded-full text-[10px] font-medium shrink-0"
+                    :class="m.free
+                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/70'
+                      : 'bg-slate-100 text-slate-600'"
+                  >
+                    {{ m.badge }}
+                  </span>
+                </div>
+                <p class="text-[11px] text-slate-500 leading-relaxed mt-1.5 pl-4">
+                  {{ m.desc }}
+                </p>
+              </button>
+            </div>
+          </section>
+
+          <!-- 2. 角色音色 -->
+          <section class="p-5 sm:p-6 border-b border-slate-200/75 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs font-semibold text-slate-800">角色音色</h2>
+              <span class="text-[11px] text-blue-600 font-medium">
+                {{ currentVoiceMeta?.shortName || voice }}
+              </span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                v-for="v in voicePresets"
+                :key="v.id"
+                type="button"
+                @click="voice = v.id"
+                class="group p-2.5 rounded-xl border text-left transition-all cursor-pointer select-none"
+                :class="voice === v.id
+                  ? 'bg-white border-blue-500/85 shadow-[0_6px_16px_-8px_rgba(37,99,235,0.22)] ring-1 ring-blue-500/15'
+                  : 'bg-white/60 border-slate-200/80 hover:bg-white hover:border-slate-300'"
+              >
+                <div class="flex items-center gap-2">
+                  <span
+                    class="w-6 h-6 rounded-full text-[11px] font-semibold flex items-center justify-center shrink-0 transition-colors"
+                    :class="voice === v.id
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-slate-100 text-slate-600 group-hover:bg-slate-200/80'"
+                  >
+                    {{ v.avatar }}
+                  </span>
+                  <div class="min-w-0 flex-1">
+                    <div class="text-xs font-semibold text-slate-900 truncate leading-tight">
+                      {{ v.shortName }}
+                    </div>
+                    <div class="text-[10px] text-slate-400 truncate mt-0.5">
+                      {{ v.enName }} · {{ v.gender }}
+                    </div>
+                  </div>
+                </div>
+                <p class="text-[10px] text-slate-500 truncate mt-2">
+                  {{ v.desc }}
+                </p>
+              </button>
+            </div>
+          </section>
+
+          <!-- 3. 语速与音频规格 -->
+          <section class="p-5 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between">
+              <label for="speed-slider" class="text-xs font-semibold text-slate-800">朗读语速</label>
+              <output class="font-mono tabular-nums text-xs font-semibold text-blue-600">
+                {{ speed.toFixed(1) }}×
+              </output>
+            </div>
+
+            <input
+              id="speed-slider"
+              type="range"
+              v-model.number="speed"
+              min="0.5"
+              max="2.0"
+              step="0.1"
+              class="studio-slider w-full cursor-pointer"
+              :style="{ '--slider-pct': `${((speed - 0.5) / 1.5) * 100}%` }"
+            />
+
+            <div class="flex items-center justify-between gap-1.5">
+              <button
+                v-for="presetSpeed in speedQuickOptions"
+                :key="presetSpeed"
+                type="button"
+                @click="speed = presetSpeed"
+                class="flex-1 py-1 rounded-lg border text-[11px] font-mono tabular-nums transition-colors cursor-pointer"
+                :class="Math.abs(speed - presetSpeed) < 0.01
+                  ? 'bg-blue-50 border-blue-300 text-blue-700 font-semibold'
+                  : 'bg-white border-slate-200/80 text-slate-500 hover:text-slate-800'"
+              >
+                {{ presetSpeed }}×
               </button>
             </div>
 
-          </div>
+            <div class="pt-3 border-t border-slate-200/70 flex items-center justify-between text-[11px] text-slate-400">
+              <span>输出规格</span>
+              <span class="font-mono">MP3 · 32 kHz</span>
+            </div>
+          </section>
+        </template>
 
-          <!-- Output Transcription Textarea -->
-          <div class="bg-white rounded-xl border border-zinc-200/90 p-5 sm:p-6 shadow-xs space-y-3.5">
+        <!-- ─── ASR 右侧参数 ─── -->
+        <template v-else-if="activeTab === 'transcription'">
+          <section class="p-5 sm:p-6 border-b border-slate-200/75 space-y-3">
             <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2">
-                <label class="text-xs font-bold text-zinc-800 flex items-center gap-1.5">
-                  <span class="w-2 h-2 rounded-full bg-blue-600"></span>
-                  <span>转写识别结果</span>
-                </label>
-                <span v-if="transcription" class="px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-500 font-mono text-[11px]">
-                  {{ transcription.length }} 字
-                </span>
-              </div>
-              <div class="flex items-center gap-2">
-                <button
-                  v-if="transcription"
-                  @click="transcription = ''"
-                  class="text-xs text-zinc-400 hover:text-zinc-600 font-medium cursor-pointer"
-                >
-                  清空
-                </button>
-                <button
-                  v-if="transcription"
-                  @click="copyTranscription"
-                  class="px-2.5 py-1 rounded-md bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold flex items-center gap-1 cursor-pointer transition-all"
-                >
-                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <rect x="9" y="9" width="13" height="13" rx="2"></rect>
-                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                  </svg>
-                  <span>一键复制</span>
-                </button>
-              </div>
+              <h2 class="text-xs font-semibold text-slate-800">识别模型</h2>
+              <span class="text-[11px] text-slate-400">2 个可用</span>
             </div>
 
-            <textarea
-              v-model="transcription"
-              rows="6"
-              readonly
-              class="w-full resize-none rounded-lg border border-zinc-200 bg-zinc-50/50 p-3.5 text-sm leading-relaxed text-zinc-800 placeholder-zinc-400 outline-none transition-all hover:border-zinc-300 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/15 custom-scrollbar"
-              placeholder="转写后的文本内容将在此呈现..."
-            ></textarea>
-          </div>
-
-        </div>
-
-        <!-- Right: ASR Configuration Deck (5 cols) -->
-        <aside class="lg:col-span-5 bg-white rounded-xl border border-zinc-200/90 p-5 sm:p-6 shadow-xs space-y-5">
-          <div class="flex items-center justify-between border-b border-zinc-100 pb-3">
-            <span class="text-xs font-bold text-zinc-800 tracking-tight flex items-center gap-1.5">
-              <svg class="w-4 h-4 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="12" cy="12" r="10"></circle>
-                <line x1="12" y1="8" x2="12" y2="12"></line>
-                <line x1="12" y1="16" x2="12.01" y2="16"></line>
-              </svg>
-              <span>转写模型配置</span>
-            </span>
-          </div>
-
-          <div class="space-y-2.5">
-            <label class="text-xs font-semibold text-zinc-700 block">
-              语音识别模型
-            </label>
             <div class="space-y-2">
-              <div
+              <button
                 v-for="m in asrModelOptions"
                 :key="m.id"
+                type="button"
                 @click="transcriptionModel = m.id"
-                class="p-3 rounded-lg border transition-all cursor-pointer flex items-center justify-between select-none"
-                :class="transcriptionModel === m.id 
-                  ? 'border-blue-500 bg-blue-50/50 text-blue-950 ring-1 ring-blue-500/20 shadow-2xs' 
-                  : 'border-zinc-200/80 hover:border-zinc-300 hover:bg-zinc-50/50 bg-white'"
+                class="w-full text-left p-3.5 rounded-xl border transition-all cursor-pointer select-none"
+                :class="transcriptionModel === m.id
+                  ? 'bg-white border-blue-500/85 shadow-[0_6px_18px_-8px_rgba(37,99,235,0.22)] ring-1 ring-blue-500/15'
+                  : 'bg-white/60 border-slate-200/80 hover:bg-white hover:border-slate-300'"
               >
-                <div>
-                  <div class="flex items-center gap-2">
-                    <span class="text-xs font-bold">{{ m.name }}</span>
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
                     <span
-                      v-if="m.badge"
-                      class="px-2 py-0.5 rounded-full text-[10px] font-bold"
-                      :class="m.free ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80' : 'bg-blue-100 text-blue-700'"
-                    >
-                      {{ m.badge }}
-                    </span>
+                      class="w-2 h-2 rounded-full shrink-0 transition-colors"
+                      :class="transcriptionModel === m.id ? 'bg-blue-600' : 'bg-slate-300'"
+                    />
+                    <span class="text-xs font-semibold text-slate-900 truncate">{{ m.name }}</span>
                   </div>
-                  <p class="text-[11px] text-zinc-500 mt-1">{{ m.desc }}</p>
+                  <span
+                    class="px-2 py-0.5 rounded-full text-[10px] font-medium shrink-0"
+                    :class="m.free
+                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/70'
+                      : 'bg-slate-100 text-slate-600'"
+                  >
+                    {{ m.badge }}
+                  </span>
                 </div>
-                <span v-if="transcriptionModel === m.id" class="text-blue-600 font-bold text-xs ml-2 shrink-0">✓</span>
-              </div>
+                <p class="text-[11px] text-slate-500 leading-relaxed mt-1.5 pl-4">
+                  {{ m.desc }}
+                </p>
+              </button>
             </div>
-          </div>
+          </section>
 
-          <div class="p-4 bg-gradient-to-br from-blue-50/60 to-indigo-50/40 rounded-xl border border-blue-100 text-xs text-zinc-600 space-y-2 shadow-2xs">
-            <div class="font-bold text-zinc-800 flex items-center gap-1.5">
-              <svg class="w-4 h-4 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path>
-              </svg>
-              <span>模型特性指南</span>
-            </div>
-            <p v-if="transcriptionModel === 'FunAudioLLM/SenseVoiceSmall'" class="leading-relaxed">
-              <strong class="text-blue-900">SenseVoice Small</strong>：阿里开源多语种（中/英/粤/日/韩）语音大模型，具备极低延迟（~70ms 级）与丰富的情感/声音事件标签识别能力。
-            </p>
-            <p v-else-if="transcriptionModel === 'TeleAI/TeleSpeechASR'" class="leading-relaxed">
-              <strong class="text-blue-900">TeleSpeech ASR</strong>：中国电信人工智能研究院开源的工业级 ASR 模型（免费），在普通话及 60+ 种方言自由混说、嘈杂环境下的抗噪识别表现优异。
-            </p>
-          </div>
-        </aside>
+          <section class="p-5 sm:p-6 space-y-3">
+            <h2 class="text-xs font-semibold text-slate-800">当前模型规格</h2>
+            <dl class="space-y-2.5 text-xs">
+              <div class="flex items-start justify-between gap-4">
+                <dt class="text-slate-400 shrink-0">支持语种</dt>
+                <dd class="text-slate-700 text-right">
+                  {{ transcriptionModel === 'FunAudioLLM/SenseVoiceSmall' ? '中 / 英 / 粤 / 日 / 韩' : '普通话 / 英文 / 60+ 方言' }}
+                </dd>
+              </div>
+              <div class="flex items-start justify-between gap-4">
+                <dt class="text-slate-400 shrink-0">核心能力</dt>
+                <dd class="text-slate-700 text-right">
+                  {{ transcriptionModel === 'FunAudioLLM/SenseVoiceSmall' ? '多情感与声学事件识别' : '抗噪混合方言稳健转写' }}
+                </dd>
+              </div>
+              <div class="flex items-start justify-between gap-4">
+                <dt class="text-slate-400 shrink-0">典型延迟</dt>
+                <dd class="font-mono text-slate-700 text-right">
+                  {{ transcriptionModel === 'FunAudioLLM/SenseVoiceSmall' ? '~70ms 级响应' : '工业级长语音' }}
+                </dd>
+              </div>
+            </dl>
+          </section>
+        </template>
+
+      </aside>
 
       </div>
-
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onUnmounted } from 'vue';
+import { ref, computed, nextTick, onUnmounted } from 'vue';
 import { ElMessage } from 'element-plus';
 import { useApiStore } from '@/stores/api';
 import { SiliconFlowClient } from '@/services/siliconFlowClient';
+import AnimateIcon from '@/components/ui/AnimateIcon.vue';
 
 const apiStore = useApiStore();
 const activeTab = ref<'speech' | 'transcription'>('speech');
+const hoveredTab = ref<'speech' | 'transcription' | null>(null);
 
 // TTS State
 const speechText = ref('欢迎使用 MagicForge 智能语音工作站，这里融合了深度推理与超拟人声音合成。');
@@ -702,30 +806,96 @@ const speechLoading = ref(false);
 const speechUrl = ref('');
 const speechError = ref('');
 
+// Custom Studio Audio Player State
+const ttsAudioRef = ref<HTMLAudioElement | null>(null);
+const ttsIsPlaying = ref(false);
+const ttsCurrentTime = ref(0);
+const ttsDuration = ref(0);
+
+// 48 根静态演播室声波包络（用于点击波形跳转进度）
+const ttsWaveformHeights = Array.from({ length: 48 }, (_, i) => {
+  const wave = Math.abs(Math.sin(i * 0.42) * 0.65 + Math.cos(i * 0.95) * 0.35);
+  return Math.round(6 + wave * 20);
+});
+
+const ttsProgressRatio = computed(() => {
+  if (!ttsDuration.value || ttsDuration.value <= 0) return 0;
+  return Math.min(1, Math.max(0, ttsCurrentTime.value / ttsDuration.value));
+});
+
+const toggleTtsPlay = () => {
+  const audio = ttsAudioRef.value;
+  if (!audio) return;
+  if (audio.paused) {
+    audio.play().catch(() => {});
+  } else {
+    audio.pause();
+  }
+};
+
+const seekTtsWaveform = (event: MouseEvent) => {
+  const audio = ttsAudioRef.value;
+  const target = event.currentTarget as HTMLElement | null;
+  if (!audio || !target || !ttsDuration.value) return;
+  const rect = target.getBoundingClientRect();
+  if (!rect.width) return;
+  const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+  audio.currentTime = ratio * ttsDuration.value;
+  ttsCurrentTime.value = audio.currentTime;
+};
+
+const onTtsTimeUpdate = () => {
+  if (ttsAudioRef.value) {
+    ttsCurrentTime.value = ttsAudioRef.value.currentTime;
+  }
+};
+
+const onTtsLoadedMetadata = () => {
+  if (ttsAudioRef.value && Number.isFinite(ttsAudioRef.value.duration)) {
+    ttsDuration.value = ttsAudioRef.value.duration;
+  }
+};
+
+const onTtsEnded = () => {
+  ttsIsPlaying.value = false;
+  ttsCurrentTime.value = 0;
+};
+
+const formatAudioTime = (seconds: number) => {
+  if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
+  const total = Math.floor(seconds);
+  const mins = Math.floor(total / 60);
+  const secs = total % 60;
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
+};
+
 // ASR State
 const asrInputMode = ref<'record' | 'upload'>('record');
 const fileInputRef = ref<HTMLInputElement | null>(null);
 const audioFile = ref<File | null>(null);
+const isDragging = ref(false);
 const transcriptionModel = ref('FunAudioLLM/SenseVoiceSmall');
 const transcriptionLoading = ref(false);
 const transcription = ref('');
+const copied = ref(false);
 
-// ChatGPT-Style Real-time Recording State
+// Real-time Recording State
 const isRecording = ref(false);
 const isPaused = ref(false);
 const recordSeconds = ref(0);
 const recordedAudioUrl = ref('');
 const autoTranscribeAfterRecord = ref(true);
-const visualizerBars = ref<number[]>(new Array(24).fill(10));
+const visualizerBars = ref<number[]>(new Array(32).fill(8));
 
 let mediaStream: MediaStream | null = null;
 let mediaRecorder: MediaRecorder | null = null;
 let audioChunks: Blob[] = [];
-let recordInterval: any = null;
+let recordInterval: ReturnType<typeof setInterval> | null = null;
 let audioCtx: AudioContext | null = null;
 let analyser: AnalyserNode | null = null;
 let animFrameId: number | null = null;
 let selectedMimeType = 'audio/webm';
+let isRecordingCancelled = false;
 
 const formattedRecordTime = computed(() => {
   const m = Math.floor(recordSeconds.value / 60);
@@ -738,46 +908,55 @@ const ttsModelOptions = [
   {
     id: 'FunAudioLLM/CosyVoice2-0.5B',
     name: 'CosyVoice2 (0.5B)',
-    badge: '阿里超拟人',
-    desc: '端到端超拟人多风格多情感语音合成，音质极其自然流畅',
-    free: false
+    shortName: 'CosyVoice2',
+    badge: '超拟人',
+    desc: '多风格多情感高拟真语音合成，语调自然流畅',
+    free: false,
   },
   {
     id: 'fnlp/MOSS-TTSD-v0.5',
     name: 'MOSS-TTSD (2.05B)',
-    badge: '免费 · openmoss',
-    desc: '复旦开源双语口语对话语音合成大模型，富有表现力与口语质感',
-    free: true
-  }
+    shortName: 'MOSS-TTSD',
+    badge: '开源免费',
+    desc: '双语口语对话语音大模型，兼具真实口语表现力',
+    free: true,
+  },
 ];
 
 // Voice Preset Personas
 const voicePresets = [
-  { id: 'alex', name: '沉稳青年 (Alex)', gender: '男声', desc: '科技解说 / 沉着清晰' },
-  { id: 'bella', name: '温柔女声 (Bella)', gender: '女声', desc: '情感故事 / 治愈甜美' },
-  { id: 'benjamin', name: '磁性大叔 (Benjamin)', gender: '男声', desc: '纪录片 / 浑厚低沉' },
-  { id: 'claire', name: '干练知性 (Claire)', gender: '女声', desc: '新闻播报 / 职场助理' },
-  { id: 'david', name: '活力阳光 (David)', gender: '男声', desc: '短视频解说 / 热情灵动' },
-  { id: 'diana', name: '高冷优雅 (Diana)', gender: '女声', desc: '旁白解说 / 优雅清冷' }
+  { id: 'alex', name: '沉稳青年 (Alex)', shortName: '沉稳青年', enName: 'Alex', avatar: 'A', gender: '男', desc: '科技解说 · 沉着清晰' },
+  { id: 'bella', name: '温柔女声 (Bella)', shortName: '温柔女声', enName: 'Bella', avatar: 'B', gender: '女', desc: '情感故事 · 治愈甜美' },
+  { id: 'benjamin', name: '磁性大叔 (Benjamin)', shortName: '磁性大叔', enName: 'Benjamin', avatar: 'B', gender: '男', desc: '纪录片 · 浑厚低沉' },
+  { id: 'claire', name: '干练知性 (Claire)', shortName: '干练知性', enName: 'Claire', avatar: 'C', gender: '女', desc: '新闻播报 · 职场助理' },
+  { id: 'david', name: '活力阳光 (David)', shortName: '活力阳光', enName: 'David', avatar: 'D', gender: '男', desc: '短视频 · 热情灵动' },
+  { id: 'diana', name: '高冷优雅 (Diana)', shortName: '高冷优雅', enName: 'Diana', avatar: 'D', gender: '女', desc: '旁白解说 · 优雅清冷' },
 ];
+
+const speedQuickOptions = [0.75, 1.0, 1.25, 1.5];
 
 // ASR Model Options
 const asrModelOptions = [
   {
     id: 'FunAudioLLM/SenseVoiceSmall',
     name: 'SenseVoice Small',
-    badge: '极速推荐 · 阿里',
-    desc: '多语言模型，支持中/英/粤/日/韩，富文本多情感与声音事件高精度识别',
-    free: false
+    badge: '极速低延迟',
+    desc: '支持中/英/粤/日/韩，兼具情感与声音事件精准识别',
+    free: false,
   },
   {
     id: 'TeleAI/TeleSpeechASR',
     name: 'TeleSpeech ASR',
-    badge: '免费 · 电信星辰',
-    desc: '中国电信星辰语音识别大模型，中英文及60+方言自由混说稳健识别',
-    free: true
-  }
+    badge: '开源免费',
+    desc: '支持中英文及 60+ 方言自由混说，嘈杂环境抗噪识别',
+    free: true,
+  },
 ];
+
+const shortSpeechModelName = computed(() => {
+  const m = ttsModelOptions.find(opt => opt.id === speechModel.value);
+  return m ? m.shortName : speechModel.value;
+});
 
 const selectedAsrModelName = computed(() => {
   const m = asrModelOptions.find(opt => opt.id === transcriptionModel.value);
@@ -787,7 +966,7 @@ const selectedAsrModelName = computed(() => {
 const speechPresets = [
   { label: '欢迎致辞', text: '欢迎使用 MagicForge 智能工坊，探索思维链推理与多模态创作的无限可能。' },
   { label: '科技解说', text: '大语言模型正在重构软件工程，从流式交互到智能体协作，代码正在赋予机器思考的能力。' },
-  { label: '情感独白', text: '雨滴落在窗台，那些关于未来的代码与梦想，在夜色中渐渐清晰。' }
+  { label: '情感独白', text: '雨滴落在窗台，那些关于未来的代码与梦想，在夜色中渐渐清晰。' },
 ];
 
 const currentVoiceMeta = computed(() => {
@@ -806,7 +985,7 @@ const updateVisualizer = () => {
   const dataArray = new Uint8Array(analyser.frequencyBinCount);
   analyser.getByteFrequencyData(dataArray);
 
-  const barCount = 24;
+  const barCount = 32;
   const step = Math.floor(dataArray.length / barCount) || 1;
   const newBars: number[] = [];
 
@@ -852,6 +1031,7 @@ const startRecording = async () => {
   }
 
   try {
+    isRecordingCancelled = false;
     mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
 
     if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
@@ -876,6 +1056,10 @@ const startRecording = async () => {
     };
 
     mediaRecorder.onstop = () => {
+      if (isRecordingCancelled) {
+        audioChunks = [];
+        return;
+      }
       const type = selectedMimeType || 'audio/webm';
       const audioBlob = new Blob(audioChunks, { type });
       const extension = type.includes('mp4') ? 'mp4' : type.includes('ogg') ? 'ogg' : 'webm';
@@ -892,7 +1076,7 @@ const startRecording = async () => {
       }
     };
 
-    const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+    const AudioContextClass = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (AudioContextClass) {
       audioCtx = new AudioContextClass();
       const source = audioCtx.createMediaStreamSource(mediaStream);
@@ -907,11 +1091,13 @@ const startRecording = async () => {
     recordSeconds.value = 0;
 
     recordInterval = setInterval(() => {
-      recordSeconds.value++;
+      if (!isPaused.value) {
+        recordSeconds.value++;
+      }
     }, 1000);
 
     updateVisualizer();
-  } catch (err: any) {
+  } catch (err) {
     console.error('麦克风录音初始化失败:', err);
     ElMessage.error('无法访问麦克风，请检查浏览器权限设置');
   }
@@ -939,6 +1125,7 @@ const stopRecording = () => {
 
 const cancelRecording = () => {
   if (mediaRecorder && isRecording.value) {
+    isRecordingCancelled = true;
     mediaRecorder.stop();
     isRecording.value = false;
     isPaused.value = false;
@@ -967,15 +1154,32 @@ const triggerFileInput = () => {
   fileInputRef.value?.click();
 };
 
+const validateAndSetAudioFile = (file: File) => {
+  const isAudioMime = file.type.startsWith('audio/');
+  const isAudioExt = /\.(mp3|wav|m4a|ogg|aac|webm|flac)$/i.test(file.name);
+  if (!isAudioMime && !isAudioExt) {
+    ElMessage.warning('请上传有效的音频文件 (MP3, WAV, M4A, OGG, AAC)');
+    return;
+  }
+  if (file.size > 50 * 1024 * 1024) {
+    ElMessage.warning('音频文件大小不能超过 50MB');
+    return;
+  }
+  audioFile.value = file;
+};
+
 const handleFileInputChange = (event: Event) => {
   const target = event.target as HTMLInputElement;
   if (target.files && target.files[0]) {
-    const file = target.files[0];
-    if (file.size > 50 * 1024 * 1024) {
-      ElMessage.warning('音频文件大小不能超过 50MB');
-      return;
-    }
-    audioFile.value = file;
+    validateAndSetAudioFile(target.files[0]);
+  }
+};
+
+const handleFileDrop = (event: DragEvent) => {
+  isDragging.value = false;
+  const file = event.dataTransfer?.files?.[0];
+  if (file) {
+    validateAndSetAudioFile(file);
   }
 };
 
@@ -992,12 +1196,16 @@ const generateSpeech = async () => {
     return;
   }
   if (!apiStore.apiKey.trim()) {
-    ElMessage.warning('请先在顶部设置中配置 SiliconFlow API Key');
+    ElMessage.warning('请先配置 SiliconFlow API Key');
+    apiStore.openSettingsModal();
     return;
   }
 
   speechLoading.value = true;
   speechError.value = '';
+  ttsIsPlaying.value = false;
+  ttsCurrentTime.value = 0;
+  ttsDuration.value = 0;
 
   if (speechUrl.value) {
     URL.revokeObjectURL(speechUrl.value);
@@ -1007,7 +1215,7 @@ const generateSpeech = async () => {
   try {
     const client = new SiliconFlowClient({
       apiUrl: apiStore.apiUrl,
-      apiKey: apiStore.apiKey
+      apiKey: apiStore.apiKey,
     });
 
     const audioBlob = await client.createSpeech({
@@ -1015,11 +1223,14 @@ const generateSpeech = async () => {
       input: speechText.value.trim(),
       voice: voice.value,
       response_format: 'mp3',
-      speed: speed.value
+      speed: speed.value,
     });
 
     speechUrl.value = URL.createObjectURL(audioBlob);
-    ElMessage.success('语音合成成功！');
+    ElMessage.success('语音合成成功');
+
+    await nextTick();
+    ttsAudioRef.value?.play().catch(() => {});
   } catch (err: any) {
     console.error('语音合成失败:', err);
     speechError.value = err.message || '语音合成失败，请检查 API Key 或模型配额';
@@ -1035,7 +1246,8 @@ const transcribe = async () => {
     return;
   }
   if (!apiStore.apiKey.trim()) {
-    ElMessage.warning('请先在顶部设置中配置 SiliconFlow API Key');
+    ElMessage.warning('请先配置 SiliconFlow API Key');
+    apiStore.openSettingsModal();
     return;
   }
 
@@ -1045,12 +1257,12 @@ const transcribe = async () => {
   try {
     const client = new SiliconFlowClient({
       apiUrl: apiStore.apiUrl,
-      apiKey: apiStore.apiKey
+      apiKey: apiStore.apiKey,
     });
 
     const result = await client.transcribeAudio(audioFile.value, transcriptionModel.value);
     transcription.value = result.text;
-    ElMessage.success('音频转写完成！');
+    ElMessage.success('音频转写完成');
   } catch (err: any) {
     console.error('音频转写失败:', err);
     ElMessage.error(err.message || '音频转写失败，请检查文件格式或网络');
@@ -1063,10 +1275,19 @@ const copyTranscription = async () => {
   if (!transcription.value) return;
   try {
     await navigator.clipboard.writeText(transcription.value);
-    ElMessage.success('转写文本已复制到剪贴板');
+    copied.value = true;
+    setTimeout(() => {
+      copied.value = false;
+    }, 1800);
   } catch {
     ElMessage.error('复制失败，请手动选择复制');
   }
+};
+
+const sendToTts = () => {
+  if (!transcription.value) return;
+  speechText.value = transcription.value;
+  activeTab.value = 'speech';
 };
 
 onUnmounted(() => {
@@ -1093,22 +1314,22 @@ onUnmounted(() => {
   border-radius: 4px;
 }
 
-/* Modern Range Slider Styling (Synchronized with ApiDemoView / ConfigPanel) */
-.modern-slider {
+.studio-slider {
   -webkit-appearance: none;
   appearance: none;
   height: 5px;
   border-radius: 9999px;
-  background: #e4e4e7;
+  background: linear-gradient(
+    to right,
+    #2563eb 0%,
+    #2563eb var(--slider-pct, 33.3%),
+    #e2e8f0 var(--slider-pct, 33.3%),
+    #e2e8f0 100%
+  );
   outline: none;
-  transition: background 0.15s ease;
 }
 
-.modern-slider:hover {
-  background: #d4d4d8;
-}
-
-.modern-slider::-webkit-slider-thumb {
+.studio-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
   width: 15px;
@@ -1116,23 +1337,23 @@ onUnmounted(() => {
   border-radius: 50%;
   background: #2563eb;
   border: 2.5px solid #ffffff;
-  box-shadow: 0 1px 3px rgba(37, 99, 235, 0.35);
+  box-shadow: 0 1px 4px rgba(37, 99, 235, 0.38);
   cursor: pointer;
-  transition: transform 0.1s ease, box-shadow 0.1s ease;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
 
-.modern-slider::-webkit-slider-thumb:hover {
+.studio-slider::-webkit-slider-thumb:hover {
   transform: scale(1.15);
-  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.15);
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.14);
 }
 
-.modern-slider::-moz-range-thumb {
+.studio-slider::-moz-range-thumb {
   width: 15px;
   height: 15px;
   border-radius: 50%;
   background: #2563eb;
   border: 2.5px solid #ffffff;
-  box-shadow: 0 1px 3px rgba(37, 99, 235, 0.35);
+  box-shadow: 0 1px 4px rgba(37, 99, 235, 0.38);
   cursor: pointer;
 }
 </style>
