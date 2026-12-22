@@ -14,6 +14,7 @@
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.2",
     "@mlc-ai/web-llm": "^0.2.89",
+    "dexie": "^4.4.7",
     "element-plus": "^2.12.0",
     "highlight.js": "^11.11.1",
     "katex": "^0.18.4",

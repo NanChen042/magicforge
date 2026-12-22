@@ -55,29 +55,28 @@
         <!-- 右侧：3 列编辑风导航索引 -->
         <div class="md:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-6 sm:gap-8 text-left">
 
-          <!-- Column 1: 核心产品 -->
+          <!-- Column 1: 核心工作区 -->
           <div class="space-y-3">
             <h4 class="text-xs font-semibold text-white/55 tracking-wide">
-              核心产品
+              核心工作区
             </h4>
             <ul class="space-y-2.5 text-xs sm:text-sm">
               <li><router-link to="/api-demo" class="text-white/75 hover:text-white transition-colors">智能对话</router-link></li>
               <li><router-link to="/ai-image" class="text-white/75 hover:text-white transition-colors">灵感画板</router-link></li>
               <li><router-link to="/ai-audio" class="text-white/75 hover:text-white transition-colors">智能语音</router-link></li>
-              <li><router-link to="/scenario" class="text-white/75 hover:text-white transition-colors">第13号列车</router-link></li>
-              <li><router-link to="/game" class="text-white/75 hover:text-white transition-colors">永恒之刃</router-link></li>
+              <li><router-link to="/prompt-library" class="text-white/75 hover:text-white transition-colors">提示词工程库</router-link></li>
             </ul>
           </div>
 
-          <!-- Column 2: 开发者与工坊 -->
+          <!-- Column 2: 开发者与扩展 -->
           <div class="hidden sm:block space-y-3">
             <h4 class="text-xs font-semibold text-white/55 tracking-wide">
-              开发者与工坊
+              开发者与扩展
             </h4>
             <ul class="space-y-2.5 text-sm">
               <li><router-link to="/docs" class="text-white/75 hover:text-white transition-colors">开发文档中心</router-link></li>
-              <li><router-link to="/prompt-library" class="text-white/75 hover:text-white transition-colors">提示词工程库</router-link></li>
-              <li><router-link to="/api-demo" class="text-white/75 hover:text-white transition-colors">实时推理控制台</router-link></li>
+              <li><router-link to="/scenario" class="text-white/75 hover:text-white transition-colors">第13号列车（实验）</router-link></li>
+              <li><router-link to="/game" class="text-white/75 hover:text-white transition-colors">永恒之刃（实验）</router-link></li>
               <li>
                 <a
                   href="https://github.com/NanChen042/magicforge"
@@ -130,18 +129,19 @@
             © 2026 MagicForge Studio. All rights reserved.
           </p>
           <div class="text-[11px] text-white/65 font-mono flex items-center gap-2">
-            <span>多模态全栈智能工坊</span>
+            <span>多模态 AI 工作台与工作流平台</span>
             <span class="text-white/35">·</span>
-            <span>Powered by SiliconFlow</span>
+            <span>Cloud · Local · WebGPU</span>
           </div>
         </div>
 
-        <h2
-          class="font-display text-[clamp(3.1rem,12.2vw,10.25rem)] font-bold tracking-[-0.055em] leading-[0.84] text-white/95 pointer-events-none select-none overflow-hidden"
-          aria-hidden="true"
-        >
-          MagicForge
-        </h2>
+        <StickerSwapWordmark
+          prefix="Magic"
+          word="Forge"
+          :stickers="FOOTER_STICKERS"
+          :interval="3200"
+          class="font-display text-[clamp(3.1rem,12.2vw,10.25rem)] font-bold tracking-[-0.055em] leading-[0.88] text-white/95 select-none"
+        />
       </div>
     </div>
   </footer>
@@ -197,6 +197,9 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import StickerSwapWordmark from '@/components/ui/StickerSwapWordmark.vue'
+import { FOOTER_STICKERS } from '@/constants/footerStickers'
+
 const showJoinModal = ref(false)
 const showContactModal = ref(false)
 </script>

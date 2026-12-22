@@ -6,7 +6,7 @@ import CheckpointService from './CheckpointService'
 export const API_CONFIG = {
   apiKey: import.meta.env.VITE_DEEPSEEK_API_KEY || '',
   baseUrl: localStorage.getItem('apiUrl') || import.meta.env.VITE_DEEPSEEK_BASE_URL || 'https://api.siliconflow.cn/v1',
-  model: localStorage.getItem('modelName') || import.meta.env.VITE_DEEPSEEK_MODEL || 'Qwen/Qwen2.5-7B-Instruct',
+  model: localStorage.getItem('modelName') || import.meta.env.VITE_DEEPSEEK_MODEL || '',
   temperature: 0.8,
   maxTokens: 2000,
   topP: 0.9,
@@ -62,6 +62,9 @@ export class DeepseekService {
       if (!API_CONFIG.baseUrl || !API_CONFIG.baseUrl.startsWith('http')) {
         throw new Error('无效的 API 地址: ' + API_CONFIG.baseUrl)
       }
+      if (!API_CONFIG.model || !API_CONFIG.model.trim()) {
+        throw new Error('请先选择一个可用模型')
+      }
 
       const requestBody = {
         model: API_CONFIG.model,
@@ -116,6 +119,9 @@ export class DeepseekService {
         max_tokens?: number
       }) => {
         try {
+          if (!model || !model.trim()) {
+            throw new Error('请先选择一个可用模型')
+          }
           const targetUrl = getFormattedEndpoint(API_CONFIG.baseUrl)
           const response = await fetch(targetUrl, {
             method: 'POST',

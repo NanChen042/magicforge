@@ -30,14 +30,14 @@
             style="--delay: 60ms;"
           >
             <span class="w-5 h-px bg-blue-600/75" aria-hidden="true" />
-            <span class="text-[11px] font-mono font-medium tracking-[0.22em] uppercase text-slate-400">
-              MAGICFORGE · STUDIO
+            <span class="text-[11px] font-mono font-medium tracking-[0.18em] text-slate-400">
+              MagicForge Workspace
             </span>
           </div>
 
           <!-- 主标题：两行克制字重排版 + 金属流光扫掠 -->
           <h1 class="hero-display-font text-[2.15rem] sm:text-5xl lg:text-[2.85rem] xl:text-[3.4rem] font-semibold tracking-[-0.035em] leading-[1.16] text-slate-900">
-            <span class="blur-fade-in block" style="--delay: 140ms;">统一、可扩展的</span>
+            <span class="blur-fade-in block" style="--delay: 140ms;">云端与本地协同的</span>
             <span
               class="blur-fade-in mt-1.5 inline-flex flex-wrap items-baseline justify-center lg:justify-start gap-x-1.5"
               style="--delay: 230ms;"
@@ -52,7 +52,7 @@
             class="blur-fade-in text-[15px] sm:text-base lg:text-[17px] text-slate-500 max-w-xl mx-auto lg:mx-0 leading-[1.75] font-normal"
             style="--delay: 330ms;"
           >
-            统一接入云端大模型、本机推理服务与浏览器端 WebGPU，将深度推理、可视化画布与语音能力整合于同一工作区。
+            通过统一模型网关接入云端 API、本机服务与浏览器 WebGPU，将深度推理、节点画布与语音工作流整合在本地优先的可扩展架构中。
           </p>
 
           <!-- Blur WordFlip 核心能力平滑翻牌 -->
@@ -69,7 +69,7 @@
               </span>
             </Transition>
           </div>
-          <span class="sr-only">MagicForge 支持多引擎流式推理、无限画布与视觉生成、语音合成与实时转写，以及本机 Ollama 与浏览器 WebGPU 离线运行。</span>
+          <span class="sr-only">MagicForge 支持三轨统一模型网关、节点画布与视觉生成、语音合成与实时转写，以及本地优先存储与离线推理。</span>
 
           <!-- 高光精密质感行动按钮群 -->
           <div
@@ -169,10 +169,10 @@ const emit = defineEmits<{
 }>()
 
 const capabilities = [
-  '多引擎流式推理',
-  '无限画布与视觉生成',
+  '三轨统一模型网关',
+  '节点画布与视觉生成',
   '语音合成与实时转写',
-  'Ollama 与 WebGPU 离线运行',
+  '本地优先存储与离线推理',
 ]
 const capabilityIndex = ref(0)
 const currentCapability = computed(() => capabilities[capabilityIndex.value])

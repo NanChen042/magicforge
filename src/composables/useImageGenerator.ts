@@ -3,8 +3,8 @@ import { ElMessage } from "element-plus";
 import { imageService, ImageSize, type ImageGenerationResponse } from "../services/imageService";
 import { errorMessageMap } from "../constants/imageGeneratorConfig";
 import { useApiStore } from "@/stores/api";
-import { isImageModel, SiliconFlowClient, type SiliconFlowModel } from "@/services/siliconFlowClient";
-import { generateThemedArtwork } from "@/utils/mockImageGenerator";
+import { isImageModel, type SiliconFlowModel } from "@/services/siliconFlowClient";
+import { aiGateway } from "@/core/ai/gateway";
 
 export interface FormData {
   model: string;
@@ -44,8 +44,7 @@ export function useImageGenerator() {
     }
 
     try {
-      const client = new SiliconFlowClient({ apiUrl: apiStore.apiUrl, apiKey: apiStore.apiKey });
-      const models = await client.listModels();
+      const models = await aiGateway.listCloudModels({ apiUrl: apiStore.apiUrl, apiKey: apiStore.apiKey });
       imageModels.value = models.filter((model) => isImageModel(model.id));
       if (!imageModels.value.some((model) => model.id === formData.model)) {
         formData.model = imageModels.value[0]?.id || '';
@@ -159,41 +158,6 @@ export function useImageGenerator() {
         }
       } catch (e) {
         console.error("Error parsing error message:", e);
-      }
-
-      // Check for insufficient balance / 402 error: Trigger high-res artwork simulation renderer!
-      const lowerErr = (errorMessage + ' ' + errorCode).toLowerCase();
-      if (
-        lowerErr.includes('insufficient') ||
-        lowerErr.includes('balance') ||
-        lowerErr.includes('402') ||
-        errorCode === '30001'
-      ) {
-        const count = formData.batch_size || 1;
-        const seedVal = formData.seed !== undefined ? formData.seed : Math.floor(Math.random() * 1000000000);
-        const mockList = [];
-        for (let i = 0; i < count; i++) {
-          const currentSeed = seedVal + i * 137;
-          mockList.push({
-            url: generateThemedArtwork(formData.prompt, currentSeed, formData.image_size)
-          });
-        }
-
-        generatedImages.value = mockList;
-        lastSeed.value = seedVal;
-        generationTime.value = 1.2;
-        progress.value = 100;
-
-        ElMessage({
-          type: 'warning',
-          message: '检测到 API 账户余额不足，系统已自动启用本地高精度艺术渲染引擎为您呈现画面！',
-          duration: 4000
-        });
-        return {
-          images: mockList,
-          seed: seedVal,
-          duration: 1.2,
-        };
       }
 
       if (errorCode && errorMessageMap[errorCode]) {

@@ -56,6 +56,7 @@ declare module 'vue' {
     ScenarioBackgroundCG: typeof import('./src/components/game/ScenarioBackgroundCG.vue')['default']
     SessionSidebar: typeof import('./src/components/deepseek/SessionSidebar.vue')['default']
     ShaderArt: typeof import('./src/components/ui/ShaderArt.vue')['default']
+    StickerSwapWordmark: typeof import('./src/components/ui/StickerSwapWordmark.vue')['default']
     TransformModal: typeof import('./src/components/deepseek/modals/TransformModal.vue')['default']
     ValueShowcase: typeof import('./src/components/home/ValueShowcase.vue')['default']
   }

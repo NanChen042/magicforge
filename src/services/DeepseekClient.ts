@@ -26,7 +26,7 @@ export class DeepseekClient {
   }) {
     this.apiKey = options.apiKey || '';
     this.baseURL = options.baseURL;
-    this.model = options.model || 'deepseek-r1';
+    this.model = options.model || '';
     this.temperature = options.temperature ?? 0.8;
     this.maxTokens = options.maxTokens ?? 2000;
     this.topP = options.topP;
@@ -54,6 +54,9 @@ export class DeepseekClient {
     [key: string]: unknown;
   }): Promise<any> {
     try {
+      if (!this.model || !this.model.trim()) {
+        throw new Error('请先选择一个可用模型');
+      }
       const apiURL = this.ensureCorrectApiUrl(this.baseURL);
       const { messages, stream = false, signal, ...requestOptions } = params;
       const requestBody: Record<string, any> = {

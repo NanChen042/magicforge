@@ -1,5 +1,4 @@
-import { useApiStore } from '@/stores/api'
-import { SiliconFlowClient } from './siliconFlowClient'
+import { aiGateway } from '@/core/ai/gateway'
 
 export enum ImageSize {
   Square = '1024x1024',
@@ -55,9 +54,7 @@ class ImageGenerationService {
       ...(params.image ? { image: params.image } : {})
     };
 
-    const apiStore = useApiStore();
-    const client = new SiliconFlowClient({ apiUrl: apiStore.apiUrl, apiKey: apiStore.apiKey });
-    return client.generateImage<ImageGenerationResponse>(requestBody);
+    return aiGateway.generateImage<ImageGenerationResponse>(requestBody);
   }
 
   async fileToBase64(file: File): Promise<string> {

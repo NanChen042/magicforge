@@ -223,7 +223,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { ElMessage } from "element-plus";
 import ImageGeneratorForm from "./image-generator/ImageGeneratorForm.vue";
@@ -234,8 +234,8 @@ import { useImageGenerator } from "../composables/useImageGenerator";
 import { useImageActions } from "../composables/useImageActions";
 import { useApiStore } from "@/stores/api";
 import { imageService } from "@/services/imageService";
+import { workspaceStorage } from "@/core/storage/repository";
 
-const CANVAS_STORAGE_KEY = "magicforge_canvas_nodes_v1";
 const apiStore = useApiStore();
 
 const {
@@ -265,33 +265,35 @@ const route = useRoute();
 const viewMode = ref<"gallery" | "results">(route.query.tab === "canvas" ? "results" : "gallery");
 const hoveredTab = ref<"gallery" | "results" | null>(null);
 
-// 从 sessionStorage 恢复画布节点，避免刷新丢图（过大 base64 时静默忽略存储异常）
-const loadSavedNodes = (): CanvasNode[] => {
+// 从 IndexedDB 恢复画布节点（首次自动迁移旧版 sessionStorage）
+const canvasNodes = ref<CanvasNode[]>([]);
+const canvasHydrated = ref(false);
+const selectedNodeId = ref<string | null>(null);
+
+const hydrateCanvasNodes = async (selectLatest = false) => {
   try {
-    const raw = sessionStorage.getItem(CANVAS_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
+    const saved = await workspaceStorage.loadCanvasNodes();
+    canvasNodes.value = saved as CanvasNode[];
+    if (selectLatest && canvasNodes.value.length > 0) {
+      selectedNodeId.value = canvasNodes.value[canvasNodes.value.length - 1].id;
+    }
+  } catch (err) {
+    console.error("加载画布节点失败:", err);
+  } finally {
+    canvasHydrated.value = true;
   }
 };
 
-const canvasNodes = ref<CanvasNode[]>(loadSavedNodes());
-const selectedNodeId = ref<string | null>(
-  route.query.tab === "canvas" && canvasNodes.value.length > 0
-    ? canvasNodes.value[canvasNodes.value.length - 1].id
-    : null,
-);
+onMounted(() => {
+  void hydrateCanvasNodes(route.query.tab === "canvas");
+});
 
 watch(
   () => route.query.tab,
   (tab) => {
     if (tab === "canvas") {
       viewMode.value = "results";
-      if (canvasNodes.value.length > 0) {
-        selectedNodeId.value = canvasNodes.value[canvasNodes.value.length - 1].id;
-      }
+      void hydrateCanvasNodes(true);
     }
   },
 );
@@ -310,11 +312,10 @@ const activePreviewSeed = computed(() => previewSeedOverride.value ?? lastSeed.v
 watch(
   canvasNodes,
   (nodes) => {
-    try {
-      sessionStorage.setItem(CANVAS_STORAGE_KEY, JSON.stringify(nodes));
-    } catch {
-      // 超出配额时仅保留内存状态
-    }
+    if (!canvasHydrated.value) return;
+    void workspaceStorage.saveCanvasNodes(nodes).catch((err) => {
+      console.warn("保存画布节点到 IndexedDB 失败:", err);
+    });
   },
   { deep: true },
 );
@@ -580,7 +581,9 @@ const handleClearCanvas = () => {
   canvasNodes.value = [];
   selectedNodeId.value = null;
   clearDerivation();
-  sessionStorage.removeItem(CANVAS_STORAGE_KEY);
+  void workspaceStorage.saveCanvasNodes([]).catch((err) => {
+    console.warn("清空 IndexedDB 画布节点失败:", err);
+  });
 };
 
 const handleApplyInspiration = (

@@ -1290,7 +1290,7 @@ const activeScriptData = ref<Record<string, Scene>>({ ...defaultScriptData });
 // Game State
 const gameStarted = ref(false);
 const enableAI = ref(true);
-const selectedModel = ref("deepseek-ai/DeepSeek-V3");
+const selectedModel = ref(apiStore.modelName || "");
 const currentSceneId = ref("start_01");
 const collectedFragments = ref<string[]>([]);
 const loopCount = ref(1);

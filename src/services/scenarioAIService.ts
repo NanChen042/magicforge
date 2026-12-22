@@ -3,7 +3,7 @@
  * 用于动态生成场景描述、NPC 对话等
  */
 
-import DeepseekClient from './DeepseekClient';
+import { aiGateway, extractThinkFromMessage } from '@/core/ai/gateway';
 
 // 游戏上下文
 export interface GameContext {
@@ -55,18 +55,15 @@ export async function generateSceneText(
   apiUrl: string,
   model: string
 ): Promise<string> {
-  const client = new DeepseekClient({
-    apiKey,
-    baseURL: apiUrl,
-    model,
-    temperature: 0.8,
-    maxTokens: 300
-  });
-
   const userPrompt = buildUserPrompt(config, context);
 
   try {
-    const response = await client.chat.completions.create({
+    const response = await aiGateway.chat({
+      apiKey,
+      baseUrl: apiUrl,
+      model,
+      temperature: 0.8,
+      maxTokens: 300,
       messages: [
         { role: 'system', content: SYSTEM_PROMPT },
         { role: 'user', content: userPrompt }
@@ -74,7 +71,8 @@ export async function generateSceneText(
       stream: false
     });
 
-    const content = response.choices?.[0]?.message?.content;
+    const raw = response?.choices?.[0]?.message?.content || '';
+    const { content } = extractThinkFromMessage(raw);
     return content || config.situation; // 失败时返回原始描述
   } catch (error) {
     console.error('AI 场景生成失败:', error);
@@ -115,14 +113,6 @@ export async function generateNPCDialogue(
   apiUrl: string,
   model: string
 ): Promise<string> {
-  const client = new DeepseekClient({
-    apiKey,
-    baseURL: apiUrl,
-    model,
-    temperature: 0.9,
-    maxTokens: 200
-  });
-
   const npcPrompts: Record<string, string> = {
     '林': '你是林，一个红衣短发的少女，反抗组织成员。你疲惫但坚定，对主角有一定信任但也保持警惕。说话简洁，偶尔流露出对循环的厌倦。',
     '神秘老头': '你是一个神秘的老人，似乎知道很多秘密。说话含糊、神秘，喜欢用暗示而非直说。',
@@ -133,7 +123,12 @@ export async function generateNPCDialogue(
   const npcPrompt = npcPrompts[npcName] || '你是列车上的一个神秘角色。';
 
   try {
-    const response = await client.chat.completions.create({
+    const response = await aiGateway.chat({
+      apiKey,
+      baseUrl: apiUrl,
+      model,
+      temperature: 0.9,
+      maxTokens: 200,
       messages: [
         { role: 'system', content: `${npcPrompt}\n\n背景：十三号轨道列车，时间循环实验。当前是第 ${context.loopCount} 轮循环。` },
         { role: 'user', content: `情境：${situation}\n\n请用1-2句话回应。` }
@@ -141,7 +136,8 @@ export async function generateNPCDialogue(
       stream: false
     });
 
-    return response.choices?.[0]?.message?.content || '';
+    const raw = response?.choices?.[0]?.message?.content || '';
+    return extractThinkFromMessage(raw).content;
   } catch (error) {
     console.error('NPC 对话生成失败:', error);
     return '';

@@ -159,9 +159,9 @@ import SessionSidebar from './deepseek/SessionSidebar.vue';
 import TransformModal from './deepseek/modals/TransformModal.vue';
 import { useDeepseekApi, type GeneratedImageArtifact } from '@/composables/useDeepseekApi';
 import { useApiStore } from '@/stores/api';
-import { SiliconFlowClient, isImageModel, type SiliconFlowModel } from '@/services/siliconFlowClient';
+import { isImageModel, type SiliconFlowModel } from '@/services/siliconFlowClient';
 import { imageService, ImageSize } from '@/services/imageService';
-import { generateThemedArtwork } from '@/utils/mockImageGenerator';
+import { aiGateway } from '@/core/ai/gateway';
 import { useSessionHistory } from '@/composables/useSessionHistory';
 import { usePromptStore } from '@/stores/prompt';
 import { useHotTopics } from '@/composables/useHotTopics';
@@ -171,6 +171,8 @@ import { useFollowUpSuggestions } from '@/composables/useFollowUpSuggestions';
 import { isReasoningModel, getModelConfig, isChatOrLLMModel, inferLocalModelType, supportsVision as checkSupportsVision, type ChatProvider } from '@/constants/modelConfig';
 import { useLocalModels } from '@/services/localModelService';
 import { useWebLlm } from '@/services/webLlmService';
+import { workspaceStorage } from '@/core/storage/repository';
+import { DEFAULT_PROJECT_ID } from '@/core/storage/db';
 
 // 图片上传接口
 interface UploadedImage {
@@ -227,7 +229,7 @@ const {
 const webLlm = useWebLlm();
 
 const availableModels = ref<SiliconFlowModel[]>([]);
-const preferredImageModel = ref<string>('Kwai-Kolors/Kolors');
+const preferredImageModel = ref<string>('');
 const composerMode = ref<'chat' | 'image'>('chat');
 const chatImageSize = ref<string>(ImageSize.Square);
 const isLoadingModels = ref(false);
@@ -340,6 +342,7 @@ const showSettingsDrawer = ref(false);
 const {
   sessions,
   currentSessionId,
+  isHydrated,
   createNewSession,
   deleteSession,
   clearAllSessions,
@@ -398,12 +401,9 @@ const loadAvailableModels = async () => {
   isLoadingModels.value = true;
   modelLoadError.value = '';
   try {
-    const client = new SiliconFlowClient({ apiUrl: apiUrl.value, apiKey: apiKey.value });
-    const models = await client.listModels();
+    const models = await aiGateway.listCloudModels({ apiUrl: apiUrl.value, apiKey: apiKey.value });
     const imgModel = models.find((model) => isImageModel(model.id));
-    if (imgModel) {
-      preferredImageModel.value = imgModel.id;
-    }
+    preferredImageModel.value = imgModel ? imgModel.id : '';
     availableModels.value = models
       .filter((model) => isChatOrLLMModel(model.id))
       .sort((a, b) => a.id.localeCompare(b.id));
@@ -444,13 +444,14 @@ const resetActiveTurnState = () => {
   clearSuggestions();
 };
 
-// 初始化时将保存的当前会话消息同步至 conversationHistory
-onMounted(() => {
+// IndexedDB 异步加载完成后，将当前会话历史恢复至 conversationHistory
+watch(isHydrated, (hydrated) => {
+  if (!hydrated || conversationHistory.length > 0) return;
   const current = sessions.value.find(s => s.id === currentSessionId.value);
   if (current && current.messages.length > 0) {
     applySessionMessages(current.messages);
   }
-});
+}, { immediate: true });
 
 // 监听对话历史更新并回写到 SessionHistory
 watch(conversationHistory, (newMsgs) => {
@@ -834,6 +835,16 @@ const handleSendMessage = async () => {
       return;
     }
 
+    if (composerMode.value === 'chat' && !modelName.value.trim()) {
+      ElMessage.warning('请先在顶部模型选择器中选择一个模型');
+      return;
+    }
+
+    if (composerMode.value === 'image' && !preferredImageModel.value.trim()) {
+      ElMessage.warning('当前 API Key 下未检测到可用的图像生成模型');
+      return;
+    }
+
     const input = userInput.value;
 
     // 清除旧的思维内容
@@ -865,7 +876,7 @@ const handleSendMessage = async () => {
       await nextTick();
       scrollToBottomHelper(true);
 
-      const targetModel = preferredImageModel.value || 'Kwai-Kolors/Kolors';
+      const targetModel = preferredImageModel.value.trim();
       try {
         const res = await imageService.generateImage({
           model: targetModel,
@@ -886,23 +897,10 @@ const handleSendMessage = async () => {
         };
       } catch (imgErr: any) {
         const msg = String(imgErr?.message || '');
-        if (msg.toLowerCase().includes('insufficient') || msg.toLowerCase().includes('balance') || msg.includes('402') || msg.includes('30001')) {
-          const seedVal = Math.floor(Math.random() * 1000000000);
-          const mockUrl = generateThemedArtwork(input, seedVal, chatImageSize.value);
-          conversationHistory[assistantIndex].isGeneratingImage = false;
-          conversationHistory[assistantIndex].generatedImage = {
-            url: mockUrl,
-            prompt: input,
-            model: targetModel,
-            seed: seedVal,
-            imageSize: chatImageSize.value,
-          };
-          ElMessage.warning('余额不足，已启用本地艺术渲染引擎生成画作');
-        } else {
-          conversationHistory[assistantIndex].isGeneratingImage = false;
-          conversationHistory[assistantIndex].isError = true;
-          conversationHistory[assistantIndex].error = msg || '图像生成失败';
-        }
+        conversationHistory[assistantIndex].isGeneratingImage = false;
+        conversationHistory[assistantIndex].isError = true;
+        conversationHistory[assistantIndex].error = msg || '图像生成失败';
+        ElMessage.error(msg || '图像生成失败');
       }
 
       await nextTick();
@@ -1041,12 +1039,19 @@ const handleRegenerate = async () => {
  * 一键切换为全免费模型并重新发起推演
  */
 const handleSwitchFreeModel = async () => {
-  const freeModel = 'deepseek-ai/DeepSeek-R1-Distill-Qwen-7B';
-  modelName.value = freeModel;
-  apiStore.setModelName(freeModel);
+  const freeCandidate = availableModels.value.find((m) => {
+    const cfg = getModelConfig(m.id);
+    return cfg?.free || /7b|1\.5b|free/i.test(m.id);
+  });
+  if (!freeCandidate) {
+    ElMessage.info('当前未检测到可用的免费云端模型，请在模型选择器中手动切换其他模型或本地/离线引擎');
+    return;
+  }
+  modelName.value = freeCandidate.id;
+  apiStore.setModelName(freeCandidate.id);
   ElMessage({
     type: 'success',
-    message: `已切换为全免费模型：DeepSeek R1 (Distill 7B)，正在重新请求...`
+    message: `已切换为免费模型：${freeCandidate.id}，正在重新请求...`
   });
   await handleRegenerate();
 };
@@ -1111,8 +1116,7 @@ const toggleVoiceInput = async () => {
       isVoiceTranscribing.value = true;
       try {
         const file = new File([blob], `chat_voice_${Date.now()}.webm`, { type });
-        const client = new SiliconFlowClient({ apiUrl: apiUrl.value, apiKey: apiKey.value });
-        const res = await client.transcribeAudio(file, 'FunAudioLLM/SenseVoiceSmall');
+        const res = await aiGateway.transcribeAudio(file, 'FunAudioLLM/SenseVoiceSmall', { apiUrl: apiUrl.value, apiKey: apiKey.value });
         if (res.text?.trim()) {
           userInput.value = userInput.value
             ? `${userInput.value.trim()} ${res.text.trim()}`
@@ -1185,14 +1189,16 @@ const handleSpeakMessage = async (index: number, rawContent: string) => {
   ttsLoadingIndex.value = index;
 
   try {
-    const client = new SiliconFlowClient({ apiUrl: apiUrl.value, apiKey: apiKey.value });
-    const blob = await client.createSpeech({
-      model: 'FunAudioLLM/CosyVoice2-0.5B',
-      input: speechInput,
-      voice: 'alex',
-      response_format: 'mp3',
-      speed: 1.0,
-    });
+    const blob = await aiGateway.createSpeech(
+      {
+        model: 'FunAudioLLM/CosyVoice2-0.5B',
+        input: speechInput,
+        voice: 'alex',
+        response_format: 'mp3',
+        speed: 1.0,
+      },
+      { apiUrl: apiUrl.value, apiKey: apiKey.value }
+    );
 
     activeAudioUrl = URL.createObjectURL(blob);
     activeAudioEl = new Audio(activeAudioUrl);
@@ -1214,29 +1220,21 @@ const handleSpeakMessage = async (index: number, rawContent: string) => {
   }
 };
 
-// 将对话内生成的画作直接送入 /ai-image 无限画布精修
-const handleOpenInCanvas = (artifact: GeneratedImageArtifact) => {
-  const storageKey = 'magicforge_canvas_nodes_v1';
-  let existing: Array<{ x: number; y: number; width: number; height: number }> = [];
-  try {
-    const raw = sessionStorage.getItem(storageKey);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) existing = parsed;
-    }
-  } catch {
-    existing = [];
-  }
-
+// 将对话内生成的画作通过统一 IndexedDB 存储层送入 /ai-image 无限画布精修
+const handleOpenInCanvas = async (artifact: GeneratedImageArtifact) => {
   const size = artifact.imageSize || '1024x1024';
   const [rw, rh] = size.includes('x') ? size.split('x').map(Number) : [1024, 1024];
   const nodeW = 264;
   const nodeH = rw > 0 && rh > 0 ? Math.round((nodeW * rh) / rw) : 264;
+  const now = Date.now();
+  const id = `node_${now}_${Math.random().toString(36).slice(2, 7)}`;
+
+  const existing = await workspaceStorage.loadCanvasNodes().catch(() => []);
   const maxRight = existing.length > 0 ? Math.max(...existing.map((n) => n.x + n.width)) : -16;
 
   const newNode = {
-    id: `node_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-    kind: 'generated',
+    id,
+    kind: 'generated' as const,
     url: artifact.url,
     x: existing.length > 0 ? maxRight + 64 : 48,
     y: 48,
@@ -1246,13 +1244,25 @@ const handleOpenInCanvas = (artifact: GeneratedImageArtifact) => {
     model: artifact.model,
     seed: artifact.seed,
     imageSize: size,
-    createdAt: Date.now(),
+    createdAt: now,
   };
 
   try {
-    sessionStorage.setItem(storageKey, JSON.stringify([...existing, newNode]));
-  } catch {
-    // 忽略配额溢出
+    await workspaceStorage.appendCanvasNode(newNode);
+    await workspaceStorage.saveAsset({
+      id: `asset_${id}`,
+      projectId: DEFAULT_PROJECT_ID,
+      kind: 'image',
+      name: artifact.prompt.slice(0, 32) || '对话生成图像',
+      url: artifact.url,
+      prompt: artifact.prompt,
+      model: artifact.model,
+      seed: artifact.seed,
+      metadata: { imageSize: size },
+      createdAt: now,
+    });
+  } catch (err) {
+    console.error('保存画布节点到 IndexedDB 失败:', err);
   }
 
   router.push({ path: '/ai-image', query: { tab: 'canvas' } });

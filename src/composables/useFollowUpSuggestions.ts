@@ -1,6 +1,5 @@
 import { ref } from 'vue';
-import DeepseekClient from '../services/DeepseekClient';
-import { API_CONFIG } from '../services/deepseekService';
+import { aiGateway, extractThinkFromMessage } from '@/core/ai/gateway';
 
 /**
  * 相关问题推荐
@@ -21,7 +20,7 @@ export function useFollowUpSuggestions() {
     apiKey: string,
     model: string
   ): Promise<void> => {
-    if (!apiKey) {
+    if (!apiKey || !model?.trim()) {
       suggestions.value = [];
       return;
     }
@@ -29,14 +28,6 @@ export function useFollowUpSuggestions() {
     isLoading.value = true;
     lastUserQuestion.value = userQuestion;
     lastAiAnswer.value = aiAnswer;
-
-    const client = new DeepseekClient({
-      apiKey,
-      baseURL: API_CONFIG.baseUrl,
-      model,
-      temperature: 0.9,
-      maxTokens: 300
-    });
 
     const prompt = `基于以下对话，生成3个用户可能感兴趣的后续问题。
 
@@ -51,7 +42,11 @@ AI回答摘要：${aiAnswer.slice(0, 500)}${aiAnswer.length > 500 ? '...' : ''}
 4. 直接输出问题，每行一个，不要编号或其他格式`;
 
     try {
-      const response = await client.chatCompletion({
+      const response = await aiGateway.chat({
+        apiKey,
+        model,
+        temperature: 0.9,
+        maxTokens: 300,
         messages: [
           { role: 'system', content: '你是一个善于提问的助手，擅长根据对话内容提出有价值的后续问题。' },
           { role: 'user', content: prompt }
@@ -59,22 +54,18 @@ AI回答摘要：${aiAnswer.slice(0, 500)}${aiAnswer.length > 500 ? '...' : ''}
         stream: false
       });
 
-      const content = response.choices?.[0]?.message?.content || '';
+      const raw = response?.choices?.[0]?.message?.content || '';
+      const content = extractThinkFromMessage(raw).content;
       const newSuggestions = content
         .split('\n')
         .map((line: string) => line.replace(/^[\d\.\-\*\s]+/, '').trim())
         .filter((line: string) => line.length > 0 && line.length <= 30)
         .slice(0, 4);
 
-      if (newSuggestions.length > 0) {
-        suggestions.value = newSuggestions;
-      } else {
-        // 如果生成失败，使用通用问题
-        suggestions.value = getDefaultSuggestions();
-      }
+      suggestions.value = newSuggestions;
     } catch (error) {
       console.error('生成相关问题失败:', error);
-      suggestions.value = getDefaultSuggestions();
+      suggestions.value = [];
     } finally {
       isLoading.value = false;
     }
@@ -90,17 +81,6 @@ AI回答摘要：${aiAnswer.slice(0, 500)}${aiAnswer.length > 500 ? '...' : ''}
     if (!lastUserQuestion.value && !lastAiAnswer.value) return;
 
     await generateSuggestions(lastUserQuestion.value, lastAiAnswer.value, apiKey, model);
-  };
-
-  /**
-   * 获取默认推荐问题
-   */
-  const getDefaultSuggestions = (): string[] => {
-    return [
-      `能详细解释一下吗？`,
-      `有什么实际应用案例？`,
-      `还有其他相关的内容吗？`
-    ];
   };
 
   /**

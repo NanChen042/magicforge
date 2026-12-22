@@ -17,7 +17,7 @@
           <router-link to="/" class="flex items-center cursor-pointer shrink-0 select-none" aria-label="MagicForge 首页">
             <img
               src="@/assets/magicforge-logo.png"
-              alt="MagicForge 多模态智能 · 释放无限创造力"
+              alt="MagicForge 多模态 AI 工作台"
               class="h-8 sm:h-9 w-auto object-contain"
             />
           </router-link>

@@ -1,5 +1,5 @@
 import { ref } from 'vue';
-import DeepseekClient from '../services/DeepseekClient';
+import { aiGateway, extractThinkFromMessage } from '@/core/ai/gateway';
 import { API_CONFIG } from '../services/deepseekService';
 
 /**
@@ -56,14 +56,6 @@ export function useHotTopics() {
    * 使用 AI 生成话题
    */
   const generateTopicsWithAI = async (apiKey: string, model: string): Promise<string[]> => {
-    const client = new DeepseekClient({
-      apiKey,
-      baseURL: API_CONFIG.baseUrl,
-      model,
-      temperature: 1.0, // 高温度增加随机性
-      maxTokens: 500
-    });
-
     const prompt = `请生成6个有趣且多样化的问题或话题，涵盖不同领域（如技术、生活、创意、知识等）。
 要求：
 1. 每个话题简短精炼，不超过20个字
@@ -77,7 +69,11 @@ export function useHotTopics() {
 推荐一部改变人生的电影`;
 
     try {
-      const response = await client.chatCompletion({
+      const response = await aiGateway.chat({
+        apiKey,
+        model,
+        temperature: 1.0, // 高温度增加随机性
+        maxTokens: 500,
         messages: [
           { role: 'system', content: '你是一个创意助手，擅长提出有趣的问题和话题。' },
           { role: 'user', content: prompt }
@@ -85,7 +81,8 @@ export function useHotTopics() {
         stream: false
       });
 
-      const content = response.choices?.[0]?.message?.content || '';
+      const raw = response?.choices?.[0]?.message?.content || '';
+      const content = extractThinkFromMessage(raw).content;
       const topics = content
         .split('\n')
         .map((line: string) => line.trim())

@@ -160,13 +160,13 @@
 
                   <!-- 悬浮元数据角标 (左上: 分辨率) -->
                   <div class="absolute top-1.5 left-2 px-1.5 py-0.5 rounded bg-white/80 border border-blue-200/80 backdrop-blur-xs text-[8px] font-bold text-blue-600 shadow-2xs">
-                    4K 超高清画质
+                    节点派生 · 图生图
                   </div>
 
                   <!-- 悬浮元数据角标 (右下: 渲染完成率) -->
                   <div class="absolute bottom-1.5 right-2 px-1.5 py-0.5 rounded bg-white/80 border border-emerald-200/80 backdrop-blur-xs text-[8px] font-bold text-emerald-600 flex items-center gap-1 shadow-2xs">
                     <span class="w-1 h-1 rounded-full bg-emerald-500 animate-pulse"></span>
-                    <span>100% 渲染完成</span>
+                    <span>IndexedDB 已同步</span>
                   </div>
                 </div>
 
@@ -204,7 +204,7 @@
             <div class="relative h-48 mb-6 flex items-center justify-center">
 
               <!-- 动态分支 SVG (与卡片1/2统一的浅色蓝灰神经网格) -->
-              <svg class="w-full h-full select-none" viewBox="0 0 280 160" fill="none">
+              <svg class="w-full h-full select-none" viewBox="0 0 296 160" fill="none">
                 <!-- 静态分支背景虚线 -->
                 <path d="M 50 80 C 110 80, 130 35, 200 35" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="3 3" opacity="0.8" />
                 <path d="M 50 80 C 110 80, 130 80, 200 80" stroke="#93c5fd" stroke-width="2" stroke-dasharray="3 3" opacity="0.9" />
@@ -228,28 +228,28 @@
                 <g class="transition-transform duration-500 group-hover:scale-110 origin-center">
                   <circle cx="50" cy="80" r="14" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.5" />
                   <circle cx="50" cy="80" r="5" fill="#2563eb" class="animate-pulse" />
-                  <text x="50" y="108" text-anchor="middle" font-size="9" font-family="sans-serif" font-weight="600" fill="#64748b">抉择点</text>
+                  <text x="50" y="108" text-anchor="middle" font-size="9" font-family="sans-serif" font-weight="600" fill="#64748b">统一内核</text>
                 </g>
 
                 <!-- 分支 A 目标节点 (上: 秩序星环) -->
                 <g class="transition-transform duration-500 group-hover:scale-105 origin-center">
                   <circle cx="200" cy="35" r="11" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.5" />
                   <circle cx="200" cy="35" r="3.5" fill="#94a3b8" />
-                  <text x="218" y="38" font-size="9" font-family="sans-serif" font-weight="500" fill="#64748b">秩序星环</text>
+                  <text x="218" y="38" font-size="9" font-family="sans-serif" font-weight="500" fill="#64748b">工作流节点</text>
                 </g>
 
                 <!-- 分支 B 目标节点 (中: 第13号列车 · 激活状态) -->
                 <g class="transition-transform duration-500 group-hover:scale-110 origin-center">
                   <circle cx="200" cy="80" r="13" fill="#eff6ff" stroke="#3b82f6" stroke-width="2" />
                   <circle cx="200" cy="80" r="5" fill="#2563eb" class="animate-pulse" />
-                  <text x="220" y="84" font-size="9" font-family="sans-serif" font-weight="700" fill="#1d4ed8">第13号列车</text>
+                  <text x="220" y="84" font-size="9" font-family="sans-serif" font-weight="700" fill="#1d4ed8">插件与工具</text>
                 </g>
 
                 <!-- 分支 C 目标节点 (下: 永恒之刃) -->
                 <g class="transition-transform duration-500 group-hover:scale-105 origin-center">
                   <circle cx="200" cy="125" r="11" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.5" />
                   <circle cx="200" cy="125" r="3.5" fill="#94a3b8" />
-                  <text x="218" y="128" font-size="9" font-family="sans-serif" font-weight="500" fill="#64748b">永恒之刃</text>
+                  <text x="218" y="128" font-size="9" font-family="sans-serif" font-weight="500" fill="#64748b">外部模块接入</text>
                 </g>
               </svg>
             </div>
@@ -284,17 +284,17 @@
 
           <div class="grid grid-cols-2 md:grid-cols-4 gap-y-12 gap-x-8">
 
-            <!-- Metric 1: 响应延迟 (Latency) -->
+            <!-- Metric 1: 三轨模型路由 -->
             <div class="group relative flex flex-col items-center justify-between">
               <div class="absolute right-0 top-2 bottom-2 w-px bg-gradient-to-b from-transparent via-slate-200 to-transparent hidden md:block lg:hidden"></div>
 
               <div class="text-[11px] font-bold text-slate-500 tracking-wider mb-2 flex items-center gap-1.5">
                 <div class="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse"></div>
-                响应延迟
+                三轨模型路由
               </div>
               <div class="relative">
                 <div class="text-4xl font-mono font-bold text-transparent bg-clip-text bg-gradient-to-b from-slate-800 to-slate-600 group-hover:from-blue-600 group-hover:to-blue-400 transition-all duration-300">
-                  50<span class="text-sm font-sans font-medium text-slate-400 ml-1 align-baseline">ms</span>
+                  3<span class="text-sm font-sans font-medium text-slate-400 ml-1 align-baseline">轨</span>
                 </div>
               </div>
               <!-- 微型图表：动态流动光波 (Active Flowing Wave) -->
@@ -309,17 +309,17 @@
               </div>
             </div>
 
-            <!-- Metric 2: 上下文容量 (Context) -->
+            <!-- Metric 2: 本地优先存储 -->
             <div class="group relative flex flex-col items-center justify-between">
               <div class="absolute right-0 top-2 bottom-2 w-px bg-gradient-to-b from-transparent via-slate-200 to-transparent hidden md:block"></div>
 
               <div class="text-[11px] font-bold text-slate-500 tracking-wider mb-2 flex items-center gap-1.5">
                 <div class="w-1.5 h-1.5 rounded-sm bg-blue-500"></div>
-                上下文容量
+                本地优先存储
               </div>
               <div class="relative">
                 <div class="text-4xl font-mono font-bold text-transparent bg-clip-text bg-gradient-to-b from-slate-800 to-slate-600 group-hover:from-blue-600 group-hover:to-blue-400 transition-all duration-300">
-                  128<span class="text-sm font-sans font-medium text-slate-400 ml-1 align-baseline">k</span>
+                  Local<span class="text-sm font-sans font-medium text-slate-400 ml-1 align-baseline">IDB</span>
                 </div>
               </div>
               <!-- 微型图表：动态跳动频谱柱 (Active Audio / Capacity Spectrum) -->
@@ -333,17 +333,17 @@
               </div>
             </div>
 
-            <!-- Metric 3: 落地场景 (Scenarios) -->
+            <!-- Metric 3: 核心多模态域 -->
             <div class="group relative flex flex-col items-center justify-between">
               <div class="absolute right-0 top-2 bottom-2 w-px bg-gradient-to-b from-transparent via-slate-200 to-transparent hidden md:block lg:hidden"></div>
 
               <div class="text-[11px] font-bold text-slate-500 tracking-wider mb-2 flex items-center gap-1.5">
                 <div class="w-1.5 h-1.5 rounded-full bg-blue-500"></div>
-                落地场景
+                核心多模态域
               </div>
               <div class="relative">
                 <div class="text-4xl font-mono font-bold text-transparent bg-clip-text bg-gradient-to-b from-slate-800 to-slate-600 group-hover:from-blue-600 group-hover:to-blue-400 transition-all duration-300">
-                  ∞
+                  4+<span class="text-sm font-sans font-medium text-slate-400 ml-1 align-baseline">模态</span>
                 </div>
               </div>
               <!-- 微型图表：无限符号动态双环回旋轨道 (Dynamic Infinity Orbit) -->
@@ -378,15 +378,15 @@
               </div>
             </div>
 
-            <!-- Metric 4: SLA 服务保障 (Uptime) -->
+            <!-- Metric 4: 解耦架构分层 -->
             <div class="group relative flex flex-col items-center justify-between">
               <div class="text-[11px] font-bold text-slate-500 tracking-wider mb-2 flex items-center gap-1.5">
                 <div class="w-1.5 h-1.5 rounded-full bg-blue-500"></div>
-                SLA 服务保障
+                解耦架构分层
               </div>
               <div class="relative">
                 <div class="text-4xl font-mono font-bold text-transparent bg-clip-text bg-gradient-to-b from-slate-800 to-slate-600 group-hover:from-blue-600 group-hover:to-blue-400 transition-all duration-300">
-                  99.9<span class="text-sm font-sans font-medium text-slate-400 ml-1 align-baseline">%</span>
+                  5<span class="text-sm font-sans font-medium text-slate-400 ml-1 align-baseline">层</span>
                 </div>
               </div>
               <!-- 微型图表：动态心跳心电图 (Active Telemetry ECG Pulse) -->

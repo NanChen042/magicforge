@@ -12,7 +12,7 @@
         统一路由云端与本地模型，<span class="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-sky-500">按需调度算力</span>
       </h2>
       <p class="mt-3.5 max-w-[520px] text-[13.5px] sm:text-[14.5px] leading-[1.6] text-slate-500">
-        原生兼容 SiliconFlow、DeepSeek、本机 Ollama / LM Studio 与浏览器 WebGPU，在同一架构下协同完成对话、视觉与语音任务。
+        基于统一 AI Gateway 接入 OpenAI 兼容云端接口、本机 Ollama / LM Studio 与浏览器 WebGPU，按需自由切换算力引擎。
       </p>
     </header>
 
@@ -188,7 +188,7 @@
             </span>
             <span class="min-w-0 text-left">
               <span class="block text-[13px] font-semibold leading-tight text-slate-900 truncate">SiliconFlow</span>
-              <span class="block text-[10px] leading-tight text-slate-400 mt-0.5 truncate">云端多模态接口</span>
+              <span class="block text-[10px] leading-tight text-slate-400 mt-0.5 truncate">云端全模态接口</span>
             </span>
           </button>
 
@@ -208,7 +208,7 @@
             </span>
             <span class="min-w-0 text-left">
               <span class="block text-[13px] font-semibold leading-tight text-slate-900 truncate">DeepSeek</span>
-              <span class="block text-[10px] leading-tight text-slate-400 mt-0.5 truncate">深度推理模型</span>
+              <span class="block text-[10px] leading-tight text-slate-400 mt-0.5 truncate">OpenAI 兼容协议</span>
             </span>
           </button>
         </div>
@@ -456,7 +456,7 @@ const studioCards: Array<{
     id: 'image',
     to: '/ai-image',
     title: '视觉画板与无限画布',
-    description: '基于空间画布管理多模型生成结果，支持图生图派生、参数复用与模板检索。',
+    description: '基于无限画布管理多模型生成结果，支持图生图派生、参数复用与 IndexedDB 本地持久化。',
     image: canvasArt,
     iconBadgeClass: 'bg-indigo-50 text-indigo-600 border-indigo-100',
     ringClass: 'ring-2 ring-indigo-500/35',

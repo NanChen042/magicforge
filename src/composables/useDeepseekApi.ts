@@ -1,10 +1,8 @@
 import { ref, reactive, watch } from 'vue';
 import { storeToRefs } from 'pinia';
-import DeepseekClient from '../services/DeepseekClient';
+import { aiGateway, extractThinkFromMessage, splitInlineThinkTags } from '@/core/ai/gateway';
 import { API_CONFIG, updateApiConfig } from '../services/deepseekService';
 import { useApiStore } from '@/stores/api';
-import { getModelCapabilities } from '@/constants/modelConfig';
-import { useWebLlm } from '@/services/webLlmService';
 
 export interface GeneratedImageArtifact {
   url: string;
@@ -39,8 +37,7 @@ export interface ChatMessage {
 export function useDeepseekApi() {
   // 基础配置
   const apiStore = useApiStore();
-  const { apiKey, apiUrl, activeProvider, ollamaUrl, lmStudioUrl } = storeToRefs(apiStore);
-  const webLlm = useWebLlm();
+  const { apiKey, apiUrl, activeProvider } = storeToRefs(apiStore);
   const isProcessing = ref(false);
   const error = ref('');
   const streamProgress = ref(0);
@@ -73,66 +70,7 @@ export function useDeepseekApi() {
     }
   });
 
-  // 创建客户端实例（支持云端 / Ollama 本地 / LM Studio 本地）
-  const createClient = (options?: {
-    temperature?: number;
-    maxTokens?: number;
-    model?: string;
-    topP?: number;
-    topK?: number;
-    frequencyPenalty?: number;
-    presencePenalty?: number;
-  }) => {
-    const model = options?.model ?? API_CONFIG.model;
-    const provider = activeProvider.value;
-    const capabilities = getModelCapabilities(model);
-
-    const resolveBaseUrl = () => {
-      if (provider === 'ollama') {
-        return `${ollamaUrl.value.replace(/\/$/, '').replace(/\/(api|v1)$/i, '')}/v1`;
-      }
-      if (provider === 'lmstudio') {
-        return `${lmStudioUrl.value.replace(/\/$/, '').replace(/\/v1$/i, '')}/v1`;
-      }
-      return apiUrl.value || API_CONFIG.baseUrl;
-    };
-
-    const resolvedKey = provider === 'cloud' ? (apiKey.value || API_CONFIG.apiKey) : '';
-
-    return new DeepseekClient({
-      apiKey: resolvedKey,
-      baseURL: resolveBaseUrl(),
-      model,
-      temperature: capabilities.temperature ? (options?.temperature ?? API_CONFIG.temperature) : undefined,
-      maxTokens: options?.maxTokens ?? API_CONFIG.maxTokens,
-      topP: capabilities.topP ? (options?.topP ?? API_CONFIG.topP) : undefined,
-      topK: provider === 'cloud' && capabilities.topK ? (options?.topK ?? API_CONFIG.topK) : undefined,
-      frequencyPenalty: provider === 'cloud' && capabilities.frequencyPenalty ? (options?.frequencyPenalty ?? API_CONFIG.frequencyPenalty) : undefined,
-      presencePenalty: provider === 'cloud' && capabilities.presencePenalty ? (options?.presencePenalty ?? API_CONFIG.presencePenalty) : undefined
-    });
-  };
-
-  /**
-   * 实时拆分内嵌在 content 中的 <think>...</think> 思考过程（适配 Ollama DeepSeek-R1 / Qwen3 / WebLLM）
-   */
-  const splitInlineThinkTags = (raw: string): { reasoning: string; content: string } | null => {
-    const openIdx = raw.indexOf('<think>');
-    if (openIdx === -1) return null;
-    const closeIdx = raw.indexOf('</think>', openIdx + 7);
-    if (closeIdx === -1) {
-      return {
-        reasoning: raw.slice(openIdx + 7).replace(/^\s+/, ''),
-        content: raw.slice(0, openIdx).trim(),
-      };
-    }
-    const reasoning = raw.slice(openIdx + 7, closeIdx).trim();
-    const before = raw.slice(0, openIdx).trim();
-    const after = raw.slice(closeIdx + 8).replace(/^\s+/, '');
-    return {
-      reasoning,
-      content: before ? `${before}\n${after}` : after,
-    };
-  };
+  // 统一委托给 aiGateway（支持云端 / Ollama / LM Studio / WebLLM）
 
   // 更新配置
   const updateConfig = (newConfig: {
@@ -224,56 +162,29 @@ export function useDeepseekApi() {
         });
       }
 
-      // 调用 WebGPU 浏览器离线模型或 OpenAI 兼容端点
-      let response;
+      // 通过统一 aiGateway 发起非流式请求
       const targetModel = options?.model ?? API_CONFIG.model;
-
-      if (activeProvider.value === 'webllm') {
-        response = await webLlm.chatCompletion({
-          model: targetModel,
-          messages,
-          stream: false,
-          temperature: options?.temperature ?? API_CONFIG.temperature,
-          max_tokens: options?.maxTokens ?? API_CONFIG.maxTokens,
-          top_p: options?.topP ?? API_CONFIG.topP,
-        });
-      } else {
-        const client = createClient(options);
-        try {
-          if (client.chat?.completions?.create) {
-            response = await client.chat.completions.create({
-              messages,
-              stream: false
-            });
-          } else if (client.completions?.create) {
-            response = await client.completions.create({
-              messages,
-              stream: false
-            });
-          } else {
-            response = await client.chatCompletion({
-              messages,
-              stream: false
-            });
-          }
-        } catch (err) {
-          console.error('尝试多种API调用格式均失败:', err);
-          throw err;
-        }
-      }
+      const response = await aiGateway.chat({
+        model: targetModel,
+        provider: activeProvider.value,
+        messages,
+        stream: false,
+        temperature: options?.temperature ?? API_CONFIG.temperature,
+        maxTokens: options?.maxTokens ?? API_CONFIG.maxTokens,
+        topP: options?.topP ?? API_CONFIG.topP,
+        topK: options?.topK ?? API_CONFIG.topK,
+        frequencyPenalty: options?.frequencyPenalty ?? API_CONFIG.frequencyPenalty,
+        presencePenalty: options?.presencePenalty ?? API_CONFIG.presencePenalty,
+      });
 
       // 处理响应
       if (response?.choices && response.choices.length > 0) {
-        let assistantMessage = response.choices[0].message.content || '';
-        let reasoning = response.choices[0].message.reasoning_content || '';
-
-        if (!reasoning && assistantMessage.includes('<think>')) {
-          const parsed = splitInlineThinkTags(assistantMessage);
-          if (parsed) {
-            reasoning = parsed.reasoning;
-            assistantMessage = parsed.content;
-          }
-        }
+        const extracted = extractThinkFromMessage(
+          response.choices[0].message.content || '',
+          response.choices[0].message.reasoning_content || '',
+        );
+        const assistantMessage = extracted.content;
+        const reasoning = extracted.reasoning;
 
         // 更新思维链内容
         if (reasoning) {
@@ -338,9 +249,7 @@ export function useDeepseekApi() {
       isProcessing.value = false;
       isLastMessageStopped.value = true;
 
-      if (activeProvider.value === 'webllm') {
-        webLlm.interrupt();
-      }
+      aiGateway.interrupt();
 
       if (abortController.value) {
         abortController.value.abort();
@@ -436,7 +345,7 @@ export function useDeepseekApi() {
         });
       }
 
-      // 创建客户端并发送请求（支持云端 / Ollama / LM Studio / WebLLM）
+      // 通过统一 aiGateway 发起流式请求（支持云端 / Ollama / LM Studio / WebLLM）
       const provider = activeProvider.value;
       const targetModel = options?.model ?? API_CONFIG.model;
       let rawContent = '';
@@ -445,22 +354,20 @@ export function useDeepseekApi() {
       let hasExplicitReasoning = false;
       let isFirstContent = true;
 
-      const stream: AsyncIterable<any> | null = provider === 'webllm'
-        ? await webLlm.chatCompletion({
-            model: targetModel,
-            messages,
-            stream: true,
-            temperature: options?.temperature ?? API_CONFIG.temperature,
-            max_tokens: options?.maxTokens ?? API_CONFIG.maxTokens,
-            top_p: options?.topP ?? API_CONFIG.topP,
-          })
-        : await createClient(options).chat.completions.create({
-            messages,
-            stream: true,
-            ...(provider === 'cloud' ? { stream_options: { include_usage: true } } : {}),
-            // @ts-ignore: API类型定义中可能没有包含signal属性
-            signal: abortController.value.signal
-          });
+      const stream: AsyncIterable<any> | null = await aiGateway.chat({
+        model: targetModel,
+        provider,
+        messages,
+        stream: true,
+        includeUsage: provider === 'cloud',
+        temperature: options?.temperature ?? API_CONFIG.temperature,
+        maxTokens: options?.maxTokens ?? API_CONFIG.maxTokens,
+        topP: options?.topP ?? API_CONFIG.topP,
+        topK: options?.topK ?? API_CONFIG.topK,
+        frequencyPenalty: options?.frequencyPenalty ?? API_CONFIG.frequencyPenalty,
+        presencePenalty: options?.presencePenalty ?? API_CONFIG.presencePenalty,
+        signal: abortController.value.signal,
+      });
 
       if (stream) {
         for await (const chunk of stream) {

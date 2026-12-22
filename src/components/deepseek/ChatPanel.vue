@@ -463,7 +463,7 @@ import ModelSelector from './ModelSelector.vue';
 import AgentVisualizer from '@/components/ui/AgentVisualizer.vue';
 import ParticleTitle from '@/components/ui/ParticleTitle.vue';
 import AnimateIcon from '@/components/ui/AnimateIcon.vue';
-import type { ChatProvider } from '@/constants/modelConfig';
+import { isReasoningModel, type ChatProvider } from '@/constants/modelConfig';
 import type { LocalModelInfo, LocalServiceStatus, PullProgressState } from '@/services/localModelService';
 import type { WebLlmModelOption } from '@/services/webLlmService';
 
@@ -640,14 +640,23 @@ const toggleReasoningMode = () => {
     return;
   }
 
+  const cloudPool = props.availableModels ?? [];
   if (props.showReasoningTab) {
-    const fallbackModel = 'Qwen/Qwen2.5-7B-Instruct';
-    emit('update:modelName', fallbackModel);
-    ElMessage({ type: 'info', message: '已切换为「快速模式」' });
+    const chatModel = cloudPool.find((m) => !isReasoningModel(m.id));
+    if (chatModel) {
+      emit('update:modelName', chatModel.id);
+      ElMessage({ type: 'info', message: `已切换为普通对话模型：${chatModel.id}` });
+    } else {
+      ElMessage.info('当前模型列表中未找到其他普通对话模型，请在模型选择器中手动切换');
+    }
   } else {
-    const reasoningModel = 'deepseek-ai/DeepSeek-R1-Distill-Qwen-7B';
-    emit('update:modelName', reasoningModel);
-    ElMessage({ type: 'success', message: '已开启「深度思考 (R1)」推理模式' });
+    const reasoningModel = cloudPool.find((m) => isReasoningModel(m.id));
+    if (reasoningModel) {
+      emit('update:modelName', reasoningModel.id);
+      ElMessage({ type: 'success', message: `已开启深度思考模型：${reasoningModel.id}` });
+    } else {
+      ElMessage.info('当前模型列表中未找到支持深度思考的模型，请在模型选择器中手动选择');
+    }
   }
 };
 

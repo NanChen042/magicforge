@@ -1,0 +1,251 @@
+import DeepseekClient from '@/services/DeepseekClient';
+import { SiliconFlowClient, type SiliconFlowModel, type SpeechRequest } from '@/services/siliconFlowClient';
+import { API_CONFIG } from '@/services/deepseekService';
+import { useApiStore } from '@/stores/api';
+import { getModelCapabilities, type ChatProvider } from '@/constants/modelConfig';
+import { useWebLlm } from '@/services/webLlmService';
+
+export type GatewayContentPart = {
+  type: string;
+  text?: string;
+  image_url?: { url: string };
+};
+
+export interface GatewayMessage {
+  role: string;
+  content: string | GatewayContentPart[];
+}
+
+export interface GatewayChatRequest {
+  messages: GatewayMessage[];
+  model?: string;
+  provider?: ChatProvider;
+  apiKey?: string;
+  baseUrl?: string;
+  temperature?: number;
+  maxTokens?: number;
+  topP?: number;
+  topK?: number;
+  frequencyPenalty?: number;
+  presencePenalty?: number;
+  stream?: boolean;
+  includeUsage?: boolean;
+  signal?: AbortSignal;
+}
+
+export interface GatewayImageRequest {
+  model: string;
+  prompt: string;
+  image_size: string;
+  batch_size: number;
+  num_inference_steps: number;
+  guidance_scale: number;
+  negative_prompt?: string;
+  seed?: number;
+  image?: string;
+}
+
+export interface GatewayConnectionOverride {
+  apiUrl?: string;
+  apiKey?: string;
+}
+
+export interface AiTransportAdapter {
+  chat(req: GatewayChatRequest): Promise<any>;
+  generateImage<T = any>(req: GatewayImageRequest, override?: GatewayConnectionOverride): Promise<T>;
+  createSpeech(req: SpeechRequest, override?: GatewayConnectionOverride): Promise<Blob>;
+  transcribeAudio(file: File, model: string, override?: GatewayConnectionOverride): Promise<{ text: string }>;
+  listCloudModels(override?: GatewayConnectionOverride): Promise<SiliconFlowModel[]>;
+  interrupt(): void;
+}
+
+/**
+ * 实时拆分内嵌在正文中的 <think>...</think> 思考过程
+ * 兼容 Ollama DeepSeek-R1 / Qwen3 / LM Studio / WebLLM 等无独立 reasoning_content 字段的流
+ */
+export function splitInlineThinkTags(raw: string): { reasoning: string; content: string } | null {
+  const openIdx = raw.indexOf('<think>');
+  if (openIdx === -1) return null;
+  const closeIdx = raw.indexOf('</think>', openIdx + 7);
+  if (closeIdx === -1) {
+    return {
+      reasoning: raw.slice(openIdx + 7).replace(/^\s+/, ''),
+      content: raw.slice(0, openIdx).trim(),
+    };
+  }
+  const reasoning = raw.slice(openIdx + 7, closeIdx).trim();
+  const before = raw.slice(0, openIdx).trim();
+  const after = raw.slice(closeIdx + 8).replace(/^\s+/, '');
+  return {
+    reasoning,
+    content: before ? `${before}\n${after}` : after,
+  };
+}
+
+/**
+ * 若响应正文内嵌了 <think>...</think>，提取干净的 reasoning 与 content
+ */
+export function extractThinkFromMessage(rawContent: string, explicitReasoning = ''): {
+  content: string;
+  reasoning: string;
+} {
+  if (explicitReasoning) {
+    return { content: rawContent, reasoning: explicitReasoning };
+  }
+  if (!rawContent || !rawContent.includes('<think>')) {
+    return { content: rawContent, reasoning: '' };
+  }
+  const parsed = splitInlineThinkTags(rawContent);
+  return parsed ? { content: parsed.content, reasoning: parsed.reasoning } : { content: rawContent, reasoning: '' };
+}
+
+class DirectBrowserTransport implements AiTransportAdapter {
+  private getStoreContext() {
+    const store = useApiStore();
+    return {
+      provider: store.activeProvider,
+      apiUrl: store.apiUrl || API_CONFIG.baseUrl,
+      apiKey: store.apiKey || API_CONFIG.apiKey,
+      modelName: store.modelName || API_CONFIG.model,
+      ollamaUrl: store.ollamaUrl || 'http://localhost:11434',
+      lmStudioUrl: store.lmStudioUrl || 'http://localhost:1234',
+    };
+  }
+
+  private getCloudClient(override?: GatewayConnectionOverride) {
+    const ctx = this.getStoreContext();
+    return new SiliconFlowClient({
+      apiUrl: override?.apiUrl || ctx.apiUrl,
+      apiKey: override?.apiKey ?? ctx.apiKey,
+    });
+  }
+
+  private resolveChatEndpoint(provider: ChatProvider, ctx: ReturnType<DirectBrowserTransport['getStoreContext']>, overrideUrl?: string) {
+    if (overrideUrl) return overrideUrl;
+    if (provider === 'ollama') {
+      return `${ctx.ollamaUrl.replace(/\/$/, '').replace(/\/(api|v1)$/i, '')}/v1`;
+    }
+    if (provider === 'lmstudio') {
+      return `${ctx.lmStudioUrl.replace(/\/$/, '').replace(/\/v1$/i, '')}/v1`;
+    }
+    return ctx.apiUrl;
+  }
+
+  async chat(req: GatewayChatRequest): Promise<any> {
+    const ctx = this.getStoreContext();
+    const provider: ChatProvider = req.provider ?? (req.baseUrl ? 'cloud' : ctx.provider);
+    const model = (req.model ?? ctx.modelName ?? '').trim();
+    if (!model) {
+      throw new Error('请先在模型选择器中选择一个可用模型');
+    }
+    const capabilities = getModelCapabilities(model);
+
+    if (provider === 'webllm') {
+      const webLlm = useWebLlm();
+      return webLlm.chatCompletion({
+        model,
+        messages: req.messages,
+        stream: Boolean(req.stream),
+        temperature: req.temperature ?? API_CONFIG.temperature,
+        max_tokens: req.maxTokens ?? API_CONFIG.maxTokens,
+        top_p: req.topP ?? API_CONFIG.topP,
+      });
+    }
+
+    const baseURL = this.resolveChatEndpoint(provider, ctx, req.baseUrl);
+    const apiKey = provider === 'cloud' ? (req.apiKey ?? ctx.apiKey) : '';
+
+    const client = new DeepseekClient({
+      apiKey,
+      baseURL,
+      model,
+      temperature: capabilities.temperature ? (req.temperature ?? API_CONFIG.temperature) : undefined,
+      maxTokens: req.maxTokens ?? API_CONFIG.maxTokens,
+      topP: capabilities.topP ? (req.topP ?? API_CONFIG.topP) : undefined,
+      topK: provider === 'cloud' && capabilities.topK ? req.topK : undefined,
+      frequencyPenalty: provider === 'cloud' && capabilities.frequencyPenalty ? req.frequencyPenalty : undefined,
+      presencePenalty: provider === 'cloud' && capabilities.presencePenalty ? req.presencePenalty : undefined,
+    });
+
+    const stream = Boolean(req.stream);
+    const includeUsage = stream && provider === 'cloud' && req.includeUsage !== false;
+
+    return client.chat.completions.create({
+      messages: req.messages,
+      stream,
+      ...(includeUsage ? { stream_options: { include_usage: true } } : {}),
+      ...(req.signal ? { signal: req.signal } : {}),
+    });
+  }
+
+  async generateImage<T = any>(req: GatewayImageRequest, override?: GatewayConnectionOverride): Promise<T> {
+    if (!req.model?.trim()) {
+      throw new Error('请先选择一个可用的图像模型');
+    }
+    return this.getCloudClient(override).generateImage<T>(req);
+  }
+
+  async createSpeech(req: SpeechRequest, override?: GatewayConnectionOverride): Promise<Blob> {
+    return this.getCloudClient(override).createSpeech(req);
+  }
+
+  async transcribeAudio(file: File, model: string, override?: GatewayConnectionOverride): Promise<{ text: string }> {
+    return this.getCloudClient(override).transcribeAudio(file, model);
+  }
+
+  async listCloudModels(override?: GatewayConnectionOverride): Promise<SiliconFlowModel[]> {
+    return this.getCloudClient(override).listModels();
+  }
+
+  interrupt(): void {
+    const store = useApiStore();
+    if (store.activeProvider === 'webllm') {
+      useWebLlm().interrupt();
+    }
+  }
+}
+
+class AiGateway {
+  private transport: AiTransportAdapter;
+
+  constructor(initialTransport: AiTransportAdapter) {
+    this.transport = initialTransport;
+  }
+
+  /**
+   * 替换底层传输适配器（预留云端 BFF 代理 / Tauri 桌面端原生传输接入点）
+   */
+  setTransport(adapter: AiTransportAdapter): void {
+    this.transport = adapter;
+  }
+
+  getTransport(): AiTransportAdapter {
+    return this.transport;
+  }
+
+  chat(req: GatewayChatRequest): Promise<any> {
+    return this.transport.chat(req);
+  }
+
+  generateImage<T = any>(req: GatewayImageRequest, override?: GatewayConnectionOverride): Promise<T> {
+    return this.transport.generateImage<T>(req, override);
+  }
+
+  createSpeech(req: SpeechRequest, override?: GatewayConnectionOverride): Promise<Blob> {
+    return this.transport.createSpeech(req, override);
+  }
+
+  transcribeAudio(file: File, model: string, override?: GatewayConnectionOverride): Promise<{ text: string }> {
+    return this.transport.transcribeAudio(file, model, override);
+  }
+
+  listCloudModels(override?: GatewayConnectionOverride): Promise<SiliconFlowModel[]> {
+    return this.transport.listCloudModels(override);
+  }
+
+  interrupt(): void {
+    this.transport.interrupt();
+  }
+}
+
+export const aiGateway = new AiGateway(new DirectBrowserTransport());

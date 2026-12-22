@@ -225,6 +225,33 @@
               </div>
             </div>
 
+            <div v-else-if="allProcessedModels.length === 0" class="py-10 px-4 text-center space-y-2.5">
+              <div class="text-xs text-slate-600 leading-relaxed">暂无可用云端模型，请先配置 API Key 或点击刷新获取模型列表</div>
+              <div class="flex items-center justify-center gap-3">
+                <button
+                  type="button"
+                  @click="handleOpenCloudConfig"
+                  class="text-xs font-semibold text-blue-600 hover:underline cursor-pointer"
+                >
+                  配置 API Key
+                </button>
+                <button
+                  type="button"
+                  @click="switchTrack('local')"
+                  class="text-xs font-semibold text-emerald-600 hover:underline cursor-pointer"
+                >
+                  使用本地服务
+                </button>
+                <button
+                  type="button"
+                  @click="switchTrack('webllm')"
+                  class="text-xs font-semibold text-indigo-600 hover:underline cursor-pointer"
+                >
+                  浏览器离线模型
+                </button>
+              </div>
+            </div>
+
             <div v-else-if="filteredCloudModels.length === 0" class="py-12 text-center text-xs text-zinc-400 space-y-2">
               <p>未找到与 "{{ searchQuery }}" 匹配的模型</p>
               <button
@@ -666,7 +693,6 @@ import type { SiliconFlowModel } from '@/services/siliconFlowClient';
 import type { LocalModelInfo, LocalServiceStatus, PullProgressState } from '@/services/localModelService';
 import type { WebLlmModelOption } from '@/services/webLlmService';
 import {
-  MODEL_CONFIGS,
   RECOMMENDED_OLLAMA_MODELS,
   getModelConfig,
   isChatOrLLMModel,
@@ -834,43 +860,31 @@ interface EnhancedModelItem {
 const allProcessedModels = computed<EnhancedModelItem[]>(() => {
   const modelMap = new Map<string, EnhancedModelItem>();
 
-  MODEL_CONFIGS.forEach((cfg) => {
-    modelMap.set(cfg.id, {
-      id: cfg.id,
-      displayName: cfg.name,
-      type: cfg.type,
-      description: cfg.description,
-      free: cfg.free,
-      provider: cfg.provider,
-      isCurated: true,
-    });
-  });
-
   if (props.availableModels && props.availableModels.length > 0) {
     props.availableModels.forEach((m) => {
       if (!isChatOrLLMModel(m.id)) return;
-      if (!modelMap.has(m.id)) {
-        const config = getModelConfig(m.id);
-        const lower = m.id.toLowerCase();
-        const isFree = lower.includes('7b') || lower.includes('1.5b') || lower.includes('free');
-        const isReasoning = lower.includes('r1') || lower.includes('reasoning') || lower.includes('qwq') || lower.includes('qwen3');
-        const isVision = lower.includes('vl') || lower.includes('internvl');
+      if (modelMap.has(m.id)) return;
 
-        let type: ModelType = 'chat';
-        if (isReasoning) type = 'reasoning';
-        else if (isVision) type = 'multimodal';
-        else if (config?.type) type = config.type;
+      const config = getModelConfig(m.id);
+      const lower = m.id.toLowerCase();
+      const isFree = lower.includes('7b') || lower.includes('1.5b') || lower.includes('free');
+      const isReasoning = lower.includes('r1') || lower.includes('reasoning') || lower.includes('qwq') || lower.includes('qwen3');
+      const isVision = lower.includes('vl') || lower.includes('internvl');
 
-        modelMap.set(m.id, {
-          id: m.id,
-          displayName: config?.name || getModelDisplayName(m.id),
-          type,
-          description: config?.description || `兼容 API 托管的 ${type} 语言模型`,
-          free: config?.free ?? isFree,
-          provider: config?.provider || m.id.split('/')[0] || 'AI',
-          isCurated: Boolean(config),
-        });
-      }
+      let type: ModelType = 'chat';
+      if (isReasoning) type = 'reasoning';
+      else if (isVision) type = 'multimodal';
+      else if (config?.type) type = config.type;
+
+      modelMap.set(m.id, {
+        id: m.id,
+        displayName: config?.name || getModelDisplayName(m.id),
+        type,
+        description: config?.description || `兼容 API 托管的 ${type} 语言模型`,
+        free: config?.free ?? isFree,
+        provider: config?.provider || m.id.split('/')[0] || 'AI',
+        isCurated: Boolean(config),
+      });
     });
   }
 

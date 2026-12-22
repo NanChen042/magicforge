@@ -3,6 +3,8 @@
  * 将用户输入的中文描述转换为更精准的AI提示词
  */
 
+import { aiGateway, extractThinkFromMessage } from '@/core/ai/gateway'
+
 export interface TransformOptions {
   mode: 'dialogue' | 'professional' | 'creative' | 'analytical'
   apiKey: string
@@ -32,37 +34,27 @@ class KeywordTransformService {
     const prompt = this.generateTransformPrompt(inputText, options.mode)
 
     try {
-      const response = await fetch(this.ensureCorrectApiUrl(options.apiUrl), {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${options.apiKey}`
-        },
-        body: JSON.stringify({
-          model: options.model || 'deepseek-ai/DeepSeek-V3',
-          messages: [
-            {
-              role: 'system',
-              content: '你是一个专业的AI提示词优化专家，擅长将用户的简单描述转换为更精准、更有效的AI提示词。'
-            },
-            {
-              role: 'user',
-              content: prompt
-            }
-          ],
-          temperature: 0.7,
-          max_tokens: 1000
-        })
+      const data = await aiGateway.chat({
+        model: options.model?.trim() || undefined,
+        baseUrl: options.apiUrl ? this.ensureCorrectApiUrl(options.apiUrl) : undefined,
+        apiKey: options.apiKey,
+        messages: [
+          {
+            role: 'system',
+            content: '你是一个专业的AI提示词优化专家，擅长将用户的简单描述转换为更精准、更有效的AI提示词。'
+          },
+          {
+            role: 'user',
+            content: prompt
+          }
+        ],
+        temperature: 0.7,
+        maxTokens: 1000,
+        stream: false
       })
 
-      if (!response.ok) {
-        const errData = await response.json().catch(() => null)
-        const errMsg = errData?.error?.message || errData?.message || `${response.status} ${response.statusText}`
-        throw new Error(errMsg)
-      }
-
-      const data = await response.json()
-      const content = data.choices?.[0]?.message?.content || ''
+      const rawContent = data?.choices?.[0]?.message?.content || ''
+      const { content } = extractThinkFromMessage(rawContent)
       return this.parseTransformResult(inputText, content, options.mode)
     } catch (error: any) {
       console.error('关键词转换失败:', error)

@@ -1,4 +1,6 @@
 import { ref, watch, onMounted } from 'vue';
+import { DEFAULT_PROJECT_ID } from '@/core/storage/db';
+import { sanitizeMessagesForPersistence, workspaceStorage } from '@/core/storage/repository';
 
 export interface Message {
   role: string;
@@ -30,22 +32,40 @@ export interface ChatSession {
   modelName?: string;
 }
 
-const SESSIONS_KEY = 'magicforge_chat_sessions';
-const CURRENT_SESSION_ID_KEY = 'magicforge_current_session_id';
-
 export function useSessionHistory() {
   const sessions = ref<ChatSession[]>([]);
   const currentSessionId = ref<string>('');
+  const isHydrated = ref(false);
 
-  // 从 localStorage 加载
-  const loadSessions = () => {
+  const persistThread = (session: ChatSession) => {
+    if (!isHydrated.value) return;
+    void workspaceStorage.saveThread({
+      id: session.id,
+      projectId: DEFAULT_PROJECT_ID,
+      title: session.title,
+      modelName: session.modelName,
+      messages: sanitizeMessagesForPersistence(session.messages),
+      createdAt: session.createdAt,
+      updatedAt: session.updatedAt,
+    }).catch((err) => {
+      console.error('写入 IndexedDB 会话失败:', err);
+    });
+  };
+
+  // 从 IndexedDB 加载（首次自动迁移旧版 localStorage）
+  const loadSessions = async () => {
     try {
-      const stored = localStorage.getItem(SESSIONS_KEY);
-      if (stored) {
-        sessions.value = JSON.parse(stored);
-      }
-      const savedId = localStorage.getItem(CURRENT_SESSION_ID_KEY);
-      if (savedId && sessions.value.some(s => s.id === savedId)) {
+      const records = await workspaceStorage.listThreads(DEFAULT_PROJECT_ID);
+      sessions.value = records.map((r) => ({
+        id: r.id,
+        title: r.title,
+        createdAt: r.createdAt,
+        updatedAt: r.updatedAt,
+        messages: r.messages,
+        modelName: r.modelName,
+      }));
+      const savedId = workspaceStorage.getActiveThreadId();
+      if (savedId && sessions.value.some((s) => s.id === savedId)) {
         currentSessionId.value = savedId;
       } else if (sessions.value.length > 0) {
         currentSessionId.value = sessions.value[0].id;
@@ -53,18 +73,8 @@ export function useSessionHistory() {
     } catch (e) {
       console.error('加载历史会话失败:', e);
       sessions.value = [];
-    }
-  };
-
-  // 保存到 localStorage
-  const saveSessions = () => {
-    try {
-      localStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions.value));
-      if (currentSessionId.value) {
-        localStorage.setItem(CURRENT_SESSION_ID_KEY, currentSessionId.value);
-      }
-    } catch (e) {
-      console.error('保存历史会话失败:', e);
+    } finally {
+      isHydrated.value = true;
     }
   };
 
@@ -76,33 +86,42 @@ export function useSessionHistory() {
       createdAt: Date.now(),
       updatedAt: Date.now(),
       messages: [],
-      modelName: initialModel
+      modelName: initialModel,
     };
     sessions.value.unshift(newSession);
     currentSessionId.value = newSession.id;
-    saveSessions();
+    workspaceStorage.setActiveThreadId(newSession.id);
+    persistThread(newSession);
     return newSession;
   };
 
   // 删除某个会话
   const deleteSession = (sessionId: string) => {
-    sessions.value = sessions.value.filter(s => s.id !== sessionId);
+    sessions.value = sessions.value.filter((s) => s.id !== sessionId);
+    void workspaceStorage.deleteThread(sessionId).catch((err) => {
+      console.error('删除会话失败:', err);
+    });
     if (currentSessionId.value === sessionId) {
       if (sessions.value.length > 0) {
         currentSessionId.value = sessions.value[0].id;
+        workspaceStorage.setActiveThreadId(currentSessionId.value);
       } else {
         createNewSession();
       }
     }
-    saveSessions();
   };
 
   // 清空所有历史会话
   const clearAllSessions = () => {
     sessions.value = [];
-    localStorage.removeItem(SESSIONS_KEY);
-    localStorage.removeItem(CURRENT_SESSION_ID_KEY);
-    createNewSession();
+    currentSessionId.value = '';
+    void workspaceStorage.clearThreads(DEFAULT_PROJECT_ID).then(() => {
+      if (sessions.value.length === 0) {
+        createNewSession();
+      }
+    }).catch((err) => {
+      console.error('清空历史会话失败:', err);
+    });
   };
 
   // 更新当前会话的消息列表并更新标题
@@ -110,53 +129,51 @@ export function useSessionHistory() {
     if (!currentSessionId.value) {
       createNewSession(modelName);
     }
-    const session = sessions.value.find(s => s.id === currentSessionId.value);
+    const session = sessions.value.find((s) => s.id === currentSessionId.value);
     if (session) {
-      // Object URLs are valid only for the live page. Persist text history, not stale image URLs.
-      session.messages = messages.map(({ role, content, reasoning, usage }) => ({
-        role,
-        content,
-        reasoning,
-        usage
-      }));
+      session.messages = sanitizeMessagesForPersistence(messages);
       session.updatedAt = Date.now();
       if (modelName) session.modelName = modelName;
 
-      // 自动生成标题：取第一条 user 消息前 24 字
-      const firstUserMsg = messages.find(m => m.role === 'user');
+      const firstUserMsg = messages.find((m) => m.role === 'user');
       if (firstUserMsg && (session.title === '新对话' || !session.title)) {
         session.title = firstUserMsg.content.trim().slice(0, 24) || '新对话';
       }
-      saveSessions();
+      persistThread(session);
     }
   };
 
   // 切换选中会话
   const switchSession = (sessionId: string): ChatSession | undefined => {
-    const found = sessions.value.find(s => s.id === sessionId);
+    const found = sessions.value.find((s) => s.id === sessionId);
     if (found) {
       currentSessionId.value = sessionId;
-      saveSessions();
+      workspaceStorage.setActiveThreadId(sessionId);
       return found;
     }
   };
 
-  onMounted(() => {
-    loadSessions();
+  onMounted(async () => {
+    await loadSessions();
     if (sessions.value.length === 0) {
       createNewSession();
     }
   });
 
-  watch(sessions, saveSessions, { deep: true });
+  watch(currentSessionId, (id) => {
+    if (isHydrated.value && id) {
+      workspaceStorage.setActiveThreadId(id);
+    }
+  });
 
   return {
     sessions,
     currentSessionId,
+    isHydrated,
     createNewSession,
     deleteSession,
     clearAllSessions,
     updateCurrentSession,
-    switchSession
+    switchSession,
   };
 }

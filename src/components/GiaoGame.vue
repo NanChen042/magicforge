@@ -304,23 +304,8 @@ const switchTab = (tab: string) => {
 
 // 切换模型
 const changeModel = () => {
-  const models = [
-    'deepseek-ai/DeepSeek-R1-Distill-Qwen-7B',
-    'Qwen/Qwen2.5-7B-Instruct',
-    'THUDM/glm-4-9b-chat',
-    'Qwen/Qwen2.5-Coder-7B-Instruct'
-  ]
-  const currentIndex = models.indexOf(modelName.value)
-  const nextIndex = (currentIndex + 1) % models.length
-
-  reasoningContent.value = ''
-  currentDialogStream.value = ''
-  setModel(models[nextIndex])
-
-  if (!models[nextIndex].includes('R1') && activeTab.value === 'reasoning') {
-    activeTab.value = 'dialog'
-  }
   showModelInfo.value = false
+  apiStore.openSettingsModal('cloud')
 }
 
 // 设置调试信息

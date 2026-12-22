@@ -310,7 +310,7 @@ export function getModelDisplayName(modelId: string): string {
 /**
  * 默认模型 ID
  */
-export const DEFAULT_MODEL_ID = 'Qwen/Qwen2.5-7B-Instruct';
+export const DEFAULT_MODEL_ID = '';
 
 /**
  * 默认 API 地址
