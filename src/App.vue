@@ -25,188 +25,125 @@
             />
           </router-link>
 
-          <!-- 中间：桌面端悬浮液态玻璃胶囊导航（带流体变形滑动液滴指示器） -->
-          <LiquidGlass
-            as="nav"
+          <!-- 中间：桌面端 ExpandingTabs 立体触感胶囊导航（文字全部常显，高亮立体白胶囊） -->
+          <nav
             aria-label="主导航"
-            :overflow-visible="true"
-            shimmer
-            :blur="1.5"
-            :refraction-scale="1.2"
-            class="hidden md:flex h-11 ml-6 lg:ml-8 mr-auto rounded-full pointer-events-auto"
-            content-class="h-full"
+            class="hidden md:flex items-center gap-1 ml-6 lg:ml-8 mr-auto rounded-full border border-black/[0.045] bg-white/45 backdrop-blur-md p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.98),0_4px_16px_-6px_rgba(15,23,42,0.06)] pointer-events-auto"
           >
-            <div ref="desktopNavInnerRef" class="relative flex items-center h-full px-1.5 gap-0.5">
-              <!-- 流体滑动液滴指示器 -->
-              <span
-                v-show="navIndicator.visible"
-                aria-hidden="true"
-                class="fluid-nav-droplet pointer-events-none absolute top-1.5 bottom-1.5 left-0 rounded-full"
-                :class="navDropletMorphing ? 'fluid-nav-morph' : ''"
-                :style="{
-                  width: `${navIndicator.width}px`,
-                  transform: `translate3d(${navIndicator.left}px, 0, 0)`,
-                }"
-              />
-
-              <router-link
-                v-for="item in directNavItems"
-                :key="item.path"
-                :to="item.path"
-                :data-nav-active="route.path === item.path ? 'true' : undefined"
-                class="relative z-10 h-8 px-3.5 rounded-full text-sm font-medium transition-colors duration-200 ease-out flex items-center whitespace-nowrap"
-                :class="route.path === item.path
-                  ? 'text-blue-600 font-semibold'
-                  : 'text-slate-700 hover:text-slate-950'"
-                :aria-current="route.path === item.path ? 'page' : undefined"
-              >
-                <span>{{ item.name }}</span>
-              </router-link>
-
-              <!-- 互动体验轻量纯文字下拉 -->
-              <div
-                :data-nav-active="isExperienceActive ? 'true' : undefined"
-                class="relative z-10 h-8 flex items-center"
-                @mouseenter="openExperienceMenu"
-                @mouseleave="scheduleCloseExperienceMenu"
-              >
-                <button
-                  type="button"
-                  class="relative h-8 px-3.5 rounded-full text-sm font-medium flex items-center gap-1 transition-colors cursor-pointer select-none whitespace-nowrap"
-                  :class="isExperienceActive
-                    ? 'text-blue-600 font-semibold'
-                    : (experienceMenuOpen ? 'text-slate-950' : 'text-slate-700 hover:text-slate-950')"
-                  :aria-expanded="experienceMenuOpen"
-                  aria-haspopup="true"
-                  @click.stop="toggleExperienceMenu"
-                >
-                  <span>互动体验</span>
-                  <svg
-                    class="w-3.5 h-3.5 transition-transform duration-200 text-slate-500"
-                    :class="{ 'rotate-180 text-slate-700': experienceMenuOpen }"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                  >
-                    <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" />
-                  </svg>
-                </button>
-
-                <Transition
-                  enter-active-class="transition duration-150 ease-out"
-                  enter-from-class="opacity-0 -translate-y-1"
-                  enter-to-class="opacity-100 translate-y-0"
-                  leave-active-class="transition duration-100 ease-in"
-                  leave-from-class="opacity-100 translate-y-0"
-                  leave-to-class="opacity-0 -translate-y-1"
-                >
-                  <div
-                    v-if="experienceMenuOpen"
-                    class="absolute left-0 top-full pt-2.5 z-50"
-                    @click.stop
-                  >
-                    <div class="w-44 rounded-2xl border border-white/90 bg-white/92 backdrop-blur-xl py-1.5 shadow-[0_14px_34px_-10px_rgba(15,23,42,0.16)]">
-                      <router-link
-                        v-for="item in experienceItems"
-                        :key="item.path"
-                        :to="item.path"
-                        class="flex items-center gap-2.5 mx-1.5 px-3 py-2 rounded-xl text-sm font-medium transition-colors"
-                        :class="route.path === item.path ? 'text-blue-600 bg-blue-50/80' : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100/80'"
-                        @click="closeMenus"
-                      >
-                        <component
-                          :is="item.icon"
-                          class="w-4 h-4 shrink-0"
-                          :class="route.path === item.path ? 'text-blue-600' : 'text-slate-400'"
-                        />
-                        <span>{{ item.name }}</span>
-                      </router-link>
-                    </div>
-                  </div>
-                </Transition>
-              </div>
-
-              <!-- 提示词 -->
-              <router-link
-                to="/prompt-library"
-                :data-nav-active="route.path === '/prompt-library' ? 'true' : undefined"
-                class="relative z-10 h-8 px-3.5 rounded-full text-sm font-medium transition-colors duration-200 ease-out flex items-center whitespace-nowrap"
-                :class="route.path === '/prompt-library'
-                  ? 'text-blue-600 font-semibold'
-                  : 'text-slate-700 hover:text-slate-950'"
-                :aria-current="route.path === '/prompt-library' ? 'page' : undefined"
-              >
-                <span>提示词</span>
-              </router-link>
-            </div>
-          </LiquidGlass>
-
-          <!-- 右侧：帮助中心 + 液态玻璃 API 设置图标 + 液态玻璃主行动按钮 -->
-          <div class="hidden sm:flex items-center gap-2 ml-4 relative pointer-events-auto">
-            <LiquidGlass
-              :blur="2"
-              :refraction-scale="0.85"
-              interactive
-              class="rounded-full"
-              content-class="flex items-center"
+            <router-link
+              v-for="item in directNavItems"
+              :key="item.path"
+              :to="item.path"
+              :aria-current="route.path === item.path ? 'page' : undefined"
+              class="nav-pill-tab"
+              :class="route.path === item.path ? 'nav-pill-active' : 'nav-pill-idle'"
             >
-              <router-link
-                to="/docs"
-                class="flex items-center gap-1.5 px-3 py-2 rounded-full text-sm font-medium transition-colors select-none whitespace-nowrap"
-                :class="$route.path === '/docs' ? 'text-blue-600 font-semibold' : 'text-slate-700 hover:text-slate-950'"
-                title="帮助中心与开发文档"
-              >
-                <svg class="w-4 h-4" :class="$route.path === '/docs' ? 'text-blue-600' : 'text-slate-500'" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-                </svg>
-                <span>帮助中心</span>
-              </router-link>
-            </LiquidGlass>
+              <span>{{ item.name }}</span>
+            </router-link>
 
-            <!-- 液态玻璃 API 凭证设置图标按钮 -->
-            <LiquidGlass
-              as="button"
+            <!-- 互动体验轻量下拉 -->
+            <div
+              class="relative flex items-center"
+              @mouseenter="openExperienceMenu"
+              @mouseleave="scheduleCloseExperienceMenu"
+            >
+              <button
+                type="button"
+                :aria-expanded="experienceMenuOpen"
+                aria-haspopup="true"
+                @click.stop="toggleExperienceMenu"
+                class="nav-pill-tab gap-1 cursor-pointer"
+                :class="isExperienceActive ? 'nav-pill-active' : 'nav-pill-idle'"
+              >
+                <span>互动体验</span>
+                <svg
+                  class="w-3.5 h-3.5 transition-transform duration-200 text-slate-400"
+                  :class="{ 'rotate-180 text-slate-700': experienceMenuOpen, 'text-blue-500': isExperienceActive }"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
+
+              <Transition
+                enter-active-class="transition duration-150 ease-out"
+                enter-from-class="opacity-0 -translate-y-1"
+                enter-to-class="opacity-100 translate-y-0"
+                leave-active-class="transition duration-100 ease-in"
+                leave-from-class="opacity-100 translate-y-0"
+                leave-to-class="opacity-0 -translate-y-1"
+              >
+                <div
+                  v-if="experienceMenuOpen"
+                  class="absolute left-0 top-full pt-2.5 z-50"
+                  @click.stop
+                >
+                  <div class="w-44 rounded-2xl border border-black/[0.06] bg-white/95 backdrop-blur-xl py-1.5 shadow-[0_14px_34px_-10px_rgba(15,23,42,0.16)]">
+                    <router-link
+                      v-for="item in experienceItems"
+                      :key="item.path"
+                      :to="item.path"
+                      class="flex items-center gap-2.5 mx-1.5 px-3 py-2 rounded-xl text-sm font-medium transition-colors"
+                      :class="route.path === item.path ? 'text-blue-600 bg-blue-50/80' : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100/80'"
+                      @click="closeMenus"
+                    >
+                      <component
+                        :is="item.icon"
+                        class="w-4 h-4 shrink-0"
+                        :class="route.path === item.path ? 'text-blue-600' : 'text-slate-400'"
+                      />
+                      <span>{{ item.name }}</span>
+                    </router-link>
+                  </div>
+                </div>
+              </Transition>
+            </div>
+
+            <!-- 提示词 -->
+            <router-link
+              to="/prompt-library"
+              :aria-current="route.path === '/prompt-library' ? 'page' : undefined"
+              class="nav-pill-tab"
+              :class="route.path === '/prompt-library' ? 'nav-pill-active' : 'nav-pill-idle'"
+            >
+              <span>提示词</span>
+            </router-link>
+          </nav>
+
+          <!-- 右侧：同款 ExpandingTabs 立体触感托盘（帮助中心文字常显 + API 设置圆钮） -->
+          <div class="hidden sm:flex items-center gap-1.5 ml-4 relative rounded-full border border-black/[0.045] bg-white/45 backdrop-blur-md p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.98),0_4px_16px_-6px_rgba(15,23,42,0.06)] pointer-events-auto">
+            <router-link
+              to="/docs"
+              :aria-current="route.path === '/docs' ? 'page' : undefined"
+              class="nav-pill-tab gap-1.5"
+              :class="route.path === '/docs' ? 'nav-pill-active' : 'nav-pill-idle'"
+              title="帮助中心与开发文档"
+            >
+              <svg class="w-4 h-4 shrink-0" :class="route.path === '/docs' ? 'text-blue-600' : 'text-[#161618]/65'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+              </svg>
+              <span>帮助中心</span>
+            </router-link>
+
+            <button
               type="button"
-              interactive
-              :blur="2"
-              :refraction-scale="0.9"
-              class="w-9 h-9 rounded-full cursor-pointer select-none"
-              content-class="relative flex items-center justify-center w-full h-full text-slate-700 hover:text-blue-600"
+              class="nav-pill-icon-btn cursor-pointer"
               :title="apiStore.apiKey ? 'API 凭证已就绪（点击修改）' : 'API 设置'"
               :aria-label="apiStore.apiKey ? 'API 凭证已就绪，点击打开设置' : '打开 API 设置'"
               @click.stop="apiStore.openSettingsModal()"
             >
-              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 0 1 3 3m3 0a6 6 0 0 1-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1 1 21.75 8.25Z" />
+              <svg class="w-4 h-4 text-[#161618]/78" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M15.75 5.25a3 3 0 0 1 3 3m3 0a6 6 0 0 1-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1 1 21.75 8.25Z" />
               </svg>
               <span
                 class="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full"
                 :class="apiStore.apiKey ? 'bg-emerald-500' : 'bg-slate-400'"
                 aria-hidden="true"
               />
-            </LiquidGlass>
-
-            <!-- 单一主行动直达按钮 -->
-            <LiquidGlass
-              variant="blue"
-              interactive
-              shimmer
-              :blur="1.5"
-              :refraction-scale="1.05"
-              class="rounded-full"
-              content-class="flex items-center"
-            >
-              <router-link
-                to="/api-demo"
-                class="px-4.5 py-2 text-white text-sm font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
-              >
-                <span>立即体验</span>
-                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-                </svg>
-              </router-link>
-            </LiquidGlass>
+            </button>
           </div>
 
           <!-- 移动端右上角：液态玻璃 API 按钮 + 44×44 汉堡菜单 -->
@@ -296,11 +233,11 @@
               </router-link>
             </div>
 
-            <div class="mt-2 border-t border-slate-100 pt-3 flex items-center gap-2.5">
+            <div class="mt-2 border-t border-slate-100 pt-3">
               <button
                 type="button"
                 @click="mobileMenuOpen = false; apiStore.openSettingsModal()"
-                class="flex-1 flex items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 min-h-[44px] py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                class="w-full flex items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 min-h-[44px] py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
               >
                 <svg class="w-4 h-4 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 0 1 3 3m3 0a6 6 0 0 1-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1 1 21.75 8.25Z" />
@@ -308,23 +245,16 @@
                 <span>API 凭证设置</span>
                 <span class="w-1.5 h-1.5 rounded-full" :class="apiStore.apiKey ? 'bg-emerald-500' : 'bg-slate-300'"></span>
               </button>
-              <router-link
-                to="/api-demo"
-                @click="mobileMenuOpen = false"
-                class="flex-1 flex items-center justify-center gap-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 px-3 min-h-[44px] py-2.5 text-xs font-semibold text-white transition-colors"
-              >
-                <span>立即体验</span>
-                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-                </svg>
-              </router-link>
             </div>
           </nav>
         </div>
       </div>
     </Teleport>
 
-    <main class="flex-1 w-full pt-16 box-border relative z-10 overflow-auto flex flex-col min-h-0">
+    <main
+      class="flex-1 w-full box-border relative z-10 overflow-auto flex flex-col min-h-0"
+      :class="isHomeRoute ? '' : 'pt-16'"
+    >
       <!-- 沉浸式应用页面（首页、聊天、画板、语音、游戏、列车、文档）采用 100% 视口无约束布局 -->
       <template v-if="isImmersiveRoute">
         <router-view v-slot="{ Component }">
@@ -408,7 +338,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { useRoute } from 'vue-router';
 import { useApiStore } from '@/stores/api';
 import ApiConfigModal from '@/components/common/ApiConfigModal.vue';
@@ -433,52 +363,9 @@ const experienceMenuOpen = ref(false);
 const mobileTabOverDark = ref(false);
 let closeGroupTimer: ReturnType<typeof setTimeout> | null = null;
 
-// Desktop nav fluid droplet indicator
-const desktopNavInnerRef = ref<HTMLElement | null>(null);
-const navIndicator = ref({ left: 0, width: 0, visible: false });
-const navDropletMorphing = ref(false);
-let navMorphTimer: ReturnType<typeof setTimeout> | null = null;
-
 // Mobile bottom tab fluid droplet stretch state
 const tabDropletMorphing = ref(false);
 let tabMorphTimer: ReturnType<typeof setTimeout> | null = null;
-
-const updateNavIndicator = (animateMorph = false) => {
-  const container = desktopNavInnerRef.value;
-  if (!container) {
-    return;
-  }
-  const targetEl = container.querySelector<HTMLElement>('[data-nav-active="true"]');
-  if (!targetEl || targetEl.offsetWidth === 0) {
-    navIndicator.value = { left: 0, width: 0, visible: false };
-    return;
-  }
-  const cRect = container.getBoundingClientRect();
-  const tRect = targetEl.getBoundingClientRect();
-  const left = Math.round((tRect.left - cRect.left) * 10) / 10;
-  const width = Math.round(tRect.width * 10) / 10;
-
-  const changed =
-    navIndicator.value.visible &&
-    (Math.abs(navIndicator.value.left - left) > 2 ||
-      Math.abs(navIndicator.value.width - width) > 2);
-  navIndicator.value = {
-    left,
-    width,
-    visible: true,
-  };
-  if (animateMorph && changed) {
-    navDropletMorphing.value = true;
-    if (navMorphTimer !== null) clearTimeout(navMorphTimer);
-    navMorphTimer = setTimeout(() => {
-      navDropletMorphing.value = false;
-    }, 220);
-  }
-};
-
-const handleWindowResize = () => {
-  updateNavIndicator(false);
-};
 
 const handleFooterOverlap = (event: Event) => {
   mobileTabOverDark.value = Boolean((event as CustomEvent<boolean>).detail);
@@ -523,18 +410,14 @@ const handleKeydown = (e: KeyboardEvent) => {
 onMounted(() => {
   window.addEventListener('click', closeMenus);
   window.addEventListener('keydown', handleKeydown);
-  window.addEventListener('resize', handleWindowResize, { passive: true });
   window.addEventListener('mf:footer-overlap', handleFooterOverlap);
-  nextTick(() => updateNavIndicator(false));
 });
 
 onUnmounted(() => {
   clearCloseTimer();
-  if (navMorphTimer !== null) clearTimeout(navMorphTimer);
   if (tabMorphTimer !== null) clearTimeout(tabMorphTimer);
   window.removeEventListener('click', closeMenus);
   window.removeEventListener('keydown', handleKeydown);
-  window.removeEventListener('resize', handleWindowResize);
   window.removeEventListener('mf:footer-overlap', handleFooterOverlap);
 });
 
@@ -544,9 +427,6 @@ watch(
     mobileMenuOpen.value = false;
     mobileTabOverDark.value = false;
     closeMenus();
-    nextTick(() => {
-      requestAnimationFrame(() => updateNavIndicator(true));
-    });
     if (activeMobileTabIndex.value >= 0) {
       tabDropletMorphing.value = true;
       if (tabMorphTimer !== null) clearTimeout(tabMorphTimer);
@@ -602,24 +482,84 @@ const activeMobileTabIndex = computed(() => {
 </script>
 
 <style scoped>
-.fluid-nav-droplet {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.84) 0%,
-    rgba(241, 247, 255, 0.72) 100%
-  );
-  box-shadow:
-    0 2px 10px -2px rgba(37, 99, 235, 0.2),
-    inset 0 1px 0.75px rgba(255, 255, 255, 1),
-    inset 0 -1px 0.75px rgba(186, 230, 253, 0.4);
+/* Sculpted tactile nav pills inspired by ExpandingTabs (labels always visible) */
+.nav-pill-tab {
+  position: relative;
+  display: inline-flex;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  border-radius: 9999px;
+  font-size: 13.5px;
+  letter-spacing: 0.01em;
+  outline: none;
+  user-select: none;
   transition:
-    transform 0.46s cubic-bezier(0.32, 1.38, 0.52, 1),
-    width 0.42s cubic-bezier(0.32, 1.24, 0.52, 1);
-  transform-origin: center;
+    background-color 0.25s ease,
+    color 0.2s ease,
+    box-shadow 0.28s ease,
+    padding 0.28s cubic-bezier(0.32, 1.32, 0.56, 1),
+    transform 0.28s cubic-bezier(0.32, 1.32, 0.56, 1);
 }
 
-.fluid-nav-morph {
-  scale: 1.12 0.88;
+.nav-pill-idle {
+  padding-inline: 14px;
+  font-weight: 500;
+  color: rgba(22, 22, 24, 0.75);
+}
+
+.nav-pill-idle:hover {
+  color: #161618;
+  background-color: rgba(248, 248, 250, 0.9);
+  box-shadow:
+    0 3px 9px rgba(32, 32, 36, 0.08),
+    0 1px 1px rgba(32, 32, 36, 0.05),
+    inset 0 2px 0 rgba(255, 255, 255, 0.92);
+}
+
+.nav-pill-active {
+  padding-inline: 16px;
+  font-weight: 600;
+  color: #2563eb;
+  background-color: #fcfcfd;
+  box-shadow:
+    0 7px 18px rgba(32, 32, 36, 0.14),
+    0 1px 2px rgba(32, 32, 36, 0.08),
+    inset 0 2px 0 rgba(255, 255, 255, 0.98);
+}
+
+.nav-pill-tab:active {
+  transform: scale(0.95);
+}
+
+.nav-pill-icon-btn {
+  position: relative;
+  display: inline-flex;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background-color: #f8f8fa;
+  box-shadow:
+    0 3px 9px rgba(32, 32, 36, 0.09),
+    0 1px 1px rgba(32, 32, 36, 0.06),
+    inset 0 2px 0 rgba(255, 255, 255, 0.92);
+  transition:
+    background-color 0.22s ease,
+    box-shadow 0.25s ease,
+    transform 0.28s cubic-bezier(0.32, 1.32, 0.56, 1);
+}
+
+.nav-pill-icon-btn:hover {
+  background-color: #fcfcfd;
+  transform: scale(1.05);
+}
+
+.nav-pill-icon-btn:active {
+  transform: scale(0.94);
 }
 
 .fluid-tab-droplet {
@@ -656,11 +596,11 @@ const activeMobileTabIndex = computed(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fluid-nav-droplet,
+  .nav-pill-tab,
+  .nav-pill-icon-btn,
   .fluid-tab-droplet {
     transition: none;
   }
-  .fluid-nav-morph,
   .fluid-tab-morph {
     scale: 1 1;
   }

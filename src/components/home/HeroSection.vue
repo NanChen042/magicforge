@@ -1,7 +1,7 @@
 <template>
   <!-- Hero Section: 透出全站冰蓝流光 + 21st.dev 级排版与 BlurFade 编排 + 黑白 WebGL ParticleAgent -->
   <section
-    class="relative w-full min-h-0 lg:h-[calc(100vh-4rem)] pt-8 pb-8 sm:pt-12 sm:pb-10 lg:py-0 bg-transparent text-slate-900 overflow-hidden flex flex-col justify-between"
+    class="relative w-full min-h-0 lg:h-screen pt-24 pb-8 sm:pt-28 sm:pb-10 lg:pt-16 lg:pb-0 bg-transparent text-slate-900 overflow-hidden flex flex-col justify-between"
     @pointermove="handleStagePointerMove"
     @pointerleave="handleStagePointerLeave"
   >
