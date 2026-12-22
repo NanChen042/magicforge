@@ -151,8 +151,8 @@ const surfaceStyle = computed(() => {
   const hasRefraction = Boolean(useRefraction.value && maps.value.displacementUrl)
   const blurPart = props.blur > 0 ? ` blur(${props.blur}px)` : ''
   const backdrop = hasRefraction
-    ? `url(#${filterId})${blurPart} saturate(175%) brightness(1.06) contrast(1.03)`
-    : 'blur(4px) saturate(170%) brightness(1.05)'
+    ? `url(#${filterId})${blurPart} saturate(125%) brightness(1.02)`
+    : 'blur(4px) saturate(125%) brightness(1.02)'
 
   let background =
     'linear-gradient(168deg, rgba(255,255,255,0.30) 0%, rgba(255,255,255,0.08) 48%, rgba(255,255,255,0.18) 100%)'

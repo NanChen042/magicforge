@@ -48,7 +48,7 @@
                   v-for="(chip, idx) in [...row.items, ...row.items]"
                   :key="`${row.id}-${idx}`"
                   :to="chip.to"
-                  class="inline-flex items-center gap-2 h-10 px-4 rounded-full bg-white/88 hover:bg-white border border-slate-200/85 hover:border-blue-300/80 text-slate-700 hover:text-blue-600 text-[13px] font-medium whitespace-nowrap shrink-0 shadow-[0_4px_14px_-6px_rgba(15,23,42,0.08)] transition-all"
+                  class="liquid-chip-glass inline-flex items-center gap-2 h-10 px-4 rounded-full text-slate-700 hover:text-blue-600 text-[13px] font-medium whitespace-nowrap shrink-0 transition-all"
                 >
                   <svg class="w-3.5 h-3.5 text-blue-600/85 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path v-for="(d, pIdx) in chip.paths" :key="pIdx" :d="d" />
@@ -175,10 +175,10 @@
                 role="tab"
                 :aria-selected="activeMode === mode.id"
                 @click="activeMode = mode.id"
-                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12.5px] font-medium border transition-all cursor-pointer whitespace-nowrap"
+                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12.5px] font-medium transition-all cursor-pointer whitespace-nowrap"
                 :class="activeMode === mode.id
-                  ? 'bg-blue-600 text-white border-blue-600 shadow-[0_6px_18px_-6px_rgba(37,99,235,0.45)]'
-                  : 'bg-white/80 hover:bg-white text-slate-600 hover:text-slate-900 border-slate-200/85'"
+                  ? 'bg-gradient-to-b from-blue-500 to-blue-600 text-white border border-blue-500/80 shadow-[0_8px_20px_-6px_rgba(37,99,235,0.5),inset_0_1px_1px_rgba(255,255,255,0.45)]'
+                  : 'liquid-chip-glass text-slate-700 hover:text-blue-600'"
               >
                 <svg class="w-3.5 h-3.5 shrink-0" :class="activeMode === mode.id ? 'text-white' : 'text-blue-600/85'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path v-for="(d, pIdx) in mode.paths" :key="pIdx" :d="d" />
@@ -187,42 +187,52 @@
               </button>
             </div>
 
-            <!-- Real Functional Single-Pill White Glass Composer -->
-            <form
-              class="flex items-center gap-2 rounded-full bg-white/92 border border-slate-200/90 focus-within:border-blue-500/80 shadow-[0_14px_36px_-14px_rgba(15,23,42,0.12)] focus-within:shadow-[0_16px_40px_-14px_rgba(37,99,235,0.18)] px-2 py-2 transition-all"
-              @submit.prevent="handleLaunch"
+            <!-- Real Functional Single-Pill Liquid Glass Composer -->
+            <LiquidGlass
+              variant="clear"
+              interactive
+              shimmer
+              :blur="0"
+              :refraction-scale="1.35"
+              class="rounded-full w-full"
+              content-class="w-full"
             >
-              <button
-                type="button"
-                @click="fillExamplePrompt"
-                title="填入示例提示词"
-                aria-label="填入示例提示词"
-                class="w-9 h-9 rounded-full flex items-center justify-center text-slate-500 hover:text-blue-600 hover:bg-blue-50/70 transition-colors shrink-0 cursor-pointer"
+              <form
+                class="flex items-center gap-2 rounded-full px-2 py-2 w-full"
+                @submit.prevent="handleLaunch"
               >
-                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M12 5v14M5 12h14" />
-                </svg>
-              </button>
+                <button
+                  type="button"
+                  @click="fillExamplePrompt"
+                  title="填入示例提示词"
+                  aria-label="填入示例提示词"
+                  class="w-9 h-9 rounded-full flex items-center justify-center text-slate-600 hover:text-blue-600 hover:bg-white/55 transition-colors shrink-0 cursor-pointer"
+                >
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 5v14M5 12h14" />
+                  </svg>
+                </button>
 
-              <input
-                v-model="launchPrompt"
-                type="text"
-                :placeholder="currentLaunchMode.placeholder"
-                :aria-label="currentLaunchMode.placeholder"
-                class="flex-1 min-w-0 bg-transparent border-0 text-[13.5px] sm:text-[14px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-0 px-0.5"
-              />
+                <input
+                  v-model="launchPrompt"
+                  type="text"
+                  :placeholder="currentLaunchMode.placeholder"
+                  :aria-label="currentLaunchMode.placeholder"
+                  class="flex-1 min-w-0 bg-transparent border-0 text-[13.5px] sm:text-[14px] text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-0 px-0.5"
+                />
 
-              <button
-                type="submit"
-                :aria-label="`发送至${currentLaunchMode.label}`"
-                :title="`发送至${currentLaunchMode.label}`"
-                class="w-9 h-9 rounded-full bg-blue-600 hover:bg-blue-700 active:scale-95 text-white flex items-center justify-center shadow-sm transition-all shrink-0 cursor-pointer"
-              >
-                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M5 12h14m-6-6 6 6-6 6" />
-                </svg>
-              </button>
-            </form>
+                <button
+                  type="submit"
+                  :aria-label="`发送至${currentLaunchMode.label}`"
+                  :title="`发送至${currentLaunchMode.label}`"
+                  class="w-9 h-9 rounded-full bg-gradient-to-b from-blue-500 to-blue-600 hover:brightness-105 active:scale-95 text-white flex items-center justify-center shadow-[0_6px_16px_-4px_rgba(37,99,235,0.5),inset_0_1px_1px_rgba(255,255,255,0.45)] transition-all shrink-0 cursor-pointer"
+                >
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M5 12h14m-6-6 6 6-6 6" />
+                  </svg>
+                </button>
+              </form>
+            </LiquidGlass>
 
             <p class="text-center text-[11.5px] text-slate-400 tracking-wide">
               按 Enter 或点击发送，携带内容直达对应工作区
@@ -238,6 +248,7 @@
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { usePromptStore } from '@/stores/prompt'
+import LiquidGlass from '../ui/LiquidGlass.vue'
 
 interface ScenarioChip {
   label: string
@@ -361,6 +372,38 @@ const handleLaunch = () => {
 </script>
 
 <style scoped>
+.liquid-chip-glass {
+  background: linear-gradient(
+    168deg,
+    rgba(255, 255, 255, 0.44) 0%,
+    rgba(255, 255, 255, 0.12) 48%,
+    rgba(255, 255, 255, 0.24) 100%
+  );
+  backdrop-filter: blur(2px) saturate(125%) brightness(1.02);
+  -webkit-backdrop-filter: blur(2px) saturate(125%) brightness(1.02);
+  box-shadow:
+    0 8px 22px -10px rgba(15, 23, 42, 0.15),
+    0 1px 3px rgba(15, 23, 42, 0.06),
+    0 0 0 0.75px rgba(255, 255, 255, 0.84),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.98),
+    inset 0 -1.25px 1.5px rgba(255, 255, 255, 0.52);
+}
+
+.liquid-chip-glass:hover {
+  background: linear-gradient(
+    168deg,
+    rgba(255, 255, 255, 0.60) 0%,
+    rgba(255, 255, 255, 0.20) 48%,
+    rgba(255, 255, 255, 0.34) 100%
+  );
+  box-shadow:
+    0 10px 26px -10px rgba(15, 23, 42, 0.18),
+    0 1px 4px rgba(15, 23, 42, 0.08),
+    0 0 0 0.75px rgba(255, 255, 255, 0.92),
+    inset 0 1.5px 1px rgba(255, 255, 255, 1),
+    inset 0 -1.25px 1.5px rgba(255, 255, 255, 0.65);
+}
+
 .marquee-track {
   display: flex;
   width: max-content;
@@ -375,7 +418,39 @@ const handleLaunch = () => {
   animation: mf-marquee-right var(--marquee-duration, 20s) linear infinite;
 }
 
-.marquee-container:hover .marquee-track {
+.marquee-container:hover .liquid-chip-glass {
+  background: linear-gradient(
+    168deg,
+    rgba(255, 255, 255, 0.44) 0%,
+    rgba(255, 255, 255, 0.12) 48%,
+    rgba(255, 255, 255, 0.24) 100%
+  );
+  backdrop-filter: blur(2px) saturate(125%) brightness(1.02);
+  -webkit-backdrop-filter: blur(2px) saturate(125%) brightness(1.02);
+  box-shadow:
+    0 8px 22px -10px rgba(15, 23, 42, 0.15),
+    0 1px 3px rgba(15, 23, 42, 0.06),
+    0 0 0 0.75px rgba(255, 255, 255, 0.84),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.98),
+    inset 0 -1.25px 1.5px rgba(255, 255, 255, 0.52);
+}
+
+.liquid-chip-glass:hover {
+  background: linear-gradient(
+    168deg,
+    rgba(255, 255, 255, 0.60) 0%,
+    rgba(255, 255, 255, 0.20) 48%,
+    rgba(255, 255, 255, 0.34) 100%
+  );
+  box-shadow:
+    0 10px 26px -10px rgba(15, 23, 42, 0.18),
+    0 1px 4px rgba(15, 23, 42, 0.08),
+    0 0 0 0.75px rgba(255, 255, 255, 0.92),
+    inset 0 1.5px 1px rgba(255, 255, 255, 1),
+    inset 0 -1.25px 1.5px rgba(255, 255, 255, 0.65);
+}
+
+.marquee-track {
   animation-play-state: paused;
 }
 

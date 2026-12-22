@@ -146,8 +146,9 @@
       <LiquidGlass
         role="radiogroup"
         aria-label="智能体粒子状态切换"
-        :blur="2.5"
-        :refraction-scale="1.1"
+        shimmer
+        :blur="0"
+        :refraction-scale="1.45"
         class="rounded-full max-w-full"
         content-class="inline-flex max-w-full flex-wrap justify-center gap-1 p-1.5"
       >

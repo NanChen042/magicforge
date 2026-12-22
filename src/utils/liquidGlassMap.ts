@@ -5,7 +5,7 @@ export interface LiquidGlassMaps {
 }
 
 const MAX_CACHE_ENTRIES = 40
-const MAX_MAP_WIDTH = 360
+const MAX_MAP_WIDTH = 720
 const mapCache = new Map<string, LiquidGlassMaps>()
 
 function clamp(v: number, min: number, max: number): number {
