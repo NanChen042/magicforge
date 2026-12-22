@@ -4,7 +4,7 @@
     <button
       @click="isOpen = !isOpen"
       type="button"
-      class="group inline-flex items-center gap-2 px-3 py-1.5 bg-white hover:bg-slate-50 border rounded-lg text-xs font-semibold shadow-2xs transition-all cursor-pointer select-none"
+      class="group inline-flex items-center gap-2 min-h-[38px] sm:min-h-0 px-3 py-1.5 bg-white hover:bg-slate-50 border rounded-lg text-xs font-semibold shadow-2xs transition-all cursor-pointer select-none"
       :class="isOpen ? 'border-blue-400 ring-2 ring-blue-500/10 text-blue-700 bg-blue-50/40' : 'border-slate-200 hover:border-blue-300 text-zinc-800'"
       title="切换 AI 模型与运行引擎"
     >
@@ -87,9 +87,9 @@
     >
       <div
         v-if="isOpen"
-        class="absolute mt-2 w-[348px] sm:w-[480px] bg-white rounded-xl shadow-2xl border border-slate-200/90 z-50 overflow-hidden flex flex-col text-slate-800"
-        :class="placement === 'right' ? 'right-0' : 'left-0'"
-        style="max-height: 560px;"
+        class="absolute mt-2 w-[min(calc(100vw-1.5rem),480px)] bg-white rounded-xl shadow-2xl border border-slate-200/90 z-50 overflow-hidden flex flex-col text-slate-800"
+        :class="placement === 'right' ? 'right-0' : '-left-10 sm:left-0'"
+        style="max-height: min(560px, calc(100dvh - 10rem));"
       >
         <!-- Top 3-Track Segmented Switcher -->
         <div class="p-2.5 border-b border-slate-100 bg-slate-50/70">

@@ -1,7 +1,7 @@
 <template>
   <section
     aria-labelledby="showcase-heading"
-    class="relative w-full max-w-[1060px] mx-auto mb-20 sm:mb-24 py-8 sm:py-12 px-2 sm:px-4 font-sans antialiased"
+    class="relative w-full max-w-[1060px] mx-auto mb-6 sm:mb-20 py-4 sm:py-12 px-2 sm:px-4 font-sans antialiased"
   >
     <!-- Beat 1: Centered Editorial Header (Open on flowing backdrop, zero muddy box) -->
     <header class="mx-auto flex max-w-[680px] flex-col items-center text-center relative z-10">
@@ -285,19 +285,19 @@
         </div>
       </div>
 
-      <!-- Beat 3: Bottom 3 Bespoke Optical-Glass Artwork Studio Cards -->
-      <div class="mt-8 grid grid-cols-1 gap-5 md:mt-[78px] md:grid-cols-3">
+      <!-- Beat 3: Bottom 3 Bespoke Optical-Glass Artwork Studio Cards (mobile horizontal snap carousel) -->
+      <div class="mt-6 md:mt-[78px] -mx-4 px-4 sm:mx-0 sm:px-0 flex md:grid md:grid-cols-3 gap-3.5 md:gap-5 overflow-x-auto md:overflow-visible snap-x snap-mandatory scroll-pl-4 no-scrollbar pb-2 md:pb-0">
         <router-link
           v-for="card in studioCards"
           :key="card.id"
           :to="card.to"
           @mouseenter="hoveredCard = card.id"
           @mouseleave="hoveredCard = null"
-          class="group relative flex flex-col overflow-hidden rounded-[22px] border border-white/95 bg-white/88 backdrop-blur-md shadow-[0_14px_38px_-16px_rgba(37,99,235,0.14)] transition-all duration-300 hover:-translate-y-1 hover:border-blue-200/90 hover:shadow-[0_22px_48px_-16px_rgba(37,99,235,0.22)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          class="snap-start shrink-0 w-[78vw] max-w-[300px] md:w-auto md:max-w-none group relative flex flex-col overflow-hidden rounded-[22px] border border-white/95 bg-white/88 backdrop-blur-md shadow-[0_14px_38px_-16px_rgba(37,99,235,0.14)] transition-all duration-300 hover:-translate-y-1 hover:border-blue-200/90 hover:shadow-[0_22px_48px_-16px_rgba(37,99,235,0.22)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
           :class="isCardPowered(card.id) && activeEngine ? card.ringClass : ''"
         >
           <!-- Editorial Header -->
-          <div class="px-6 pt-6 pb-4">
+          <div class="px-4 pt-4 pb-3 md:px-6 md:pt-6 md:pb-4">
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-2 min-w-0">
                 <span
@@ -345,7 +345,7 @@
                     <line x1="12" y1="19" x2="12" y2="22" />
                   </svg>
                 </span>
-                <h3 class="text-[16px] font-semibold tracking-[-0.02em] text-slate-900 truncate">
+                <h3 class="text-[15px] md:text-[16px] font-semibold tracking-[-0.02em] text-slate-900 truncate">
                   {{ card.title }}
                 </h3>
               </div>
@@ -358,14 +358,14 @@
               </span>
             </div>
 
-            <p class="mt-2.5 text-[12.5px] leading-[1.58] text-slate-500">
+            <p class="mt-2 md:mt-2.5 text-[12px] md:text-[12.5px] leading-[1.55] md:leading-[1.58] text-slate-500 line-clamp-2 md:line-clamp-none">
               {{ card.description }}
             </p>
           </div>
 
           <!-- Bespoke 3D Optical Glass Artwork -->
-          <div class="px-3 pb-3 mt-auto">
-            <div class="relative aspect-[4/3] w-full overflow-hidden rounded-[15px] bg-slate-50 border border-slate-100/80">
+          <div class="px-2.5 pb-2.5 md:px-3 md:pb-3 mt-auto">
+            <div class="relative aspect-[16/10] md:aspect-[4/3] w-full overflow-hidden rounded-[15px] bg-slate-50 border border-slate-100/80">
               <img
                 :src="card.image"
                 :alt="card.title"
@@ -376,30 +376,53 @@
           </div>
         </router-link>
       </div>
+
+      <!-- Mobile Swipe Hint -->
+      <div class="md:hidden mt-1.5 flex items-center justify-center gap-1.5 text-[11px] text-slate-400 select-none">
+        <span>左右滑动查看更多工作区</span>
+        <span aria-hidden="true">→</span>
+      </div>
     </div>
 
     <!-- Subtle Bottom Quick Links -->
-    <div class="mt-9 pt-6 border-t border-slate-200/55 flex flex-wrap items-center justify-center gap-x-8 gap-y-2 text-xs sm:text-[13px] font-medium">
-      <router-link
-        to="/docs"
-        class="inline-flex items-center gap-1.5 text-slate-600 hover:text-blue-600 transition-colors"
+    <div class="mt-5 sm:mt-9 pt-4 sm:pt-6 border-t border-slate-200/55 flex flex-wrap items-center justify-center gap-3 text-xs sm:text-[13px] font-medium">
+      <LiquidGlass
+        interactive
+        :blur="2"
+        :refraction-scale="1"
+        class="rounded-full"
+        content-class="flex items-center"
       >
-        <span>开发文档</span>
-        <span aria-hidden="true">→</span>
-      </router-link>
-      <router-link
-        to="/prompt-library"
-        class="inline-flex items-center gap-1.5 text-slate-600 hover:text-blue-600 transition-colors"
+        <router-link
+          to="/docs"
+          class="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-slate-700 hover:text-blue-600 transition-colors"
+        >
+          <span>开发文档</span>
+          <span aria-hidden="true">→</span>
+        </router-link>
+      </LiquidGlass>
+      <LiquidGlass
+        interactive
+        :blur="2"
+        :refraction-scale="1"
+        class="rounded-full"
+        content-class="flex items-center"
       >
-        <span>提示词库</span>
-        <span aria-hidden="true">→</span>
-      </router-link>
+        <router-link
+          to="/prompt-library"
+          class="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-slate-700 hover:text-blue-600 transition-colors"
+        >
+          <span>提示词库</span>
+          <span aria-hidden="true">→</span>
+        </router-link>
+      </LiquidGlass>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
 import { ref, computed } from 'vue';
+import LiquidGlass from '@/components/ui/LiquidGlass.vue';
 import chatArt from '@/assets/showcase/showcase-chat.jpg';
 import canvasArt from '@/assets/showcase/showcase-canvas.jpg';
 import audioArt from '@/assets/showcase/showcase-audio.jpg';
@@ -482,13 +505,17 @@ const studioCards: Array<{
   width: 100%;
   align-items: center;
   gap: 0.625rem;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.95);
-  background: rgba(255, 255, 255, 0.9);
-  backdrop-filter: blur(12px);
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.84) 0%, rgba(248, 251, 255, 0.66) 100%);
+  -webkit-backdrop-filter: blur(16px) saturate(185%);
+  backdrop-filter: blur(16px) saturate(185%);
   padding: 0 0.75rem;
-  box-shadow: 0 6px 18px -6px rgba(37, 99, 235, 0.12), 0 1px 2px rgba(15, 23, 42, 0.04);
-  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+  box-shadow:
+    0 8px 22px -10px rgba(37, 99, 235, 0.14),
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.96);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
   cursor: pointer;
 }
 

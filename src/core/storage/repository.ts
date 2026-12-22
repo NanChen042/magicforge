@@ -9,6 +9,7 @@ import type {
   StorageAdapter,
   ThreadMessageRecord,
   ThreadRecord,
+  WorkflowRecord,
 } from './types';
 
 const LEGACY_SESSIONS_KEY = 'magicforge_chat_sessions';
@@ -212,13 +213,34 @@ class DexieStorageAdapter implements StorageAdapter {
     await magicForgeDb.assets.delete(id);
   }
 
+  async listWorkflows(projectId = DEFAULT_PROJECT_ID): Promise<WorkflowRecord[]> {
+    await this.ensureMigrated();
+    const rows = await magicForgeDb.workflows.where('projectId').equals(projectId).toArray();
+    return rows.sort((a, b) => b.updatedAt - a.updatedAt);
+  }
+
+  async saveWorkflow(workflow: WorkflowRecord): Promise<void> {
+    await this.ensureMigrated();
+    await magicForgeDb.workflows.put({
+      ...workflow,
+      projectId: workflow.projectId || DEFAULT_PROJECT_ID,
+      updatedAt: workflow.updatedAt || Date.now(),
+    });
+  }
+
+  async deleteWorkflow(id: string): Promise<void> {
+    await this.ensureMigrated();
+    await magicForgeDb.workflows.delete(id);
+  }
+
   async exportWorkspaceJson(): Promise<MagicForgeWorkspaceBundle> {
     await this.ensureMigrated();
-    const [projects, threads, canvases, assets] = await Promise.all([
+    const [projects, threads, canvases, assets, workflows] = await Promise.all([
       magicForgeDb.projects.toArray(),
       magicForgeDb.threads.toArray(),
       magicForgeDb.canvases.toArray(),
       magicForgeDb.assets.toArray(),
+      magicForgeDb.workflows.toArray(),
     ]);
     return {
       version: 1,
@@ -227,17 +249,25 @@ class DexieStorageAdapter implements StorageAdapter {
       threads,
       canvases,
       assets,
+      workflows,
     };
   }
 
   async importWorkspaceJson(bundle: MagicForgeWorkspaceBundle): Promise<void> {
     await this.ensureMigrated();
-    await magicForgeDb.transaction('rw', [magicForgeDb.projects, magicForgeDb.threads, magicForgeDb.canvases, magicForgeDb.assets], async () => {
-      if (bundle.projects?.length) await magicForgeDb.projects.bulkPut(bundle.projects);
-      if (bundle.threads?.length) await magicForgeDb.threads.bulkPut(bundle.threads);
-      if (bundle.canvases?.length) await magicForgeDb.canvases.bulkPut(bundle.canvases);
-      if (bundle.assets?.length) await magicForgeDb.assets.bulkPut(bundle.assets);
-    });
+    await magicForgeDb.transaction(
+      'rw',
+      [magicForgeDb.projects, magicForgeDb.threads, magicForgeDb.canvases, magicForgeDb.assets, magicForgeDb.workflows],
+      async () => {
+        if (bundle.projects?.length) await magicForgeDb.projects.bulkPut(bundle.projects);
+        if (bundle.threads?.length) await magicForgeDb.threads.bulkPut(bundle.threads);
+        if (bundle.canvases?.length) await magicForgeDb.canvases.bulkPut(bundle.canvases);
+        if (bundle.assets?.length) await magicForgeDb.assets.bulkPut(bundle.assets);
+        if (Array.isArray(bundle.workflows) && bundle.workflows.length) {
+          await magicForgeDb.workflows.bulkPut(bundle.workflows);
+        }
+      },
+    );
   }
 }
 
@@ -264,6 +294,9 @@ export const workspaceStorage: StorageAdapter = {
   saveAsset: (asset) => activeAdapter.saveAsset(asset),
   listAssets: (kind, projectId) => activeAdapter.listAssets(kind, projectId),
   deleteAsset: (id) => activeAdapter.deleteAsset(id),
+  listWorkflows: (projectId) => activeAdapter.listWorkflows(projectId),
+  saveWorkflow: (workflow) => activeAdapter.saveWorkflow(workflow),
+  deleteWorkflow: (id) => activeAdapter.deleteWorkflow(id),
   exportWorkspaceJson: () => activeAdapter.exportWorkspaceJson(),
   importWorkspaceJson: (bundle) => activeAdapter.importWorkspaceJson(bundle),
 };

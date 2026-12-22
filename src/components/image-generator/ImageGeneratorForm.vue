@@ -3,7 +3,7 @@
   <div class="rounded-xl border border-slate-200/90 bg-white shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] overflow-hidden transition-shadow focus-within:border-blue-400/80 focus-within:shadow-[0_10px_28px_-12px_rgba(37,99,235,0.12)]">
 
     <!-- 1. 通透无框提示词输入区 + 灵感短标签 -->
-    <div class="p-4 sm:p-5 pb-3.5 space-y-3">
+    <div class="p-3.5 sm:p-5 pb-3 space-y-2.5 sm:space-y-3">
       <!-- 衍生参考上下文条（选中画布画作后触发图生图/Seed变体时显现） -->
       <div
         v-if="derivationContext"
@@ -34,7 +34,7 @@
         <textarea
           v-model="formData.prompt"
           rows="2"
-          placeholder="描述您想生成的画面细节，例如：东方赛博朋克霓虹雨夜、建筑级极简光影（Ctrl + Enter 快速生成）..."
+          placeholder="描述您想生成的画面细节，例如：东方赛博朋克霓虹雨夜、建筑级极简光影..."
           class="w-full resize-none bg-transparent text-sm sm:text-[15px] leading-relaxed text-slate-800 placeholder:text-slate-300 outline-none custom-scrollbar pr-8"
           @keydown.ctrl.enter.prevent="$emit('generate')"
           @keydown.meta.enter.prevent="$emit('generate')"
@@ -98,35 +98,26 @@
     <div class="border-t border-slate-100 bg-slate-50/70 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
       <div class="flex flex-wrap items-center gap-2 min-w-0">
 
-        <!-- 紧凑模型下拉选择器 -->
-        <div class="relative inline-flex items-center">
+        <!-- 紧凑模型下拉选择器（使用单一原生指示器，避免多浏览器双箭头） -->
+        <div class="w-full sm:w-auto">
           <select
             v-model="formData.model"
             :disabled="!imageModels.length"
             aria-label="选择生图模型"
-            class="h-8 pl-3 pr-7 rounded-md border border-slate-200/90 bg-white hover:border-slate-300 text-xs font-medium text-slate-700 outline-none focus:border-blue-500 transition-colors cursor-pointer appearance-none max-w-[190px] truncate disabled:opacity-50"
+            class="w-full sm:w-auto h-9 sm:h-8 px-3 rounded-md border border-slate-200/90 bg-white hover:border-slate-300 text-xs font-medium text-slate-700 outline-none focus:border-blue-500 transition-colors cursor-pointer sm:max-w-[190px] truncate disabled:opacity-50"
           >
             <option v-if="!imageModels.length" value="">加载模型中...</option>
             <option v-for="model in imageModels" :key="model.id" :value="model.id">
               {{ formatModelLabel(model.id) }}
             </option>
           </select>
-          <svg
-            class="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-2"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-          >
-            <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" />
-          </svg>
         </div>
 
-        <!-- 紧凑画幅比例切换 -->
+        <!-- 紧凑画幅比例切换（移动端 3x2 对称网格，桌面端单行紧凑胶囊） -->
         <div
           role="group"
           aria-label="画幅比例"
-          class="inline-flex flex-wrap items-center gap-0.5 p-0.5 rounded-lg bg-slate-200/50 border border-slate-200/60"
+          class="grid grid-cols-3 w-full sm:w-auto sm:inline-flex sm:flex-wrap items-center gap-0.5 p-0.5 rounded-lg bg-slate-200/50 border border-slate-200/60"
         >
           <button
             v-for="(value, key) in imageSizeOptions"
@@ -134,7 +125,7 @@
             type="button"
             @click="formData.image_size = value.value"
             :title="`${value.label} · ${value.desc}`"
-            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono tabular-nums transition-all cursor-pointer select-none"
+            class="inline-flex items-center justify-center gap-1.5 min-h-[34px] sm:min-h-0 px-2.5 py-1 rounded-md text-[11px] font-mono tabular-nums transition-all cursor-pointer select-none"
             :class="formData.image_size === value.value
               ? 'bg-white text-blue-600 font-semibold shadow-2xs border border-blue-200/80'
               : 'text-slate-500 hover:text-slate-800 border border-transparent'"
@@ -202,7 +193,7 @@
         @click="$emit('generate')"
         :disabled="loading || !formData.prompt.trim()"
         title="Ctrl + Enter 生成图像"
-        class="inline-flex items-center justify-center gap-2 px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white text-xs sm:text-[13px] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_6px_16px_-6px_rgba(37,99,235,0.45)] transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed disabled:shadow-none ml-auto"
+        class="w-full sm:w-auto min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-2 px-4 py-2 sm:py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white text-sm sm:text-[13px] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_6px_16px_-6px_rgba(37,99,235,0.45)] transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed disabled:shadow-none sm:ml-auto"
       >
         <span
           v-if="loading"

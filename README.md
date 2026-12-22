@@ -1,304 +1,108 @@
-# MagicForge - 探索AI的无限可能，体验智能对话的未来
+# MagicForge
 
-<p align="center">
-  <img src="assets/README/image.png" alt="MagicForge Preview" width="100%">
-</p>
-<p align="center">
-  <img src="assets/README.md/101.png" alt="MagicForge Chat" width="49%">
-  <img src="assets/README.md/102.png" alt="MagicForge Game" width="49%">
-</p>
+**模块化、可扩展、本地优先的多模态 AI 工作台与工作流平台。**
 
-## 项目概述
+基于 **Vue 3 + TypeScript + Vite 7 + Pinia + Tailwind CSS v4 + Dexie.js** 构建，统一接入云端 OpenAI 兼容接口、本机推理服务（Ollama / LM Studio）与浏览器端 WebGPU 离线引擎（WebLLM），整合对话推理、无限画布、多模态 DAG 节点工作流与语音工坊。
 
-MagicForge 是一个基于 **Vue 3 + TypeScript + Vite** 构建的下一代 AI 演示平台，集成多种大模型接口，提供企业级的流式响应、思维链展示与多模态创作体验。项目包含智能对话、AI 图像生成、交互式游戏、无限流小说等多个功能模块。
+长期架构分层与演进规范见 [ARCHITECTURE.md](./ARCHITECTURE.md)。
 
-## 📢 最新更新
+---
 
-### 2026.08 - 视觉与交互全栈重构（Aesthetics & Terminal Engine Overhaul）
+## 核心特性
 
-- **🌌 首页集成 Aceternity UI 极光流动引擎 (`AuroraBackground.vue`)**
-  - 1:1 移植 Aceternity UI 官方流体极光渐变背景着色器（双层多波长线性渐变 + `mix-blend-difference` + GPU 硬件加速）；
-  - 100% 满屏全宽自适应平铺，无缝融合现代大厂工程师极简设计美学；
-  - 彻底铲除过度圆角（Rounded-2xl/Pill 药丸感）与无用浮动卡片，回归 6px 精工微圆角与 Monospace 代码级参数栏。
+- **三轨统一模型路由**：在同一工作区内按需切换：
+  - **云端接口**：兼容 SiliconFlow、DeepSeek 官方、OpenRouter 及任意 OpenAI 兼容网关；
+  - **本机服务**：自动探测本机 `Ollama` / `LM Studio`，支持 Ollama 模型在线拉取与删除；
+  - **浏览器离线**：基于 `@mlc-ai/web-llm` 的 WebGPU 本地推理，首次缓存后可断网复用。
+- **统一 `AI Gateway`（无静默保底）**：全部对话、图像、语音合成/转写与模型列表请求均收敛至 `src/core/ai/gateway.ts`，统一鉴权、流式 `<think>` 推理链拆解、取消信号与错误上报；**不内置硬编码默认模型或假图渲染兜底**，未选定模型或接口报错时如实提示。
+- **Local-First 本地持久化（`Dexie.js / IndexedDB`）**：统一以 `projects / threads / canvases / assets / workflows` 五张表存储会话、画布节点、生成资产与工作流图谱，兼容自动迁移旧版 `localStorage` / `sessionStorage` 数据，并支持 JSON 导入导出。
+- **多模态 DAG 节点工作流（`/workflow`）**：纯 TypeScript 节点注册表 + Kahn 拓扑排序执行器，支持 `文本输入 → 大模型推理 → 图像生成 / 语音合成` 自由连线编排、单节点祖先子图运行、内置模板、自动排版与 JSON 备份。
+- **WebGL 动态视觉与交互**：全站共用冰蓝流光 WebGL 背景（`ShaderArt.vue`）、首页跨板块飞行的粒子雕塑（`ParticleAgent.vue`）、对话空状态文字粒子聚合（`ParticleTitle.vue`）以及克莱因蓝揭幕页脚贴纸交互（`StickerSwapWordmark.vue`）。
 
-- **🎮 「永恒之刃」RPG 战役推演控制台深度重构 (`/game` - `GameIntro.vue`)**
-  - **战术属性量化仪表（Tactical Stat Telemetry）**：告别千篇一律的图标与死板表单，提供四维专属色系、数值段位（85 极意、78 洞悉、65 隐秘、92 极境）与微距量化进度条；
-  - **三大战役起源流派**：近战斩击强化、机械代码瓦解、暗网潜行渗透三大鲜明分支；
-  - **沉浸式战术终端**：指令式角色代号输入框（`>` 终端前缀）与一键掷骰随机代号生成器；
-  - **大气因果点火指令**：`[ ✦ 启动因果推演 · 踏入世界线 ➔ ]`。
+---
 
-- **🧹 全站去塑料化与视觉净化**
-  - 全站清除陈旧的点状脉冲徽章、点阵网格与视觉干扰元素；
-  - 标准化版心体系与导航响应系统。
+## 工作区与路由
 
-### 历史更新
+| 路由 | 模块 | 说明 |
+| :--- | :--- | :--- |
+| `/` | 首页 | 产品架构总览、三轨引擎路由图与交互式粒子主视觉 |
+| `/api-demo` | 智能对话 | 三轨模型切换、流式思维链展示、多模态图文对话、语音录入/朗读与会话历史 |
+| `/ai-image` | 灵感画板 | 文生图、图生图派生、Seed 同源变体、点阵无限画布与模板画廊 |
+| `/workflow` | 节点工作流 | 多模态 DAG 编排画布（文本 / 推理 / 图像 / 语音串联、拓扑排版、JSON 导入导出） |
+| `/ai-audio` | 智能语音 | 文本转语音（TTS）、多音色调节与音频转写（ASR） |
+| `/prompt-library` | 提示词工程库 | 分类提示词检索与一键载入智能对话 |
+| `/docs` | 帮助中心 | 内置使用指南、三轨接入说明与常见问题排错 |
+| `/scenario` | 第13号列车（实验） | 独立可插拔的互动叙事模块 |
+| `/game` | 永恒之刃（实验） | 独立可插拔的互动推演模块 |
 
-- **2025.12**: 新增「第13号列车」无限流交互小说与 MCP 智能体系统
-- **2025.03.25**: 游戏UI全面升级，添加游戏结束机制
-- **2025.03.23**: 优化自动滚动机制，提升聊天体验
-- **2025.03.21**: 添加文本生成终止功能，增强用户控制
-- **2025.03.20**: 修复消息重复发送问题，优化用户体验
+---
 
-## 🚀 功能特性
+## 目录结构
 
-### 核心能力
-
-| 功能 | 描述 |
-|------|------|
-| 🧠 **智能对话** | 集成 Deepseek-R1 核心，支持思维链 (CoT) 深度推理 |
-| 🎨 **AI 图像生成** | 文本到图像，4K 级艺术画作生成 |
-| 🎙️ **智能语音工坊** | 集成 CosyVoice2 / MOSS-TTSD 语音合成与音频转写 |
-| 🎮 **永恒之刃** | 殿堂级 RPG 战役推演终端，四维属性量化与动态世界线 |
-| 📖 **无限流小说** | 「第13号列车」多分支交互式叙事体验 |
-| 🌌 **极光流光设计** | Aceternity UI 纯 CSS 硬件加速极光流体背景 |
-| 📚 **提示词库** | 结构化 Prompt 模板管理 |
-| 📖 **开发文档中心** | 全站模块指南与 API 接入参考 |
-| 🤖 **MCP 智能体** *(规划中)* | 数据神经链路智能体协议扩展 |
-
-### 技术特性
-
-- ✨ **流式输出**：实时展示 AI 生成内容
-- 🤔 **思维链展示**：查看模型的推理过程
-- 🔌 **双风格 API**：支持 OpenAI 兼容格式和 ai.createModel 风格
-- ⚙️ **完全可配置**：支持调整温度、最大生成长度等参数
-- 🛑 **终止生成**：支持随时中断 AI 输出
-- 📱 **智能滚动**：优化的自动滚动机制
-- 🎨 **精美 UI**：基于 Tailwind CSS 的现代化界面
-
-## 🏗 项目结构
-
-```
+```text
 magicforge/
-├── public/                 # 静态资源 (含 SVG 矢量与多分辨率 Favicon)
+├── public/                        # 静态图标与 SPA 重定向配置
 ├── src/
-│   ├── assets/            # 品牌 Logo 与静态图片资源
-│   ├── components/        # 通用业务组件
-│   │   ├── HomePage.vue       # 首页主布局
-│   │   ├── GiaoGame.vue       # 交互式 RPG 游戏引擎
-│   │   ├── DeepseekDemo.vue   # 智能对话核心工作台
-│   │   └── ...
-│   ├── views/             # 页面视图
-│   │   ├── HomeView.vue       # 首页视图
-│   │   ├── ApiDemoView.vue    # 智能对话视图
-│   │   ├── AIImageView.vue    # 灵感画板 (图像生成)
-│   │   ├── AIAudioView.vue    # 智能语音工坊
-│   │   ├── GameView.vue       # 永恒之刃 RPG
-│   │   ├── ScenarioView.vue   # 第13号列车 (无限流小说)
-│   │   ├── PromptLibraryView.vue  # 提示词工程库
-│   │   └── DocsView.vue       # 开发文档与帮助中心
-│   ├── services/          # 服务层 (API 客户端与推理管线)
-│   │   ├── DeepseekClient.ts      # OpenAI 兼容风格流式客户端
-│   │   ├── siliconFlowClient.ts   # SiliconFlow 图像与语音客户端
-│   │   └── ...
-│   ├── stores/            # Pinia 状态管理
-│   ├── router/            # 路由配置
-│   ├── composables/       # 自定义 Vue 组合式函数
-│   └── docs/              # 文档文件
-├── docs/                  # 项目文档
-└── ...
+│   ├── core/                      # 纯 TypeScript 领域核心层（零 Vue 依赖）
+│   │   ├── ai/
+│   │   │   └── gateway.ts         # 统一 AI Gateway 与 TransportAdapter 契约
+│   │   ├── storage/
+│   │   │   ├── db.ts              # Dexie IndexedDB 数据库定义（v2）
+│   │   │   ├── types.ts           # Project / Thread / Canvas / Asset / Workflow 模型
+│   │   │   └── repository.ts      # StorageAdapter 与旧版数据自动迁移
+│   │   └── workflow/
+│   │       ├── types.ts           # 强类型端口与节点 Schema 定义
+│   │       ├── registry.ts        # 可扩展节点注册表（prompt / llm / image / tts）
+│   │       ├── runner.ts          # Kahn 拓扑排序 DAG 执行器
+│   │       └── templates.ts       # 内置模板与 JSON 导入导出校验
+│   ├── components/
+│   │   ├── home/                  # 首页各区块（Hero / Value / Matrix / Footer）
+│   │   ├── deepseek/              # 对话工作台子组件（ModelSelector / ChatPanel / Config）
+│   │   ├── image-generator/       # 无限画布与画廊子组件
+│   │   ├── workflow/              # 工作流画布与检查器（WorkflowCanvas / WorkflowInspector）
+│   │   ├── common/                # 全局模型与服务配置弹窗（ApiConfigModal）
+│   │   └── ui/                    # 视觉原语（ShaderArt / ParticleAgent / ParticleTitle / StickerSwapWordmark）
+│   ├── views/                     # 路由视图入口
+│   ├── composables/               # Vue 组合式状态与动作封装
+│   ├── services/                  # OpenAI 兼容客户端、Ollama/LM Studio 探测与 WebLLM 服务
+│   ├── stores/                    # Pinia 全局状态（api / prompt / game）
+│   ├── constants/                 # 模型预设、能力映射与页脚贴纸资源
+│   ├── router/                    # Vue Router 路由表
+│   └── utils/                     # Markdown、防抖、剪贴板、粒子引擎与音频工具
+├── ARCHITECTURE.md                # 长期架构规范与演进路线图
+├── index.html
+├── package.json
+└── vite.config.ts
 ```
 
-## 🎮 功能模块详解
+---
 
-### 1. 智能对话引擎
-
-集成 Deepseek-R1 核心，提供深度逻辑分析与复杂问题拆解能力：
-
-```typescript
-import DeepseekClient from './services/DeepseekClient';
-
-const client = new DeepseekClient({
-  apiKey: 'your-api-key',
-  baseURL: 'your-api-endpoint',
-  model: 'deepseek-r1'
-});
-
-const stream = await client.chat.completions.create({
-  messages: [{ role: 'user', content: '请介绍一下李白' }],
-  stream: true
-});
-
-for await (const chunk of stream) {
-  const reasoning = chunk.choices?.[0]?.delta?.reasoning_content;
-  const content = chunk.choices?.[0]?.delta?.content;
-  if (reasoning) console.log('思考:', reasoning);
-  if (content) console.log('回答:', content);
-}
-```
-
-### 2. 第13号列车 - 无限流交互小说
-
-全新的沉浸式视觉小说体验，融合 Roguelike 元素：
-
-**核心特性：**
-- 🔄 **循环机制**：死亡后重新开始，保留记忆碎片
-- 🧩 **碎片收集**：解锁隐藏剧情与选项
-- 🎭 **多结局系统**：好结局与坏结局分支
-- 💬 **打字机效果**：沉浸式对话展示
-- 🖼️ **动态立绘**：角色表情与场景切换
-- 🎯 **HUD 界面**：循环计数、场景追踪
-
-**剧情设定：**
-> 你在一列神秘的 K-13 次列车上醒来，广播宣布终点站是"地狱"，倒计时 15 分钟。通过收集记忆碎片、做出关键选择，揭开列车的真相...
-
-### 3. 交互式游戏 (Sword Legend)
-
-基于大语言模型的状态管理游戏：
-
-- 多维进度系统（游戏、学习、社交）
-- AI 驱动的动态剧情生成
-- 关系系统与事件追踪
-- 游戏结束成就展示
-
-### 4. 首页 Bento Grid 布局
-
-采用现代化的 Bento Grid 设计语言：
-
-**设计亮点：**
-- 极光背景动效与磨砂玻璃质感
-- 三大核心价值卡片展示
-- 流体交错的功能矩阵
-- 悬浮光影与微交互动画
-- 响应式布局适配
-
-**技术实现：**
-```html
-<!-- Bento Grid 布局示例 -->
-<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 auto-rows-[240px]">
-  <!-- 核心卡片：2x2 -->
-  <div class="col-span-1 md:col-span-2 row-span-2">...</div>
-  <!-- 工具卡片：1x1 -->
-  <div class="col-span-1">...</div>
-  <!-- 游戏卡片：2x1 -->
-  <div class="col-span-1 md:col-span-2">...</div>
-</div>
-```
-
-## 💡 技术亮点
-
-### 双重 API 设计模式
-
-项目提供两种风格的 API 调用方式：
-
-**DeepseekClient (OpenAI 兼容格式)**
-```typescript
-const client = new DeepseekClient({ apiKey, baseURL, model });
-const stream = await client.chat.completions.create({ messages, stream: true });
-```
-
-**DeepseekAdapter (ai.createModel 风格)**
-```typescript
-const model = ai.createModel("deepseek", { apiKey, baseURL });
-const { dataStream } = await model.streamText({ model: "deepseek-r1", messages });
-```
-
-### 高级动画系统
-
-```css
-/* 极光背景动效 */
-@keyframes blob {
-  0% { transform: translate(0px, 0px) scale(1); }
-  33% { transform: translate(30px, -50px) scale(1.1); }
-  66% { transform: translate(-20px, 20px) scale(0.9); }
-  100% { transform: translate(0px, 0px) scale(1); }
-}
-
-/* 扫描线效果 */
-@keyframes scan {
-  0% { transform: translateY(-100%); }
-  100% { transform: translateY(500%); }
-}
-```
-
-### 智能滚动机制
-
-```typescript
-const handleScroll = () => {
-  const isNearBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 100;
-  shouldAutoScroll.value = isNearBottom;
-};
-```
-
-## 🔧 快速开始
+## 快速开始
 
 ### 环境要求
 
 - Node.js >= 18
 - pnpm >= 8
 
-### 安装依赖
+### 安装与启动
 
 ```bash
 pnpm install
-```
-
-### 配置环境变量
-
-```bash
-cp .env.example .env
-# 编辑 .env 文件，填入你的 API Key
-```
-
-### 开发模式
-
-```bash
+cp .env.example .env   # 可选：留空也可在页面内直接配置或使用本地/离线模型
 pnpm dev
 ```
 
-### 构建生产版本
+### 常用命令
 
 ```bash
-pnpm build
+pnpm type-check   # 运行 vue-tsc 严格类型检查
+pnpm build        # 生产环境构建（输出至 dist/）
+pnpm preview      # 本地预览 dist/ 构建产物
 ```
-
-### 预览生产版本
-
-```bash
-pnpm preview
-```
-
-## 📚 文档
-
-详细文档位于 `docs` 目录：
-
-| 文档 | 描述 |
-|------|------|
-| [API使用说明.md](docs/API使用说明.md) | Deepseek API 完整使用文档 |
-| [game-guide.md](docs/game-guide.md) | 交互式游戏开发指南 |
-| [prompt-optimization-guide.md](docs/prompt-optimization-guide.md) | 提示词优化指南 |
-| [MCP智能体页面说明.md](docs/MCP智能体页面说明.md) | MCP 智能体使用说明 |
-
-## 🛣️ 路由结构
-
-| 路径 | 页面 | 描述 |
-|------|------|------|
-| `/` | 首页 | Bento Grid 布局展示 |
-| `/api-demo` | API 演示 | 智能对话演示 |
-| `/ai-image` | AI 图像 | 文本生成图像 |
-| `/game` | 游戏 | Sword Legend 交互游戏 |
-| `/scenario` | 第13号列车 | 无限流交互小说 |
-| `/prompt-library` | 提示词库 | Prompt 模板管理 |
-| `/mcp-agent` | MCP 智能体 | 智能体对话 |
-
-## 🎯 性能指标
-
-| 指标 | 数值 |
-|------|------|
-| 响应延迟 | ~50ms |
-| 上下文窗口 | 128k tokens |
-| 场景数量 | ∞ (无限生成) |
-| 服务可用性 | 99.9% SLA |
-
-## 🤝 贡献指南
-
-欢迎提交 Issue 和 Pull Request！
-
-## 📄 许可证
-
-MIT License
 
 ---
 
-<p align="center">
-  <strong>© 2026 MagicForge Platform. Design for Future.</strong>
-</p>
+## 隐私与安全
+
+- 页面内输入的云端 API Key **仅驻留当前会话内存**，不写入 `localStorage` 持久化明文，浏览器直连目标接口，不经过任何第三方中转服务器。
+- 会话记录、画布节点、资产引用与工作流图谱默认全部保存在浏览器本地 IndexedDB 中。

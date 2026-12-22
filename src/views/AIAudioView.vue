@@ -17,7 +17,7 @@
           @click="activeTab = 'speech'"
           @mouseenter="hoveredTab = 'speech'"
           @mouseleave="hoveredTab = null"
-          class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs sm:text-[13px] transition-all cursor-pointer select-none outline-none"
+          class="inline-flex items-center gap-1.5 min-h-[38px] sm:min-h-0 px-3.5 py-1.5 rounded-full text-xs sm:text-[13px] transition-all cursor-pointer select-none outline-none"
           :class="activeTab === 'speech'
             ? 'bg-white text-slate-900 font-semibold shadow-xs border border-slate-200/60'
             : 'text-slate-500 hover:text-slate-800 font-medium border border-transparent'"
@@ -38,7 +38,7 @@
           @click="activeTab = 'transcription'"
           @mouseenter="hoveredTab = 'transcription'"
           @mouseleave="hoveredTab = null"
-          class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs sm:text-[13px] transition-all cursor-pointer select-none outline-none"
+          class="inline-flex items-center gap-1.5 min-h-[38px] sm:min-h-0 px-3.5 py-1.5 rounded-full text-xs sm:text-[13px] transition-all cursor-pointer select-none outline-none"
           :class="activeTab === 'transcription'
             ? 'bg-white text-slate-900 font-semibold shadow-xs border border-slate-200/60'
             : 'text-slate-500 hover:text-slate-800 font-medium border border-transparent'"
@@ -87,7 +87,7 @@
       <div class="rounded-2xl border border-slate-200/85 bg-white/88 backdrop-blur-md shadow-[0_12px_40px_-18px_rgba(15,23,42,0.08)] overflow-hidden grid grid-cols-1 lg:grid-cols-[1fr_360px] xl:grid-cols-[1fr_384px]">
 
         <!-- ========================= 左侧主画布 ========================= -->
-        <main class="min-w-0 flex flex-col bg-transparent relative">
+        <div class="min-w-0 flex flex-col bg-transparent relative">
           <!-- 顶部极细建筑点阵纹理 -->
           <div
             aria-hidden="true"
@@ -110,7 +110,7 @@
                 maxlength="4096"
                 rows="8"
                 class="flex-1 min-h-[240px] sm:min-h-[280px] w-full resize-none bg-transparent text-base sm:text-[17px] leading-[1.85] text-slate-800 placeholder:text-slate-300 outline-none custom-scrollbar"
-                placeholder="在此输入或粘贴需要合成语音的中英文文本，支持故事叙述、科技解说与角色台词（Ctrl + Enter 快速生成）..."
+                placeholder="在此输入或粘贴需要合成语音的中英文文本，支持故事叙述、科技解说与角色台词..."
                 @keydown.ctrl.enter.prevent="generateSpeech"
                 @keydown.meta.enter.prevent="generateSpeech"
               />
@@ -575,7 +575,7 @@
           </div>
         </template>
 
-      </main>
+      </div>
 
       <!-- ========================= 右侧参数检视面板 ========================= -->
       <aside class="border-t lg:border-t-0 lg:border-l border-slate-200/80 bg-slate-50/50">

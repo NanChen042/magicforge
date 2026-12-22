@@ -1,3 +1,5 @@
+import type { WorkflowGraph } from '@/core/workflow/types';
+
 export interface ProjectRecord {
   id: string;
   name: string;
@@ -81,6 +83,10 @@ export interface AssetRecord {
   createdAt: number;
 }
 
+export interface WorkflowRecord extends WorkflowGraph {
+  projectId: string;
+}
+
 export interface MagicForgeWorkspaceBundle {
   version: 1;
   exportedAt: number;
@@ -88,6 +94,7 @@ export interface MagicForgeWorkspaceBundle {
   threads: ThreadRecord[];
   canvases: CanvasRecord[];
   assets: AssetRecord[];
+  workflows?: WorkflowRecord[];
 }
 
 export interface StorageAdapter {
@@ -104,6 +111,9 @@ export interface StorageAdapter {
   saveAsset(asset: AssetRecord): Promise<void>;
   listAssets(kind?: AssetKind, projectId?: string): Promise<AssetRecord[]>;
   deleteAsset(id: string): Promise<void>;
+  listWorkflows(projectId?: string): Promise<WorkflowRecord[]>;
+  saveWorkflow(workflow: WorkflowRecord): Promise<void>;
+  deleteWorkflow(id: string): Promise<void>;
   exportWorkspaceJson(): Promise<MagicForgeWorkspaceBundle>;
   importWorkspaceJson(bundle: MagicForgeWorkspaceBundle): Promise<void>;
 }

@@ -1,41 +1,41 @@
 <template>
   <!-- 2. 核心价值 Showcase (重构版：高级光影美学) -->
-  <section class="mb-24 px-4 sm:px-6 lg:px-8 relative">
+  <section class="mb-10 sm:mb-20 px-0 sm:px-6 lg:px-8 relative">
 
     <!-- 无边界环境柔光 (100% 自然渐变融入页面，消除硬边界色块) -->
     <div class="absolute inset-0 pointer-events-none">
       <div class="absolute inset-0 bg-[radial-gradient(ellipse_80%_60%_at_50%_40%,rgba(219,234,254,0.45),transparent_75%)]"></div>
     </div>
 
-    <div class="relative z-10 py-6 md:py-12">
+    <div class="relative z-10 py-4 md:py-12">
 
         <!-- 标题区：极简主义排版 -->
-        <div class="text-center mb-16 max-w-2xl mx-auto">
-          <h2 class="text-3xl md:text-4xl font-bold text-slate-900 mb-6 tracking-tight">
+        <div class="text-center mb-8 sm:mb-14 max-w-2xl mx-auto px-2 sm:px-0">
+          <h2 class="text-2xl sm:text-3xl md:text-4xl font-bold text-slate-900 mb-3 sm:mb-5 tracking-tight">
             核心能力
             <span class="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-sky-600">
               架构
             </span>
           </h2>
-          <p class="text-lg text-slate-500 font-light leading-relaxed">
+          <p class="text-sm sm:text-base md:text-lg text-slate-500 font-light leading-relaxed">
             围绕逻辑推理、视觉创作与可插拔交互模块构建统一底座，兼顾高效生产力与灵活扩展。
           </p>
         </div>
 
-        <!-- 三大核心卡片：Bento Pro (Glassmorphism + 3D Transforms) -->
-        <div class="grid md:grid-cols-3 gap-8">
+        <!-- 三大核心卡片：移动端横向 Snap 轮播，桌面端 3 列网格 -->
+        <div class="-mx-4 px-4 md:mx-0 md:px-0 flex md:grid md:grid-cols-3 gap-3.5 md:gap-8 overflow-x-auto md:overflow-visible snap-x snap-mandatory scroll-pl-4 no-scrollbar pb-2 md:pb-0">
 
           <!-- ==============================================================
                Feature 1: 深度思考 (Deep Reasoning) - 思维链神经矩阵
                ============================================================== -->
-          <div class="group relative bg-white rounded-md p-8 border border-slate-200/80 shadow-[0_8px_30px_rgb(0,0,0,0.02)] hover:shadow-2xl hover:shadow-blue-500/10 transition-all duration-700 overflow-hidden z-10">
+          <div class="snap-start shrink-0 w-[82vw] max-w-[312px] md:w-auto md:max-w-none group relative bg-white rounded-2xl md:rounded-md p-5 md:p-8 border border-slate-200/80 shadow-[0_8px_30px_rgb(0,0,0,0.02)] hover:shadow-2xl hover:shadow-blue-500/10 transition-all duration-700 overflow-hidden z-10">
 
             <!-- [A] 动态背景光效 -->
             <div class="absolute inset-0 bg-gradient-to-br from-blue-50/50 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700"></div>
             <div class="absolute -right-10 -top-10 w-40 h-40 bg-blue-500/10 rounded-full blur-[60px] group-hover:bg-blue-500/20 transition-colors duration-700"></div>
 
             <!-- [B] 视觉主体：全链路多阶思维推演流 (Hierarchical Neural Chain Pipeline) -->
-            <div class="relative h-48 mb-6 flex items-center justify-center select-none overflow-hidden">
+            <div class="relative h-36 md:h-48 mb-4 md:mb-6 flex items-center justify-center select-none overflow-hidden">
               <!-- 背景柔和光晕与坐标点阵 -->
               <div class="absolute w-44 h-44 rounded-full bg-blue-500/10 blur-2xl group-hover:bg-blue-500/20 transition-all duration-700"></div>
 
@@ -103,8 +103,8 @@
 
             <!-- [C] 文本内容 -->
             <div class="relative z-10">
-              <h3 class="text-2xl font-bold text-slate-900 mb-3 tracking-tight group-hover:text-blue-600 transition-colors">逻辑推理与对话</h3>
-              <p class="text-sm text-slate-500 leading-relaxed mb-6 border-l-2 border-blue-100 pl-4 group-hover:border-blue-500 transition-colors">
+              <h3 class="text-lg md:text-2xl font-bold text-slate-900 mb-2 md:mb-3 tracking-tight group-hover:text-blue-600 transition-colors">逻辑推理与对话</h3>
+              <p class="text-xs sm:text-sm text-slate-500 leading-relaxed mb-4 md:mb-6 border-l-2 border-blue-100 pl-3 md:pl-4 group-hover:border-blue-500 transition-colors">
                 兼容 <strong>DeepSeek、Qwen</strong> 等主流推理与对话模型，实时呈现思维链过程与低延迟流式输出。
               </p>
 
@@ -122,14 +122,14 @@
           </div>
 
           <!-- Feature 2: 视觉创造 (Visual Creativity) - 4K 扩散模型全息画幅 -->
-          <div class="group relative bg-white rounded-md p-8 border border-slate-200/80 shadow-[0_8px_30px_rgb(0,0,0,0.02)] hover:shadow-2xl hover:shadow-blue-500/10 transition-all duration-700 overflow-hidden z-10">
+          <div class="snap-start shrink-0 w-[82vw] max-w-[312px] md:w-auto md:max-w-none group relative bg-white rounded-2xl md:rounded-md p-5 md:p-8 border border-slate-200/80 shadow-[0_8px_30px_rgb(0,0,0,0.02)] hover:shadow-2xl hover:shadow-blue-500/10 transition-all duration-700 overflow-hidden z-10">
 
             <!-- [A] 环境氛围光 -->
             <div class="absolute inset-0 bg-gradient-to-br from-blue-50/50 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700"></div>
             <div class="absolute -left-10 -top-10 w-40 h-40 bg-blue-500/10 rounded-full blur-[60px] group-hover:bg-blue-500/20 transition-colors duration-700"></div>
 
             <!-- [B] 视觉主体：4K 扩散模型全息画幅与光学取景矩阵 (4K Diffusion Canvas & Optical Viewfinder) -->
-            <div class="relative h-48 mb-6 flex items-center justify-center select-none overflow-hidden perspective-1000">
+            <div class="relative h-36 md:h-48 mb-4 md:mb-6 flex items-center justify-center select-none overflow-hidden perspective-1000">
 
               <!-- 外层环境光波 -->
               <div class="absolute w-44 h-44 rounded-full bg-blue-500/10 blur-2xl group-hover:bg-blue-500/20 transition-all duration-700"></div>
@@ -175,8 +175,8 @@
 
             <!-- [C] 文本内容 (统一标准规范) -->
             <div class="relative z-10">
-              <h3 class="text-2xl font-bold text-slate-900 mb-3 tracking-tight group-hover:text-blue-600 transition-colors">视觉生成与画布编排</h3>
-              <p class="text-sm text-slate-500 leading-relaxed mb-6 border-l-2 border-blue-100 pl-4 group-hover:border-blue-500 transition-colors font-normal">
+              <h3 class="text-lg md:text-2xl font-bold text-slate-900 mb-2 md:mb-3 tracking-tight group-hover:text-blue-600 transition-colors">视觉生成与画布编排</h3>
+              <p class="text-xs sm:text-sm text-slate-500 leading-relaxed mb-4 md:mb-6 border-l-2 border-blue-100 pl-3 md:pl-4 group-hover:border-blue-500 transition-colors font-normal">
                 支持文生图、以图生图及节点血缘管理，在无限画布中组织素材、复用参数与风格模板。
               </p>
 
@@ -195,13 +195,13 @@
           <!-- ==============================================================
                Feature 3: 互动娱乐 (Interactive) - 量子平行分支推演
                ============================================================== -->
-          <div class="group relative bg-white rounded-md p-8 border border-slate-200/80 shadow-[0_8px_30px_rgb(0,0,0,0.02)] hover:shadow-2xl hover:shadow-blue-500/10 transition-all duration-700 overflow-hidden z-10">
+          <div class="snap-start shrink-0 w-[82vw] max-w-[312px] md:w-auto md:max-w-none group relative bg-white rounded-2xl md:rounded-md p-5 md:p-8 border border-slate-200/80 shadow-[0_8px_30px_rgb(0,0,0,0.02)] hover:shadow-2xl hover:shadow-blue-500/10 transition-all duration-700 overflow-hidden z-10">
 
             <div class="absolute inset-0 bg-gradient-to-br from-blue-50/50 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700"></div>
             <div class="absolute -right-10 -bottom-10 w-40 h-40 bg-blue-500/10 rounded-full blur-[60px] group-hover:bg-blue-500/20 transition-colors duration-700"></div>
 
             <!-- [B] 视觉主体：量子平行分支树 (完全统一步调的浅色纯净风格) -->
-            <div class="relative h-48 mb-6 flex items-center justify-center">
+            <div class="relative h-36 md:h-48 mb-4 md:mb-6 flex items-center justify-center">
 
               <!-- 动态分支 SVG (与卡片1/2统一的浅色蓝灰神经网格) -->
               <svg class="w-full h-full select-none" viewBox="0 0 296 160" fill="none">
@@ -256,8 +256,8 @@
 
             <!-- [C] 文本内容 (与卡片1/2完全统一) -->
             <div class="relative z-10">
-              <h3 class="text-2xl font-bold text-slate-900 mb-3 tracking-tight group-hover:text-blue-600 transition-colors">可扩展交互模块</h3>
-              <p class="text-sm text-slate-500 leading-relaxed mb-6 border-l-2 border-blue-100 pl-4 group-hover:border-blue-500 transition-colors font-normal">
+              <h3 class="text-lg md:text-2xl font-bold text-slate-900 mb-2 md:mb-3 tracking-tight group-hover:text-blue-600 transition-colors">可扩展交互模块</h3>
+              <p class="text-xs sm:text-sm text-slate-500 leading-relaxed mb-4 md:mb-6 border-l-2 border-blue-100 pl-3 md:pl-4 group-hover:border-blue-500 transition-colors font-normal">
                 内置可插拔的叙事与状态机交互模块，支持将独立开发的 AI 驱动应用与算法实验平滑接入平台。
               </p>
 
@@ -275,14 +275,20 @@
 
         </div>
 
+        <!-- 移动端滑动提示 -->
+        <div class="md:hidden mt-1.5 flex items-center justify-center gap-1.5 text-[11px] text-slate-400 select-none">
+          <span>左右滑动查看核心模块</span>
+          <span aria-hidden="true">→</span>
+        </div>
+
 
         <!-- 底部统计：实时遥测仪表盘 (Telemetry Dashboard) -->
-        <div class="relative mt-12 pt-10 border-t border-slate-200/60">
+        <div class="relative mt-8 sm:mt-12 pt-6 sm:pt-10 border-t border-slate-200/60">
 
           <!-- 装饰：顶部流光线条 -->
           <div class="absolute top-0 left-1/4 right-1/4 h-px bg-gradient-to-r from-transparent via-blue-500/50 to-transparent"></div>
 
-          <div class="grid grid-cols-2 md:grid-cols-4 gap-y-12 gap-x-8">
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-y-6 sm:gap-y-12 gap-x-4 sm:gap-x-8">
 
             <!-- Metric 1: 三轨模型路由 -->
             <div class="group relative flex flex-col items-center justify-between">
@@ -293,8 +299,8 @@
                 三轨模型路由
               </div>
               <div class="relative">
-                <div class="text-4xl font-mono font-bold text-transparent bg-clip-text bg-gradient-to-b from-slate-800 to-slate-600 group-hover:from-blue-600 group-hover:to-blue-400 transition-all duration-300">
-                  3<span class="text-sm font-sans font-medium text-slate-400 ml-1 align-baseline">轨</span>
+                <div class="text-2xl sm:text-4xl font-mono font-bold text-transparent bg-clip-text bg-gradient-to-b from-slate-800 to-slate-600 group-hover:from-blue-600 group-hover:to-blue-400 transition-all duration-300">
+                  3<span class="text-xs sm:text-sm font-sans font-medium text-slate-400 ml-1 align-baseline">轨</span>
                 </div>
               </div>
               <!-- 微型图表：动态流动光波 (Active Flowing Wave) -->
@@ -318,8 +324,8 @@
                 本地优先存储
               </div>
               <div class="relative">
-                <div class="text-4xl font-mono font-bold text-transparent bg-clip-text bg-gradient-to-b from-slate-800 to-slate-600 group-hover:from-blue-600 group-hover:to-blue-400 transition-all duration-300">
-                  Local<span class="text-sm font-sans font-medium text-slate-400 ml-1 align-baseline">IDB</span>
+                <div class="text-2xl sm:text-4xl font-mono font-bold text-transparent bg-clip-text bg-gradient-to-b from-slate-800 to-slate-600 group-hover:from-blue-600 group-hover:to-blue-400 transition-all duration-300">
+                  Local<span class="text-xs sm:text-sm font-sans font-medium text-slate-400 ml-1 align-baseline">IDB</span>
                 </div>
               </div>
               <!-- 微型图表：动态跳动频谱柱 (Active Audio / Capacity Spectrum) -->
@@ -342,8 +348,8 @@
                 核心多模态域
               </div>
               <div class="relative">
-                <div class="text-4xl font-mono font-bold text-transparent bg-clip-text bg-gradient-to-b from-slate-800 to-slate-600 group-hover:from-blue-600 group-hover:to-blue-400 transition-all duration-300">
-                  4+<span class="text-sm font-sans font-medium text-slate-400 ml-1 align-baseline">模态</span>
+                <div class="text-2xl sm:text-4xl font-mono font-bold text-transparent bg-clip-text bg-gradient-to-b from-slate-800 to-slate-600 group-hover:from-blue-600 group-hover:to-blue-400 transition-all duration-300">
+                  4+<span class="text-xs sm:text-sm font-sans font-medium text-slate-400 ml-1 align-baseline">模态</span>
                 </div>
               </div>
               <!-- 微型图表：无限符号动态双环回旋轨道 (Dynamic Infinity Orbit) -->
@@ -385,8 +391,8 @@
                 解耦架构分层
               </div>
               <div class="relative">
-                <div class="text-4xl font-mono font-bold text-transparent bg-clip-text bg-gradient-to-b from-slate-800 to-slate-600 group-hover:from-blue-600 group-hover:to-blue-400 transition-all duration-300">
-                  5<span class="text-sm font-sans font-medium text-slate-400 ml-1 align-baseline">层</span>
+                <div class="text-2xl sm:text-4xl font-mono font-bold text-transparent bg-clip-text bg-gradient-to-b from-slate-800 to-slate-600 group-hover:from-blue-600 group-hover:to-blue-400 transition-all duration-300">
+                  5<span class="text-xs sm:text-sm font-sans font-medium text-slate-400 ml-1 align-baseline">层</span>
                 </div>
               </div>
               <!-- 微型图表：动态心跳心电图 (Active Telemetry ECG Pulse) -->

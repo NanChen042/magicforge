@@ -5,7 +5,8 @@
         <span class="text-xs font-semibold text-slate-700">精选风格模板</span>
         <span class="text-[11px] font-mono text-slate-400">{{ inspirationPresets.length }} 种风格</span>
       </div>
-      <span class="text-xs text-slate-400">悬停预览参数 · 点击「载入」或直接「入画布」对比衍生</span>
+      <span class="hidden sm:inline text-xs text-slate-400">悬停预览参数 · 点击「载入」或直接「入画布」对比衍生</span>
+      <span class="sm:hidden text-[11px] text-slate-400">点击「载入」或「入画布」</span>
     </div>
 
     <!-- 一行五个纯视觉瀑布流（移动端 2 列 -> 桌面 xl 5 列错落瀑布流） -->

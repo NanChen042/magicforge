@@ -5,7 +5,7 @@
     <div class="lg:hidden sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-slate-200/80 px-4 py-2.5 flex items-center justify-between">
       <button 
         @click="mobileSidebarOpen = true" 
-        class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 active:scale-95 transition-all cursor-pointer"
+        class="flex items-center gap-2 min-h-[40px] px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 active:scale-95 transition-all cursor-pointer"
       >
         <svg class="w-4 h-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h7" />
@@ -81,7 +81,7 @@
                 <span class="w-2 h-2 rounded-full bg-blue-600"></span>
                 <span class="text-sm font-bold text-slate-900">使用指南目录</span>
               </div>
-              <button @click="mobileSidebarOpen = false" class="p-1 rounded text-slate-400 hover:text-slate-600 text-sm">✕</button>
+              <button @click="mobileSidebarOpen = false" class="w-10 h-10 -mr-2 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-sm cursor-pointer">✕</button>
             </div>
             
             <div class="relative">
@@ -117,7 +117,7 @@
       <!-- =========================================================================
            2. 中间文档正文阅读区
            ========================================================================= -->
-      <main class="flex-1 min-w-0 px-5 sm:px-10 lg:px-12 py-6 space-y-8 min-h-[calc(100vh-4rem)]">
+      <div class="flex-1 min-w-0 w-full overflow-x-hidden px-4 sm:px-10 lg:px-12 pt-6 pb-24 md:pb-12 space-y-8 min-h-[calc(100vh-4rem)]">
         
         <!-- 面包屑导航 -->
         <div class="flex items-center gap-2 text-xs text-slate-400 font-mono">
@@ -201,8 +201,8 @@
             </div>
 
             <!-- 参数对照/说明表 -->
-            <div v-else-if="block.type === 'table'" class="overflow-x-auto rounded-xl border border-slate-200 shadow-2xs">
-              <table class="w-full text-left text-xs border-collapse">
+            <div v-else-if="block.type === 'table'" class="w-full overflow-x-auto rounded-xl border border-slate-200 shadow-2xs">
+              <table class="w-full min-w-[540px] text-left text-xs border-collapse">
                 <thead>
                   <tr class="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold">
                     <th v-for="th in block.headers" :key="th" class="p-3.5 font-sans">{{ th }}</th>
@@ -245,7 +245,7 @@
           </button>
         </div>
 
-      </main>
+      </div>
 
       <!-- =========================================================================
            3. 右侧当前页面大纲 (TOC · On This Page)
@@ -300,240 +300,225 @@ const docSections = [
     title: '新手入门指南',
     items: [
       { id: 'overview', title: '平台功能总览', badge: '指南' },
-      { id: 'api-key-setup', title: '配置与管理 API Key' },
-      { id: 'quickstart-guide', title: '3分钟极速上手创作' }
+      { id: 'api-key-setup', title: '多引擎接入与密钥配置' },
+      { id: 'quickstart-guide', title: '3 分钟上手多模态创作' }
     ]
   },
   {
-    title: '核心功能使用手册',
+    title: '核心工作区手册',
     items: [
-      { id: 'chat-guide', title: '智能对话 · 深度思考使用', badge: '核心' },
-      { id: 'image-guide', title: '灵感画板 · AI 绘画指南' },
-      { id: 'voice-guide', title: '智能语音 · 音频合成' },
-      { id: 'prompt-guide', title: '提示词工程宝库' }
+      { id: 'chat-guide', title: '智能对话与深度推理', badge: '核心' },
+      { id: 'image-guide', title: '灵感画板与无限画布' },
+      { id: 'workflow-guide', title: '多模态节点工作流', badge: '新增' },
+      { id: 'voice-guide', title: '智能语音合成与转写' },
+      { id: 'prompt-guide', title: '提示词工程库' }
     ]
   },
   {
-    title: '互动体验与推演',
+    title: '扩展实验模块',
     items: [
-      { id: 'scenario-guide', title: '第13号列车 · 剧情推演' },
-      { id: 'game-guide', title: '永恒之刃 · 游戏体验' }
+      { id: 'scenario-guide', title: '第13号列车' },
+      { id: 'game-guide', title: '永恒之刃' }
     ]
   },
   {
     title: '帮助与排错',
     items: [
       { id: 'faq', title: '常见问题与排错 (FAQ)' },
-      { id: 'feedback', title: '联系与技术交流' }
+      { id: 'feedback', title: '联系与开源社区' }
     ]
   }
 ]
 
-// 详尽、全面、工业级的高质量文档正文内容
+// 同步至最新架构的帮助中心正文
 const docContents: Record<string, any> = {
   overview: {
     title: '平台功能总览',
     sectionTitle: '新手入门指南',
-    description: '欢迎来到 MagicForge 多模态智能工坊！本平台深度整合大语言模型深度推理、图像生成、拟真语音与沉浸式推演剧情。',
+    description: 'MagicForge 是模块化、可扩展、本地优先的多模态 AI 工作台与工作流平台，通过统一模型网关连接云端算力、本机服务与浏览器端 WebGPU。',
     blocks: [
-      { type: 'h2', id: 'what-is', content: '关于 MagicForge 智能工坊' },
-      { type: 'p', content: 'MagicForge 是面向创作者与开发者的多模态 AI 生产力工坊。平台基于分布式推理集群与现代前端架构，为你提供从逻辑推理、视觉艺术创作到语音配音的一站式解决方案。无需繁琐的环境搭建，在浏览器中即可直接体验前沿 AI 的强大能力。' },
-      { type: 'h2', id: 'matrix', content: '五大多模态核心功能' },
-      { type: 'table', headers: ['功能模块', '核心模型 / 引擎', '主要特性', '典型应用场景'], rows: [
-        ['智能对话 (Chat)', 'DeepSeek-R1 / V3', '思维链实时推演、多轮上下文记忆、Markdown 完美渲染与公式解析', '高等数学推导、代码调试、学术论文润色、商业策划'],
-        ['灵感画板 (Image)', 'Flux / SD-3.5', '文生图渲染、负向提示词优化、多画幅比例切换与高清下载', '插画创作、概念设计、游戏原画、自媒体封面配图'],
-        ['智能语音 (Audio)', 'CosyVoice2-0.5B / MOSS-TTSD', '高保真拟真语音合成 (TTS)、多角色发音人音色与语音转写 (ASR)', '有声小说录制、短视频口播配音、虚拟角色旁白与录音转写'],
-        ['提示词工程 (Prompts)', 'Prompt Engine', '工业级分类提示词库、标签检索、一键复制与一键注入对话工坊', '提示词学习、工作流模版复用、系统级人设构建'],
-        ['第13号列车 (Story)', 'Narrative State Engine', '悬疑科幻 AVG 互动推演、线索收集、多分支抉择与动态结局', '沉浸式叙事体验、剧本推演、AI 互动小说创作']
+      { type: 'h2', id: 'what-is', content: '关于 MagicForge' },
+      { type: 'p', content: 'MagicForge 采用五层解耦架构：底层以纯 TypeScript 实现统一 AI Gateway、Dexie IndexedDB 本地存储与 DAG 节点工作流内核，上层按工作区组织对话、画布、工作流与语音能力，并支持将独立开发的交互模块平滑挂载进平台。' },
+      { type: 'h2', id: 'matrix', content: '核心工作区矩阵' },
+      { type: 'table', headers: ['工作区', '路由', '核心能力', '数据持久化'], rows: [
+        ['智能对话', '/api-demo', '三轨模型切换、流式思维链、图文多模态、内联画图与语音录入/朗读', 'IndexedDB threads'],
+        ['灵感画板', '/ai-image', '文生图、图生图派生、Seed 同源变体、点阵无限画布与模板画廊', 'IndexedDB canvases / assets'],
+        ['节点工作流', '/workflow', '强类型 DAG 连线编排（文本 / 推理 / 图像 / 语音）、拓扑排版与 JSON 导入导出', 'IndexedDB workflows'],
+        ['智能语音', '/ai-audio', 'TTS 拟真语音合成、多音色调节与 ASR 音频转写', '实时接口直连'],
+        ['提示词工程库', '/prompt-library', '分类 Prompt 检索与一键注入智能对话', '本地预设与状态']
       ]},
-      { type: 'h2', id: 'arch-design', content: '平台架构与性能亮点' },
-      { type: 'p', content: '平台采用现代轻量化响应式架构，具备多项工业级优化：' },
+      { type: 'h2', id: 'arch-design', content: '架构亮点' },
       { type: 'steps', items: [
-        { title: '极速流式打字机 (Server-Sent Events)', desc: '模型输出采用逐字流式协议分发，首字响应低于 50ms，带来丝滑流畅的交互打字机体验。' },
-        { title: '多模态数据本地安全存储', desc: '对话与历史记录保存在浏览器本地 LocalStorage；API Key 仅暂存当前会话内存，不经中间服务器转存。' },
-        { title: '全终端响应式自适应', desc: '专为桌面端大屏、iPad 平板与移动端手机进行了深度排版适配，在任何设备上皆能舒适创作。' }
+        { title: '三轨统一模型路由', desc: '通过顶部的模型选择器自由切换 OpenAI 兼容云端 API、本机 Ollama / LM Studio 与浏览器端 WebGPU（WebLLM）。' },
+        { title: '无静默默认保底', desc: '模型列表全部从真实接口或本机探测动态获取，不内置硬编码默认模型或假图兜底，确保结果与报错真实透明。' },
+        { title: '本地优先存储（IndexedDB）', desc: '会话、画布节点、资产与工作流图谱默认保存在浏览器 Dexie.js（IndexedDB）中，自动迁移旧版 localStorage/sessionStorage 数据。' }
       ]}
     ]
   },
   'api-key-setup': {
-    title: '配置与管理 API Key',
+    title: '多引擎接入与密钥配置',
     sectionTitle: '新手入门指南',
-    description: 'MagicForge 使用 SiliconFlow (硅基流动) 作为底层模型推理引擎。只需简单几步即可配置并开始免费创作。',
+    description: '支持云端 OpenAI 兼容接口、本机 Ollama / LM Studio 服务以及免密钥的浏览器端 WebGPU 离线推理。',
     blocks: [
-      { type: 'h2', id: 'why-key', content: '为什么需要配置 API Key？' },
-      { type: 'p', content: '为了让每位创作者拥有独立的算力通道与自定义模型参数权限，平台直连 SiliconFlow 官方推理集群。使用自己的 API Key 可以享受稳定的专属配额，避免公共通道拥堵。' },
-      { type: 'h2', id: 'step-by-step', content: '三步获取与配置 API Key' },
-      { type: 'steps', items: [
-        { title: '步骤一：注册并登录平台', desc: '前往 SiliconFlow 官网 (cloud.siliconflow.cn)，使用手机号或邮箱完成注册登录。新用户通常获赠免费体验额度。' },
-        { title: '步骤二：创建并复制专属密钥', desc: '在左侧菜单栏进入「API 密钥」，点击「新建 API 密钥」，输入名称后生成 sk-xxxxxxx 格式的密钥字符串，点击复制。' },
-        { title: '步骤三：在 MagicForge 中保存', desc: '回到 MagicForge 页面，点击顶部导航栏的「配置 API」按钮（或智能对话页的「模型配置」面板），在弹出面板中粘贴密钥并点击保存。' }
-      ]},
-      { type: 'tip', title: '本地隐私安全说明', content: 'MagicForge 严格遵守零留存隐私准则：您在界面填写的 API Key 仅暂存于当前会话内存中，不会写入浏览器 LocalStorage 持久化明文存储（刷新页面后需重新输入，本地研发可通过 .env 配置默认值）。所有请求均由浏览器直连目标 API，绝不经过任何第三方服务器中转。' },
-      { type: 'h2', id: 'verify', content: '验证连通性与常见报错' },
-      { type: 'p', content: '在顶部「配置 API」弹窗中点击「测试连接」即可校验连通性与可用模型数量。若提示「401 Unauthorized」，请检查密钥前后是否有空格，或确认账号额度是否正常。' }
+      { type: 'h2', id: 'cloud-api', content: '轨道一：云端 OpenAI 兼容接口' },
+      { type: 'p', content: '点击顶部导航栏右侧的钥匙图标打开「模型与服务配置」弹窗，可选择 SiliconFlow、DeepSeek 官方、OpenRouter 或自定义 OpenAI 兼容网关，填入 API Key 后即可自动拉取该账号下真实可用的对话、图像与语音模型。' },
+      { type: 'tip', title: '隐私与安全说明', content: '您在界面输入的 API Key 仅驻留当前会话内存，不会写入 localStorage 持久化明文；浏览器直连目标接口，不经过任何第三方中转服务器。本地研发如需自动预填，可在 .env 中配置 VITE_DEEPSEEK_API_KEY。' },
+      { type: 'h2', id: 'local-service', content: '轨道二：本机 Ollama / LM Studio' },
+      { type: 'p', content: '在配置弹窗切换至「本地服务」标签，系统会自动探测本机 http://localhost:11434（Ollama）与 http://localhost:1234（LM Studio），并支持直接在界面中拉取或删除 Ollama 模型。' },
+      { type: 'code', lang: 'bash', code: `# Windows PowerShell 允许浏览器跨域直连 Ollama（设置后重启 Ollama）
+[Environment]::SetEnvironmentVariable("OLLAMA_ORIGINS", "*", "User")
+
+# macOS 允许浏览器跨域直连 Ollama
+launchctl setenv OLLAMA_ORIGINS "*"` },
+      { type: 'h2', id: 'webgpu', content: '轨道三：浏览器端 WebGPU 离线推理' },
+      { type: 'p', content: '在支持 WebGPU 的桌面版 Chrome / Edge 中，打开智能对话的模型选择器并切换至「浏览器离线」轨道，首次下载模型权重缓存至浏览器后即可断网推理，无需任何 API Key。' }
     ]
   },
   'quickstart-guide': {
-    title: '3分钟极速上手创作',
+    title: '3 分钟上手多模态创作',
     sectionTitle: '新手入门指南',
-    description: '跟随简单的实战演练，立即完成第一场涵盖对话推理、视觉插画与拟真语音的多模态创作体验。',
+    description: '使用顶部扁平导航直达各个工作区，或在节点工作流中一次串联文本、图像与语音。',
     blocks: [
-      { type: 'h2', id: 'workflow-intro', content: '多模态端到端创作流' },
-      { type: 'p', content: '通过 MagicForge，你可以将一个灵感概念贯穿到所有模块中，实现从文字构思到视听作品的完整转化。' },
-      { type: 'h2', id: 'demo-walkthrough', content: '实战操作演示' },
+      { type: 'h2', id: 'demo-walkthrough', content: '推荐体验路径' },
       { type: 'steps', items: [
-        { title: '第一步：用 DeepSeek-R1 构思故事设定', desc: '进入「产品 ∨ -> 智能对话」，开启「深度思考」，输入 Prompt：“请为我设计一个赛博朋克深海侦探的故事背景与主角人设”。查看 R1 的深度思考过程并获得细腻的世界观设定。' },
-        { title: '第二步：在灵感画板中绘制主角插画', desc: '进入「产品 ∨ -> 灵感画板」，提取第一步中的主角外貌描述（如：穿长风衣的机械义眼侦探，雨夜霓虹街头，8k高清），选择 16:9 画幅，点击生成专属插画。' },
-        { title: '第三步：用智能语音为旁白配音', desc: '进入「产品 ∨ -> 智能语音」，输入主角开场独白：“霓虹雨水顺着义眼流下，第13号车厢的钟声再次敲响...”，选择「沉稳故事男声」，生成高保真音频并试听下载。' }
+        { title: '第一步：接入模型引擎', desc: '点击顶栏钥匙图标配置云端 API Key，或连接本机 Ollama / 加载浏览器 WebGPU 离线模型。' },
+        { title: '第二步：在智能对话中完成推理构思', desc: '通过顶部导航进入「智能对话」，显式选择可用模型即可开启流式对话、思维链解析，还可直接在输入框内切换绘图与语音录入。' },
+        { title: '第三步：在节点工作流中串联多模态', desc: '进入「工作流」（/workflow），从右上角模板下拉选择「创意扩写 → 视觉生成」或「脚本 → 并行配图与配音」，点击「运行工作流」即可自动依次执行。' }
       ]},
-      { type: 'tip', title: '创作小贴士', content: '你可以将优质的 Prompt 保存或分享到「提示词工程」库中，供日后一键调取与复用！' }
+      { type: 'tip', title: '跨工作区联动', content: '对话中生成的图像可直接一键送入「灵感画板」无限画布继续图生图派生；工作流生成的图像也会自动沉淀到 IndexedDB assets 表中。' }
     ]
   },
   'chat-guide': {
-    title: '智能对话 · 深度思考使用',
-    sectionTitle: '核心功能使用手册',
-    description: '深入掌握 DeepSeek-R1 深度思考推理机制、对话参数调优技巧与多轮会话管理。',
+    title: '智能对话与深度推理',
+    sectionTitle: '核心工作区手册',
+    description: '掌握三轨模型切换、流式思维链（<think> 与 reasoning_content）解析、多模态输入与 IndexedDB 会话管理。',
     blocks: [
-      { type: 'h2', id: 'r1-reasoning', content: 'DeepSeek-R1 深度思考原理解析' },
-      { type: 'p', content: 'DeepSeek-R1 是新一代通过大规模强化学习训练的深度推理模型。与传统大语言模型直接输出答案不同，R1 在回答前会先开展多步自我求证、假设检验与逻辑纠错，从而大幅提升在数学、代码与复杂决策场景中的准确率。' },
-      { type: 'h2', id: 'how-to-toggle', content: '如何开启与查看思维链？' },
-      { type: 'p', content: '在智能对话输入框下方，勾选「深度思考 (DeepSeek-R1)」开关即可开启。AI 输出时将呈现一个带有淡蓝高光的「思考过程」气泡：' },
-      { type: 'code', lang: 'typescript', code: `// R1 深度思考流式输出数据结构示例
-interface ChatStreamChunk {
-  // 思维链推理步骤（包含模型的自我质疑与多步推导）
-  reasoning_content?: string;
-  // 正式答案内容
-  content?: string;
+      { type: 'h2', id: 'reasoning', content: '流式思维链解析' },
+      { type: 'p', content: '统一 AI Gateway 会自动识别云端 reasoning_content 字段以及 Ollama / LM Studio / WebLLM 正文中内嵌的 <think>...</think> 标签，实时拆分为独立可折叠的思考过程与正式回答。' },
+      { type: 'code', lang: 'typescript', code: `// src/core/ai/gateway.ts 统一流式输出拆分
+interface ParsedMessage {
+  reasoning: string; // 思考过程
+  content: string;   // 最终回答正文
 }` },
-      { type: 'h2', id: 'params-guide', content: '对话控制核心参数对照表' },
-      { type: 'table', headers: ['参数名称', '推荐范围', '作用机制', '适用业务场景'], rows: [
-        ['温度 (Temperature)', '0.2 ~ 0.8', '控制输出结果的随机性与发散度。值越低越严谨确定，值越高越富有创意', '0.2 适用于代码编写与数学计算；0.7 适用于文案创作与头脑风暴'],
-        ['最大令牌 (Max Tokens)', '1024 ~ 8192', '限制单次回复的最大 Token 上限，避免超出上下文窗口', '长篇论文大纲建议设为 4096，日常单问单答设为 2048'],
-        ['系统人设 (System Prompt)', '自定义文本', '为 AI 注入专有职业角色定位与严格的行为规范规则', '学术顾问、资深前端架构师、悬疑小说家等角色设定']
+      { type: 'h2', id: 'params-guide', content: '常用推理参数对照' },
+      { type: 'table', headers: ['参数名称', '推荐范围', '作用说明'], rows: [
+        ['Temperature', '0.2 ~ 0.8', '越低越严谨确定（适合代码与推导），越高越发散（适合创意写作）'],
+        ['Max Tokens', '1024 ~ 8192', '控制单次输出长度上限'],
+        ['System Prompt', '自定义文本', '为当前会话设定角色、语气与输出格式约束']
       ]},
-      { type: 'h2', id: 'features', content: '会话管理与快捷操作' },
-      { type: 'p', content: '① 复制代码块：点击代码右上角的「复制」按钮；② 重新生成：对回答不满意可一键重新推演；③ 导出 Markdown：完整导出当前多轮会话记录。' }
+      { type: 'h2', id: 'multimodal', content: '多模态与持久化能力' },
+      { type: 'p', content: '会话历史默认保存在浏览器 IndexedDB threads 表中；支持图文输入、对话内文生图（需当前 Key 拥有图像模型）、麦克风语音转写与回答朗读，且支持一键送入灵感画板无限画布。' }
     ]
   },
   'image-guide': {
-    title: '灵感画板 · AI 绘画指南',
-    sectionTitle: '核心功能使用手册',
-    description: '掌握现代扩散模型提示词构建公式，熟练运用负向提示词与画幅参数创作惊艳视觉作品。',
+    title: '灵感画板与无限画布',
+    sectionTitle: '核心工作区手册',
+    description: '基于点阵无限画布管理多模型生成图像，记录图生图与同 Seed 变体的派生血缘。',
     blocks: [
-      { type: 'h2', id: 'diffusion-intro', content: 'AI 绘画原理与工作流' },
-      { type: 'p', content: '灵感画板搭载领先的扩散模型（Stable Diffusion / Flux 系列），通过文本引导在纯高斯噪声中经过数十步迭代去噪，最终渲染出高清晰度、构图严谨的艺术画面。' },
-      { type: 'h2', id: 'formula', content: '五维黄金 Prompt 编写公式' },
+      { type: 'h2', id: 'canvas-features', content: '无限画布核心操作' },
       { type: 'steps', items: [
-        { title: '1. 画面主体 (Subject)', desc: '明确描绘核心对象。例如：a cyberpunk white cat with robotic wings, golden mechanical eyes.' },
-        { title: '2. 场景与环境 (Environment)', desc: '交代空间与背景。例如：standing on the rooftop of a skyscraper in futuristic Tokyo, rain puddles.' },
-        { title: '3. 艺术风格 (Art Style)', desc: '定义画风媒介。例如：concept art, anime style, oil painting, cinematic photo.' },
-        { title: '4. 光影与色彩 (Lighting & Color)', desc: '渲染情绪氛围。例如：volumetric neon lighting, cinematic rim light, deep blue and orange palette.' },
-        { title: '5. 画质修饰 (Quality Booster)', desc: '拉高细节精度。例如：8k resolution, highly detailed, Unreal Engine 5, masterpiece.' }
+        { title: '动态模型列表', desc: '仅展示当前 API Key 实际可用的图像模型；未配置密钥或无可用图像模型时会明确提示。' },
+        { title: '拖拽与缩放', desc: '按住背景拖拽或使用 Space + 拖拽平移画布，滚轮以光标为中心缩放，支持拖拽本地图片作为参考图节点。' },
+        { title: '派生血缘与自动排版', desc: '选中任意节点可点击「以此图生图」或「同 Seed 变体」，系统会以贝塞尔连线记录父子派生关系，并持久化到 IndexedDB canvases 表。' }
       ]},
-      { type: 'h2', id: 'negative-prompts', content: '负向提示词 (Negative Prompt) 实战指南' },
-      { type: 'p', content: '负向提示词是排除画面瑕疵的核心工具。系统已内置专业过滤库，你也可以自定义补充：' },
-      { type: 'code', lang: 'bash', code: `# 常用通用负向词推荐清单：
-blurry, low quality, distorted, extra limbs, bad anatomy, missing fingers, deformed, watermark, text, out of frame, pixelated` },
-      { type: 'h2', id: 'aspect-ratios', content: '画布比例适用场景' },
-      { type: 'table', headers: ['比例尺寸', '像素分辨率', '最佳用途'], rows: [
-        ['1:1 正方形', '1024 x 1024', '头像、社交媒体方图、图标徽章设计'],
-        ['16:9 宽屏', '2048 x 1152', '壁纸背景、视频横版封面、电影概念镜头'],
-        ['9:16 竖屏', '720 x 1280', '手机壁纸、短视频封面、人物全身立绘'],
-        ['4:3 标准横幅', '1024 x 768', '概念插画、展示横图与场景渲染']
+      { type: 'h2', id: 'formula', content: '提示词编写建议' },
+      { type: 'code', lang: 'bash', code: `# 通用结构：主体 + 环境 + 风格媒介 + 光影色彩 + 画质修饰
+a floating glass library above a sea of clouds, soft morning light through prisms, minimalist architectural photography` }
+    ]
+  },
+  'workflow-guide': {
+    title: '多模态节点工作流',
+    sectionTitle: '核心工作区手册',
+    description: '基于纯 TypeScript DAG 内核（src/core/workflow/）实现文本、推理、图像与语音节点的自由编排与串联运行。',
+    blocks: [
+      { type: 'h2', id: 'wf-nodes', content: '内置核心节点类型' },
+      { type: 'table', headers: ['节点', '输入端口', '输出端口', '职责说明'], rows: [
+        ['文本输入 (prompt)', '无', 'text', '提供工作流初始创意、需求或提示词'],
+        ['大模型推理 (llm)', 'text', 'text', '支持 {{input}} 模板、System Prompt 与 <think> 自动剥离'],
+        ['图像生成 (image)', 'text / image', 'image / text', '根据上游提示词与可选参考图调用真实图像模型出图'],
+        ['语音合成 (tts)', 'text', 'audio', '将上游文本合成为可内联播放的音频流']
+      ]},
+      { type: 'h2', id: 'wf-usage', content: '操作与执行机制' },
+      { type: 'steps', items: [
+        { title: '强类型端口连线', desc: '从节点右侧输出圆点拖拽至兼容类型的左侧输入圆点即可连线（文本/图像/音频严格校验，自动禁止自环）；点击连线即可选中删除。' },
+        { title: '拓扑调度与局部运行', desc: '执行器采用 Kahn 拓扑排序并自动检测循环依赖。选中任意节点后点击「仅运行到此节点」，只会重算其上游依赖子图。' },
+        { title: '模板、排版与备份', desc: '顶部内置 3 个跨模态模板，支持一键拓扑自动排版、防抖自动保存至 IndexedDB，以及工作流 JSON 导入导出。' }
       ]}
     ]
   },
   'voice-guide': {
-    title: '智能语音 · 音频合成',
-    sectionTitle: '核心功能使用手册',
-    description: '使用 CosyVoice 拟真语音引擎，将文字转化为富有情感韵律的自然人声。',
+    title: '智能语音合成与转写',
+    sectionTitle: '核心工作区手册',
+    description: '通过统一 AI Gateway 接入云端语音合成（TTS）与音频转写（ASR）模型。',
     blocks: [
-      { type: 'h2', id: 'tts-intro', content: 'CosyVoice 语音合成核心特性' },
-      { type: 'p', content: 'MagicForge 智能语音模块基于 CosyVoice 架构构建，具备高音质声学特征建模与自然语流韵律控制，能够精准还原人类说话时的细微停顿、重音起伏与情绪共鸣。' },
-      { type: 'h2', id: 'tts-steps', content: '语音合成完整操作流程' },
+      { type: 'h2', id: 'tts-steps', content: '使用流程' },
       { type: 'steps', items: [
-        { title: '第一步：准备文本内容', desc: '在输入框中粘贴待朗读文字。建议单次合成长度在 10~500 字之间，以获得最佳韵律表现。' },
-        { title: '第二步：选择预设发音人', desc: '在音色列表中根据场景挑选：如「沉稳男声」适合新闻与故事讲述，「元气女声」适合解说与日常对话。' },
-        { title: '第三步：试听与导出音频', desc: '点击「开始合成」，几秒内即可在内置播放器中即时试听，并支持一键下载标准 MP3 音频文件。' }
+        { title: '准备文本或音频', desc: '在 TTS 模式输入待合成文本，或在 ASR 模式上传/录制音频文件。' },
+        { title: '选择模型与音色参数', desc: '根据当前 API Key 可用语音模型选择合适的引擎、音色与语速。' },
+        { title: '试听与下载', desc: '合成完成后可在内置波形播放器中即时试听并下载音频文件。' }
       ]},
-      { type: 'h2', id: 'tts-tips', content: '利用标点符号调控说话停顿' },
-      { type: 'tip', title: '韵律技巧', content: '语音引擎对标点符号极为敏感：使用逗号「，」可产生 0.3 秒自然轻停顿；使用省略号「……」或破折号「——」可制造情绪悬念与深呼吸效果。' }
+      { type: 'tip', title: '停顿控制技巧', content: '合理使用逗号、省略号与破折号可显著改善语音合成的呼吸感与停顿节奏。' }
     ]
   },
   'prompt-guide': {
-    title: '提示词工程宝库',
-    sectionTitle: '核心功能使用手册',
-    description: '如何利用分类提示词库快速赋能日常工作，以及编写高质量 System Prompt 的工业级方法论。',
+    title: '提示词工程库',
+    sectionTitle: '核心工作区手册',
+    description: '检索结构化高质量 Prompt 模板并一键载入智能对话，也可结合 CRISPE 框架自建系统人设。',
     blocks: [
-      { type: 'h2', id: 'crispe-framework', content: '工业级 CRISPE 提示词框架' },
-      { type: 'p', content: '想要让 AI 输出达到专业水准，推荐遵循业界成熟的 CRISPE 结构化构建方法：' },
+      { type: 'h2', id: 'crispe-framework', content: 'CRISPE 提示词框架' },
       { type: 'steps', items: [
-        { title: 'C (Capacity / 角色)', desc: '你是一名拥有 10 年经验的高级前端技术架构师。' },
-        { title: 'R (Role / 人设)', desc: '精通 Vue 3 源码、TypeScript 类型系统与高性能渲染调优。' },
-        { title: 'I (Insight / 背景)', desc: '我们正在重构一个高并发的多模态 Web 平台。' },
-        { title: 'S (Statement / 任务)', desc: '请分析现有代码中的状态同步问题并提供重构方案。' },
-        { title: 'P (Personality / 风格)', desc: '语言风格严谨专业，按条目罗列，附带可直接运行的代码示例。' },
-        { title: 'E (Experiment / 示例)', desc: '例如输入某个错误示例时，请按 [原因分析] -> [修复代码] -> [防范建议] 呈现。' }
-      ]},
-      { type: 'h2', id: 'library-features', content: '提示词库实用功能' },
-      { type: 'p', content: '进入「提示词工程」页面后，你可以：' },
-      { type: 'steps', items: [
-        { title: '多维度标签筛选', desc: '按「编程开发」、「学术科研」、「文案策划」、「角色扮演」即时过滤。' },
-        { title: '一键载入对话工坊', desc: '点击卡片上的「立即使用」，系统将自动打开智能对话页面并填入该 Prompt，立即可用。' }
+        { title: 'C (Capacity / 角色)', desc: '明确模型所扮演的专业领域与经验背景。' },
+        { title: 'R (Role / 人设)', desc: '补充具体技能栈、方法论或视角限定。' },
+        { title: 'I (Insight / 背景)', desc: '提供项目上下文、约束条件与目标受众。' },
+        { title: 'S (Statement / 任务)', desc: '精准描述期望产出的具体动作与交付物。' },
+        { title: 'P (Personality / 风格)', desc: '约定行文风格、结构层级与严谨程度。' },
+        { title: 'E (Experiment / 示例)', desc: '给出 1–2 个输入/输出示例以收敛格式稳定性。' }
       ]}
     ]
   },
   'scenario-guide': {
-    title: '第13号列车 · 剧情推演',
-    sectionTitle: '互动体验与推演',
-    description: '沉浸式科幻悬疑 AVG 互动推演。探索永夜列车的秘密，收集线索碎片并决定全车人的命运。',
+    title: '第13号列车',
+    sectionTitle: '扩展实验模块',
+    description: '独立的互动叙事实验模块，演示状态机分支、记忆碎片收集与按需 LLM 增强对话。',
     blocks: [
-      { type: 'h2', id: 'story-worldview', content: '世界观与剧本背景' },
-      { type: 'p', content: '在无尽行驶于永夜冰原的极光列车上，封闭了整整十年的第13号车厢突发异常震动。你作为持有特别调查令的研究员登车，在狭窄昏暗的车厢走廊中，与多位各怀心事的 NPC 展开智谋交锋与心理博弈。' },
-      { type: 'h2', id: 'gameplay-rules', content: '互动推演核心机制' },
-      { type: 'steps', items: [
-        { title: '1. 分支抉择 (Branching Choices)', desc: '每一次对话选择都会记录在状态机中，影响 NPC 对你的信任度（Trust Value）。' },
-        { title: '2. 线索碎片收集 (Clue Inventory)', desc: '在不同车厢调查可发现日志残页、磁卡与录音带，集齐线索可解锁隐藏质询选项。' },
-        { title: '3. 多结局达成 (Multiple Endings)', desc: '故事包含【真相大白】、【永恒迷航】、【深渊协议】等多个正统与隐藏结局。' }
-      ]},
-      { type: 'tip', title: '体验建议', content: '推荐佩戴耳机游玩，沉浸式音效与打字机节奏将为你带来身临其境的视听小说体验。' }
+      { type: 'h2', id: 'story-worldview', content: '模块说明' },
+      { type: 'p', content: '第13号列车属于平台可插拔扩展实验模块（/scenario），支持离线原版剧本零延迟体验，也可在配置模型后开启 AI 动态场景生成与分支推演。' }
     ]
   },
   'game-guide': {
-    title: '永恒之刃 · 游戏体验',
-    sectionTitle: '互动体验与推演',
-    description: '探索 AI 驱动的动态战斗与数值对决引擎。',
+    title: '永恒之刃',
+    sectionTitle: '扩展实验模块',
+    description: '独立的交互式状态推演实验模块，展示外部互动项目挂载至平台的参考模式。',
     blocks: [
-      { type: 'h2', id: 'game-intro', content: '游戏机制与战斗系统' },
-      { type: 'p', content: '在「永恒之刃」中体验实时技能组合、属性克制与伤害结算。引擎采用事件驱动架构，支持角色状态动态计算与华丽视觉动效。' }
+      { type: 'h2', id: 'game-intro', content: '模块说明' },
+      { type: 'p', content: '永恒之刃（/game）作为可插拔模块独立运行，模型切换直接复用平台全局设置弹窗，与核心工作区内核保持解耦。' }
     ]
   },
   faq: {
     title: '常见问题与排错 (FAQ)',
     sectionTitle: '帮助与排错',
-    description: '遇到问题？在此查找高频问题的排查与解决方法。',
+    description: '高频配置、模型选择与本地存储问题排查指南。',
     blocks: [
-      { type: 'h2', id: 'faq-1', content: 'Q1：点击发送后提示「401 Unauthorized」怎么办？' },
-      { type: 'p', content: '这表示你的 API Key 无效或未正确填写。请前往「模型配置」面板，检查填入的 SiliconFlow API Key 是否完整且无多余空格。同时确认在平台注册时是否已激活免费额度。' },
-      { type: 'h2', id: 'faq-2', content: 'Q2：为什么生成有时候会变慢？' },
-      { type: 'p', content: '深度思考模型（如 R1）在处理复杂问题时需要经过多轮反思推演；同时在高峰期由于算力节点负载较高可能会稍有延迟，建议稍候重试。' },
-      { type: 'h2', id: 'faq-3', content: 'Q3：可以在手机端使用全部功能吗？' },
-      { type: 'p', content: '可以！MagicForge 全站均已完成移动端响应式深度适配，在手机浏览器中打开可畅享对话、画板、语音与剧本推演全部能力。' },
-      { type: 'h2', id: 'faq-4', content: 'Q4：生成的内容如何导出保存？' },
-      { type: 'p', content: '对话内容支持一键复制 Markdown 源码；生成的插画支持直接点击「下载高清图」；语音合成支持直接下载为 MP3 音频文件。' }
+      { type: 'h2', id: 'faq-1', content: 'Q1：提示「请先在模型选择器中选择一个可用模型」？' },
+      { type: 'p', content: 'MagicForge 已移除全部硬编码默认保底模型。请先在模型选择器中配置云端 API Key 后从实时列表选择，或连接本机 Ollama / 加载浏览器 WebGPU 模型。' },
+      { type: 'h2', id: 'faq-2', content: 'Q2：生图或对话报错 401 / 余额不足？' },
+      { type: 'p', content: '平台不再在接口报错时伪造本地假图或默认推荐。请检查 API Key 是否完整有效、当前账号余额是否充足，以及所选模型是否在当前 Key 授权范围内。' },
+      { type: 'h2', id: 'faq-3', content: 'Q3：本机 Ollama 服务显示无法连接？' },
+      { type: 'p', content: '请确认 Ollama 已启动，且已设置环境变量 OLLAMA_ORIGINS="*" 允许浏览器跨域直连，设置后需要完全退出并重启 Ollama。' },
+      { type: 'h2', id: 'faq-4', content: 'Q4：数据保存在哪里？会丢失吗？' },
+      { type: 'p', content: '对话会话、画布节点、资产与工作流均保存在当前浏览器的 IndexedDB（magicforge_db）中，刷新页面不会丢失；清理浏览器站点数据前建议通过工作流 JSON 导出做好备份。' }
     ]
   },
   feedback: {
-    title: '联系与技术交流',
+    title: '联系与开源社区',
     sectionTitle: '帮助与排错',
-    description: '欢迎提出功能建议、汇报 Bug 或与开发者社区交流互动。',
+    description: '欢迎提交 Issue、建议或参与共建。',
     blocks: [
-      { type: 'h2', id: 'channels', content: '官方交流与支持渠道' },
-      { type: 'p', content: '你可以通过以下官方渠道与我们取得联系：' },
+      { type: 'h2', id: 'channels', content: '交流与支持渠道' },
       { type: 'steps', items: [
-        { title: '官方技术博客', desc: '访问 CSDN 博客 (blog.csdn.net/nanchen_J) 查阅深度开发架构与大模型实战技术文章。' },
-        { title: '微信技术交流群', desc: '在页脚点击「微信交流」扫码添加开发者微信 SouthernWind_J 申请加入交流群。' },
-        { title: '开源代码仓库', desc: '访问 GitHub 仓库 (github.com/NanChen042/magicforge) 提交 Issue、提出 Pull Request 或点亮 Star 支持！' }
+        { title: '开源代码仓库', desc: '访问 GitHub (github.com/NanChen042/magicforge) 提交 Issue 或 Pull Request。' },
+        { title: '技术博客', desc: '访问 CSDN (blog.csdn.net/nanchen_J) 阅读架构与实践文章。' },
+        { title: '微信交流', desc: '在首页页脚点击「微信交流」获取联系方式。' }
       ]}
     ]
   }

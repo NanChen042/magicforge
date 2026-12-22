@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-transparent font-sans text-zinc-900 pb-16 relative">
+  <div class="min-h-screen bg-transparent font-sans text-zinc-900 pb-24 md:pb-16 relative">
     
     <!-- 全局背景点阵 -->
     <div class="absolute inset-0 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:24px_24px] pointer-events-none opacity-40"></div>
@@ -34,12 +34,12 @@
       <div class="flex flex-col md:flex-row items-center justify-between gap-4 bg-white p-3.5 rounded-md border border-zinc-200/90 shadow-2xs">
         
         <!-- 分类按钮组 -->
-        <div class="flex items-center gap-1.5 w-full md:w-auto overflow-x-auto pb-1 md:pb-0 custom-scrollbar">
+        <div class="flex flex-wrap md:flex-nowrap items-center gap-1.5 w-full md:w-auto md:overflow-x-auto no-scrollbar">
           <button
             v-for="cat in categories"
             :key="cat"
             @click="setActiveCategory(cat)"
-            class="px-3.5 py-1.5 rounded-sm text-xs font-semibold transition-all whitespace-nowrap cursor-pointer shrink-0"
+            class="min-h-[36px] md:min-h-0 px-3.5 py-1.5 rounded-sm text-xs font-semibold transition-all whitespace-nowrap cursor-pointer shrink-0"
             :class="activeCategory === cat 
               ? 'bg-blue-600 text-white shadow-2xs' 
               : 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100'"
@@ -54,7 +54,7 @@
             v-model="searchQuery"
             type="text"
             placeholder="搜索提示词标题或关键词..."
-            class="w-full bg-zinc-50 text-zinc-900 text-xs py-2 pl-8 pr-3 rounded-sm border border-zinc-200 focus:border-blue-600 focus:bg-white focus:outline-none transition-all"
+            class="w-full min-h-[40px] md:min-h-0 bg-zinc-50 text-zinc-900 text-xs py-2 pl-8 pr-3 rounded-sm border border-zinc-200 focus:border-blue-600 focus:bg-white focus:outline-none transition-all"
           />
           <svg class="w-4 h-4 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />

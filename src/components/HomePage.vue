@@ -3,7 +3,7 @@
     <!-- 上层冰白流光幕布：随滚动上移揭示底部固定克莱因蓝页脚（使用 overflow-clip 以便 sticky 正常触发并严密裁切圆角） -->
     <div
       ref="curtainRef"
-      class="relative z-10 flow-root bg-[#f8fafc] rounded-b-[24px] sm:rounded-b-[32px] shadow-[0_24px_56px_-20px_rgba(15,23,42,0.22)] pb-4 sm:pb-6"
+      class="relative z-10 flow-root overflow-x-clip bg-[#f8fafc] rounded-b-[24px] sm:rounded-b-[32px] shadow-[0_24px_56px_-20px_rgba(15,23,42,0.22)] pb-2 sm:pb-6"
     >
       <!-- 首页专属幕布内流光背景：不会透穿底部克莱因蓝页脚 -->
       <div
@@ -57,9 +57,12 @@
           @mouseenter="handleDockedEnter"
           @mouseleave="dockHovered = false"
         >
-          <!-- 仅悬停时向左展开的极简操作胶囊 -->
-          <div
-            class="mr-3 flex items-center gap-1 rounded-full border border-slate-200/90 bg-white/92 p-1 backdrop-blur-xl shadow-lg shadow-slate-900/10 transition-all duration-200"
+          <!-- 仅悬停时向左展开的极简液态玻璃操作胶囊 -->
+          <LiquidGlass
+            :blur="2"
+            :refraction-scale="1"
+            class="mr-3 rounded-full transition-all duration-200"
+            content-class="flex items-center gap-1 p-1"
             :class="dockHovered && isDocked
               ? 'opacity-100 translate-x-0 pointer-events-auto'
               : 'opacity-0 translate-x-2 pointer-events-none'"
@@ -67,20 +70,20 @@
             <button
               type="button"
               @click="scrollToHero"
-              class="rounded-full px-3 py-1.5 text-xs font-medium text-slate-700 hover:text-blue-600 hover:bg-blue-50/80 transition-colors cursor-pointer whitespace-nowrap"
+              class="rounded-full px-3 py-1.5 text-xs font-medium text-slate-700 hover:text-blue-600 hover:bg-white/60 transition-colors cursor-pointer whitespace-nowrap"
             >
               回到顶部
             </button>
             <router-link
               to="/api-demo"
-              class="inline-flex items-center gap-1 rounded-full bg-blue-600 hover:bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors whitespace-nowrap"
+              class="inline-flex items-center gap-1 rounded-full bg-gradient-to-b from-blue-500 to-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-[0_6px_14px_-4px_rgba(37,99,235,0.5),inset_0_1px_0_rgba(255,255,255,0.4)] transition-all whitespace-nowrap hover:brightness-105"
             >
               <span>AI 对话</span>
               <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
               </svg>
             </router-link>
-          </div>
+          </LiquidGlass>
 
           <!-- 透明圆形点击热区：无边框无底座，点击激起脉冲并飞回首屏 -->
           <button
@@ -93,49 +96,45 @@
       </div>
     </template>
 
-    <!-- 4. 移动端或减弱动画降级：轻量级右下角返回顶部 / AI 对话入口 -->
+    <!-- 4. 移动端或减弱动画降级：单颗紧凑返回顶部按钮（接近页脚时自动隐藏，绝不遮挡底部字标） -->
     <Transition
-      enter-active-class="transition duration-250 ease-out"
-      enter-from-class="opacity-0 translate-y-3 scale-95"
+      enter-active-class="transition duration-200 ease-out"
+      enter-from-class="opacity-0 translate-y-3 scale-90"
       enter-to-class="opacity-100 translate-y-0 scale-100"
-      leave-active-class="transition duration-200 ease-in"
+      leave-active-class="transition duration-150 ease-in"
       leave-from-class="opacity-100 translate-y-0 scale-100"
-      leave-to-class="opacity-0 translate-y-3 scale-95"
+      leave-to-class="opacity-0 translate-y-3 scale-90"
     >
-      <div
-        v-if="!useFloatingAgent && mobileShowDock"
-        class="fixed bottom-4 right-4 z-[40] flex items-center gap-1.5 rounded-full border border-slate-200/90 bg-white/92 p-1.5 backdrop-blur-md shadow-lg shadow-slate-900/10 select-none"
+      <LiquidGlass
+        v-if="!useFloatingAgent && mobileShowDock && !overFooter"
+        as="button"
+        type="button"
+        position="fixed"
+        interactive
+        :blur="2"
+        :refraction-scale="1.15"
+        aria-label="返回顶部"
+        class="bottom-[84px] right-4 z-[40] w-11 h-11 rounded-full cursor-pointer"
+        content-class="flex items-center justify-center w-full h-full text-slate-800 hover:text-blue-600"
+        @click="scrollToHero"
       >
-        <button
-          type="button"
-          @click="scrollToHero"
-          class="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-slate-700 hover:text-blue-600 transition-colors cursor-pointer"
-        >
-          <span class="relative flex h-2 w-2 items-center justify-center">
-            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75" />
-            <span class="relative inline-flex rounded-full h-2 w-2 bg-blue-600" />
-          </span>
-          <span>返回首屏</span>
-        </button>
-        <router-link
-          to="/api-demo"
-          class="inline-flex items-center gap-1 rounded-full bg-blue-600 hover:bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white transition-colors"
-        >
-          <span>AI 对话</span>
-        </router-link>
-      </div>
+        <svg class="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m18 15-6-6-6 6" />
+        </svg>
+      </LiquidGlass>
     </Transition>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import HeroSection from './home/HeroSection.vue'
 import ValueShowcase from './home/ValueShowcase.vue'
 import CapabilitiesMatrix from './home/CapabilitiesMatrix.vue'
 import MainFooter from './home/MainFooter.vue'
 import ParticleAgent from './ui/ParticleAgent.vue'
 import ShaderArt from './ui/ShaderArt.vue'
+import LiquidGlass from './ui/LiquidGlass.vue'
 import {
   createDefaultRig,
   UNITS_PER_SLOT,
@@ -239,6 +238,12 @@ const tickFlight = (now: number) => {
   const scrollTop = scrollContainer ? scrollContainer.scrollTop : window.scrollY
   mobileShowDock.value = scrollTop > 420
 
+  const curtainCheckEl = curtainRef.value
+  if (curtainCheckEl && !useFloatingAgent.value) {
+    const tabCenterY = window.innerHeight - 41
+    overFooter.value = curtainCheckEl.getBoundingClientRect().bottom < tabCenterY
+  }
+
   if (useFloatingAgent.value) {
     const slotEl = heroRef.value?.getSlotElement()
     if (slotEl && rigRef.current) {
@@ -324,7 +329,6 @@ const tickFlight = (now: number) => {
     }
   } else {
     flightT.value = 0
-    overFooter.value = false
     dockHovered.value = false
   }
 
@@ -390,7 +394,16 @@ onMounted(() => {
   flightRaf = requestAnimationFrame(tickFlight)
 })
 
+watch(
+  overFooter,
+  (val) => {
+    window.dispatchEvent(new CustomEvent('mf:footer-overlap', { detail: val }))
+  },
+  { immediate: true },
+)
+
 onUnmounted(() => {
+  window.dispatchEvent(new CustomEvent('mf:footer-overlap', { detail: false }))
   if (flightRaf) {
     cancelAnimationFrame(flightRaf)
     flightRaf = 0

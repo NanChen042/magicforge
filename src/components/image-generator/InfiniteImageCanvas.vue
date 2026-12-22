@@ -3,10 +3,10 @@
     ref="viewportRef"
     tabindex="0"
     :class="[
-      'relative select-none overflow-hidden bg-[#fafafa] transition-colors outline-none',
+      'relative select-none overflow-hidden bg-[#fafafa] transition-colors outline-none touch-none',
       isFullscreen
         ? 'fixed inset-0 z-50 h-screen w-screen rounded-none'
-        : 'h-[620px] sm:h-[680px] w-full rounded-xl border border-slate-200/90 shadow-[0_10px_32px_-18px_rgba(15,23,42,0.1)]',
+        : 'h-[460px] sm:h-[640px] w-full rounded-xl border border-slate-200/90 shadow-[0_10px_32px_-18px_rgba(15,23,42,0.1)]',
       isSpacePressed || isPanning ? 'cursor-grab active:cursor-grabbing' : 'cursor-default',
       isFileDragging ? 'ring-2 ring-blue-500/70 bg-blue-50/30' : '',
     ]"

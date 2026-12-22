@@ -1,7 +1,7 @@
 <template>
   <!-- Hero Section: 透出全站冰蓝流光 + 21st.dev 级排版与 BlurFade 编排 + 黑白 WebGL ParticleAgent -->
   <section
-    class="relative w-full min-h-[calc(100vh-4rem)] lg:h-[calc(100vh-4rem)] bg-transparent text-slate-900 overflow-hidden flex flex-col justify-between"
+    class="relative w-full min-h-0 lg:h-[calc(100vh-4rem)] pt-8 pb-8 sm:pt-12 sm:pb-10 lg:py-0 bg-transparent text-slate-900 overflow-hidden flex flex-col justify-between"
     @pointermove="handleStagePointerMove"
     @pointerleave="handleStagePointerLeave"
   >
@@ -18,12 +18,12 @@
       />
     </div>
 
-    <!-- 主视觉双栏舞台 -->
-    <div class="relative z-10 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 flex-1 flex items-center py-4 sm:py-6 lg:py-4">
+    <!-- 主视觉双栏舞台（移动端：纯净排版直达；桌面端：左文右粒子双栏） -->
+    <div class="relative z-10 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 flex-1 flex items-center py-2 sm:py-6 lg:py-4">
       <div class="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
 
-        <!-- 左侧：编辑级排版、BlurFade 入场编排、TextShimmer 与 Blur WordFlip -->
-        <div class="lg:col-span-7 space-y-5 text-center lg:text-left select-none">
+        <!-- 左侧文案区 -->
+        <div class="lg:col-span-7 space-y-4 sm:space-y-5 text-center lg:text-left select-none">
           <!-- 极简结构眉毛标签 -->
           <div
             class="blur-fade-in inline-flex items-center gap-2.5 justify-center lg:justify-start"
@@ -36,10 +36,10 @@
           </div>
 
           <!-- 主标题：两行克制字重排版 + 金属流光扫掠 -->
-          <h1 class="hero-display-font text-[2.15rem] sm:text-5xl lg:text-[2.85rem] xl:text-[3.4rem] font-semibold tracking-[-0.035em] leading-[1.16] text-slate-900">
+          <h1 class="hero-display-font text-[1.95rem] sm:text-5xl lg:text-[2.85rem] xl:text-[3.4rem] font-semibold tracking-[-0.035em] leading-[1.18] text-slate-900">
             <span class="blur-fade-in block" style="--delay: 140ms;">云端与本地协同的</span>
             <span
-              class="blur-fade-in mt-1.5 inline-flex flex-wrap items-baseline justify-center lg:justify-start gap-x-1.5"
+              class="blur-fade-in mt-1 inline-flex flex-wrap items-baseline justify-center lg:justify-start gap-x-1.5"
               style="--delay: 230ms;"
             >
               <span class="shimmer-brand font-bold tracking-[-0.04em]">MagicForge</span>
@@ -49,7 +49,7 @@
 
           <!-- 精炼副标题 -->
           <p
-            class="blur-fade-in text-[15px] sm:text-base lg:text-[17px] text-slate-500 max-w-xl mx-auto lg:mx-0 leading-[1.75] font-normal"
+            class="blur-fade-in text-[13.5px] sm:text-base lg:text-[17px] text-slate-500 max-w-xl mx-auto lg:mx-0 leading-[1.65] sm:leading-[1.75] font-normal"
             style="--delay: 330ms;"
           >
             通过统一模型网关接入云端 API、本机服务与浏览器 WebGPU，将深度推理、节点画布与语音工作流整合在本地优先的可扩展架构中。
@@ -57,7 +57,7 @@
 
           <!-- Blur WordFlip 核心能力平滑翻牌 -->
           <div
-            class="blur-fade-in h-6 flex items-center justify-center lg:justify-start gap-2.5 text-xs sm:text-sm"
+            class="blur-fade-in h-5 sm:h-6 flex items-center justify-center lg:justify-start gap-2.5 text-xs sm:text-sm"
             style="--delay: 410ms;"
             aria-hidden="true"
           >
@@ -71,50 +71,69 @@
           </div>
           <span class="sr-only">MagicForge 支持三轨统一模型网关、节点画布与视觉生成、语音合成与实时转写，以及本地优先存储与离线推理。</span>
 
-          <!-- 高光精密质感行动按钮群 -->
+          <!-- 液态玻璃行动按钮群 -->
           <div
-            class="blur-fade-in pt-1.5 flex flex-col sm:flex-row gap-3 justify-center lg:justify-start items-center"
+            class="blur-fade-in pt-1.5 flex flex-row flex-wrap gap-2.5 sm:gap-3 justify-center lg:justify-start items-center"
             style="--delay: 500ms;"
           >
-            <router-link
-              to="/api-demo"
-              class="group relative overflow-hidden rounded-full px-6 py-3 bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white text-sm font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_10px_24px_-10px_rgba(37,99,235,0.65)] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_14px_28px_-10px_rgba(37,99,235,0.75)] transition-all flex items-center gap-2 cursor-pointer font-sans"
+            <LiquidGlass
+              variant="blue"
+              interactive
+              shimmer
+              :blur="1.5"
+              :refraction-scale="1.05"
+              class="rounded-full"
+              content-class="flex items-center"
             >
-              <div class="absolute inset-0 -translate-x-full group-hover:translate-x-full bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-1000 ease-in-out pointer-events-none" />
-              <span class="relative z-10 tracking-wide">进入工作台</span>
-              <svg class="w-4 h-4 group-hover:translate-x-1 transition-transform duration-200 relative z-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-              </svg>
-            </router-link>
+              <router-link
+                to="/api-demo"
+                class="group relative overflow-hidden rounded-full px-5 sm:px-6 min-h-[44px] py-2.5 sm:py-3 text-white text-sm font-medium flex items-center gap-2 cursor-pointer font-sans"
+              >
+                <div class="absolute inset-0 -translate-x-full group-hover:translate-x-full bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-1000 ease-in-out pointer-events-none" />
+                <span class="relative z-10 tracking-wide">进入工作台</span>
+                <svg class="w-4 h-4 group-hover:translate-x-1 transition-transform duration-200 relative z-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                </svg>
+              </router-link>
+            </LiquidGlass>
 
-            <router-link
-              to="/prompt-library"
-              class="group rounded-full px-5 py-3 bg-white/80 hover:bg-white text-slate-600 hover:text-slate-950 text-sm font-medium border border-slate-900/[0.09] hover:border-slate-900/20 shadow-[0_1px_2px_rgba(15,23,42,0.04)] backdrop-blur-sm active:scale-[0.98] transition-all flex items-center gap-2 cursor-pointer"
+            <LiquidGlass
+              variant="clear"
+              interactive
+              :blur="1.5"
+              :refraction-scale="1.05"
+              class="rounded-full"
+              content-class="flex items-center"
             >
-              <svg class="w-4 h-4 text-slate-400 group-hover:text-blue-600 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-              </svg>
-              <span class="tracking-wide">提示词库</span>
-            </router-link>
+              <router-link
+                to="/prompt-library"
+                class="group rounded-full px-4 sm:px-5 min-h-[44px] py-2.5 sm:py-3 text-slate-700 hover:text-slate-950 text-sm font-medium flex items-center gap-2 cursor-pointer"
+              >
+                <svg class="w-4 h-4 text-slate-500 group-hover:text-blue-600 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                </svg>
+                <span class="tracking-wide">提示词库</span>
+              </router-link>
+            </LiquidGlass>
           </div>
         </div>
 
-        <!-- 右侧：桌面端预留锚点槽位由全页统一画布无缝飞行渲染，移动端降级内联渲染 -->
-        <div class="lg:col-span-5 relative flex flex-col items-center">
+        <!-- 桌面端专属粒子智能体（移动端完全不挂载 WebGL 画布） -->
+        <div class="hidden lg:flex lg:col-span-5 relative flex-col items-center">
           <div
             v-if="externalAgent"
             ref="slotAnchorRef"
             title="点击触发粒子脉冲"
-            class="relative z-10 h-[300px] sm:h-[360px] lg:h-[min(450px,54vh)] w-full cursor-pointer"
+            class="relative z-10 h-[min(450px,54vh)] w-full cursor-pointer"
             @click="emit('agent-click')"
           />
           <ParticleAgent
-            v-else
+            v-else-if="isDesktopViewport"
             ref="inlineAgentRef"
             :state="currentState"
             theme="light"
             bg-class="bg-transparent"
-            class="relative z-10 h-[300px] sm:h-[360px] lg:h-[min(450px,54vh)] w-full cursor-pointer"
+            class="relative z-10 h-[min(450px,54vh)] w-full cursor-pointer"
             @click="handleInlineClick"
           />
         </div>
@@ -122,12 +141,15 @@
       </div>
     </div>
 
-    <!-- 底部状态交互控制栏：磨砂玻璃全圆角胶囊 + 完整 12 个官方动作切换 -->
-    <div class="relative z-20 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pb-4 sm:pb-5 flex justify-center">
-      <div
+    <!-- 桌面端专属：底部 12 状态液态玻璃交互控制栏 -->
+    <div class="hidden lg:flex relative z-20 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pb-5 justify-center">
+      <LiquidGlass
         role="radiogroup"
         aria-label="智能体粒子状态切换"
-        class="inline-flex max-w-full flex-wrap justify-center gap-1 rounded-full border border-slate-900/[0.07] bg-white/80 p-1.5 backdrop-blur-xl shadow-[0_8px_30px_-12px_rgba(15,23,42,0.12)]"
+        :blur="2.5"
+        :refraction-scale="1.1"
+        class="rounded-full max-w-full"
+        content-class="inline-flex max-w-full flex-wrap justify-center gap-1 p-1.5"
       >
         <button
           v-for="item in PARTICLE_AGENT_STATES"
@@ -138,14 +160,14 @@
           :aria-checked="currentState === item.id"
           :title="`${item.labelZh} (${item.label})：${item.noteZh}`"
           @click="selectState(item.id)"
-          class="rounded-full px-3 py-1.5 text-xs font-medium transition-all cursor-pointer select-none"
+          class="rounded-full px-3 py-1.5 text-xs font-medium transition-all cursor-pointer select-none shrink-0 whitespace-nowrap"
           :class="currentState === item.id
-            ? 'bg-blue-600 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_2px_8px_-2px_rgba(37,99,235,0.5)]'
-            : 'text-slate-600 hover:text-blue-600 hover:bg-blue-50/70'"
+            ? 'bg-gradient-to-b from-blue-500 to-blue-600 text-white shadow-[0_6px_16px_-4px_rgba(37,99,235,0.55),inset_0_1px_1px_rgba(255,255,255,0.45)]'
+            : 'text-slate-700 hover:text-blue-600 hover:bg-white/55'"
         >
           {{ item.labelZh }}
         </button>
-      </div>
+      </LiquidGlass>
     </div>
   </section>
 </template>
@@ -153,6 +175,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import ParticleAgent from '../ui/ParticleAgent.vue'
+import LiquidGlass from '../ui/LiquidGlass.vue'
 import { PARTICLE_AGENT_STATES, type ParticleAgentState } from '@/utils/particleAgentEngine'
 
 const props = withDefaults(defineProps<{
@@ -180,6 +203,9 @@ const currentCapability = computed(() => capabilities[capabilityIndex.value])
 const internalState = ref<ParticleAgentState>('idle')
 const currentState = computed(() => props.activeState ?? internalState.value)
 
+const isDesktopViewport = ref(false)
+let desktopMediaQuery: MediaQueryList | null = null
+
 const slotAnchorRef = ref<HTMLDivElement | null>(null)
 const inlineAgentRef = ref<InstanceType<typeof ParticleAgent> | null>(null)
 
@@ -192,6 +218,10 @@ const handleInlineClick = () => {
   inlineAgentRef.value?.pulse()
   inlineAgentRef.value?.ripple(1.4)
   emit('agent-click')
+}
+
+const syncDesktopViewport = () => {
+  isDesktopViewport.value = desktopMediaQuery?.matches ?? false
 }
 
 const handleStagePointerMove = (event: PointerEvent) => {
@@ -211,6 +241,10 @@ defineExpose({
 let flipInterval: ReturnType<typeof setInterval> | undefined
 
 onMounted(() => {
+  desktopMediaQuery = window.matchMedia('(min-width: 1024px)')
+  syncDesktopViewport()
+  desktopMediaQuery.addEventListener('change', syncDesktopViewport)
+
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     return
   }
@@ -221,6 +255,8 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  desktopMediaQuery?.removeEventListener('change', syncDesktopViewport)
+  desktopMediaQuery = null
   if (flipInterval) {
     clearInterval(flipInterval)
   }

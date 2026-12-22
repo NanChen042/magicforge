@@ -44,6 +44,7 @@ declare module 'vue' {
     ImageGeneratorForm: typeof import('./src/components/image-generator/ImageGeneratorForm.vue')['default']
     ImageGeneratorResults: typeof import('./src/components/image-generator/ImageGeneratorResults.vue')['default']
     InfiniteImageCanvas: typeof import('./src/components/image-generator/InfiniteImageCanvas.vue')['default']
+    LiquidGlass: typeof import('./src/components/ui/LiquidGlass.vue')['default']
     MainFooter: typeof import('./src/components/home/MainFooter.vue')['default']
     MessageItem: typeof import('./src/components/deepseek/chat/MessageItem.vue')['default']
     ModelSelector: typeof import('./src/components/deepseek/ModelSelector.vue')['default']
@@ -59,5 +60,7 @@ declare module 'vue' {
     StickerSwapWordmark: typeof import('./src/components/ui/StickerSwapWordmark.vue')['default']
     TransformModal: typeof import('./src/components/deepseek/modals/TransformModal.vue')['default']
     ValueShowcase: typeof import('./src/components/home/ValueShowcase.vue')['default']
+    WorkflowCanvas: typeof import('./src/components/workflow/WorkflowCanvas.vue')['default']
+    WorkflowInspector: typeof import('./src/components/workflow/WorkflowInspector.vue')['default']
   }
 }

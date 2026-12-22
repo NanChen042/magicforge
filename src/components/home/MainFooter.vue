@@ -12,13 +12,13 @@
       "
     />
 
-    <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 sm:pt-16 pb-5 sm:pb-7 flex flex-col justify-between min-h-[360px] sm:min-h-[420px]">
+    <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-16 pb-24 md:pb-7 flex flex-col justify-between min-h-0 sm:min-h-[400px]">
 
       <!-- 上半部分：品牌短句 + 3 列导航 -->
-      <div class="grid grid-cols-1 md:grid-cols-12 gap-9 sm:gap-10">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-6 sm:gap-10">
 
         <!-- 左侧：精简品牌理念与外联胶囊 -->
-        <div class="md:col-span-5 space-y-5 text-center sm:text-left">
+        <div class="md:col-span-5 space-y-4 sm:space-y-5 text-center sm:text-left">
           <p class="text-sm sm:text-base text-white/90 font-normal leading-relaxed max-w-sm mx-auto sm:mx-0">
             模块化、可扩展的多模态 AI 工作台，连接云端算力与本地推理。
           </p>
@@ -28,7 +28,7 @@
               href="https://github.com/NanChen042/magicforge"
               target="_blank"
               rel="noopener noreferrer"
-              class="inline-flex items-center gap-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 px-3.5 py-1.5 text-xs font-medium text-white transition-colors"
+              class="inline-flex items-center gap-1.5 rounded-full bg-white/14 hover:bg-white/24 border border-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.38)] backdrop-blur-md px-4 py-2 text-xs font-medium text-white transition-all active:scale-95"
             >
               <span>GitHub</span>
               <span aria-hidden="true">↗</span>
@@ -37,7 +37,7 @@
             <button
               type="button"
               @click="showContactModal = true"
-              class="inline-flex items-center gap-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 px-3.5 py-1.5 text-xs font-medium text-white transition-colors cursor-pointer"
+              class="inline-flex items-center gap-1.5 rounded-full bg-white/14 hover:bg-white/24 border border-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.38)] backdrop-blur-md px-4 py-2 text-xs font-medium text-white transition-all active:scale-95 cursor-pointer"
             >
               <span>邮件联系</span>
             </button>
@@ -45,7 +45,7 @@
             <button
               type="button"
               @click="showJoinModal = true"
-              class="inline-flex items-center gap-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 px-3.5 py-1.5 text-xs font-medium text-white transition-colors cursor-pointer"
+              class="inline-flex items-center gap-1.5 rounded-full bg-white/14 hover:bg-white/24 border border-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.38)] backdrop-blur-md px-4 py-2 text-xs font-medium text-white transition-all active:scale-95 cursor-pointer"
             >
               <span>微信交流</span>
             </button>
@@ -63,6 +63,7 @@
             <ul class="space-y-2.5 text-xs sm:text-sm">
               <li><router-link to="/api-demo" class="text-white/75 hover:text-white transition-colors">智能对话</router-link></li>
               <li><router-link to="/ai-image" class="text-white/75 hover:text-white transition-colors">灵感画板</router-link></li>
+              <li><router-link to="/workflow" class="text-white/75 hover:text-white transition-colors">节点工作流</router-link></li>
               <li><router-link to="/ai-audio" class="text-white/75 hover:text-white transition-colors">智能语音</router-link></li>
               <li><router-link to="/prompt-library" class="text-white/75 hover:text-white transition-colors">提示词工程库</router-link></li>
             </ul>
@@ -97,7 +98,7 @@
             </h4>
             <ul class="space-y-2.5 text-xs sm:text-sm">
               <li class="sm:hidden">
-                <router-link to="/prompt-library" class="text-white/75 hover:text-white transition-colors">提示词工程库</router-link>
+                <router-link to="/docs" class="text-white/75 hover:text-white transition-colors">开发文档中心</router-link>
               </li>
               <li>
                 <a
@@ -123,7 +124,7 @@
       </div>
 
       <!-- 下半部分：版权基线 + 巨型建筑感品牌字标 -->
-      <div class="mt-10 sm:mt-12 pt-5 border-t border-white/15 space-y-3 sm:space-y-4">
+      <div class="mt-6 sm:mt-10 pt-4 sm:pt-5 border-t border-white/15 space-y-2.5 sm:space-y-4">
         <div class="flex flex-col sm:flex-row justify-between items-center gap-2 text-center sm:text-left">
           <p class="text-xs text-white/65 font-mono">
             © 2026 MagicForge Studio. All rights reserved.
@@ -140,7 +141,7 @@
           word="Forge"
           :stickers="FOOTER_STICKERS"
           :interval="3200"
-          class="font-display text-[clamp(3.1rem,12.2vw,10.25rem)] font-bold tracking-[-0.055em] leading-[0.88] text-white/95 select-none"
+          class="font-display text-[clamp(3.1rem,12.2vw,10.25rem)] font-bold tracking-[-0.055em] leading-[0.88] text-white/95 select-none pb-1"
         />
       </div>
     </div>

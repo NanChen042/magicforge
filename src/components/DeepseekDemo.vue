@@ -19,6 +19,24 @@
       </div>
     </div>
 
+    <!-- 移动端 / 平板端滑出历史会话抽屉 -->
+    <Teleport to="body">
+      <div v-if="mobileSidebarOpen" class="fixed inset-0 z-50 xl:hidden">
+        <div class="absolute inset-0 bg-slate-900/35 backdrop-blur-xs" @click="mobileSidebarOpen = false" />
+        <div class="absolute inset-y-0 left-0 w-[min(82vw,288px)] bg-white shadow-2xl flex flex-col">
+          <SessionSidebar
+            :sessions="sessions"
+            :currentSessionId="currentSessionId"
+            @create-new="handleCreateNewSession(); mobileSidebarOpen = false"
+            @select-session="(id) => { handleSelectSession(id); mobileSidebarOpen = false }"
+            @delete-session="handleDeleteSession"
+            @clear-all="handleClearAllSessions"
+            @toggle-collapse="mobileSidebarOpen = false"
+          />
+        </div>
+      </div>
+    </Teleport>
+
     <!-- 右侧滑出抽屉按需配置参数（移除桌面端常驻参数面板） -->
 
     <!-- 主内容区域：全屏沉浸式 Chat 界面 -->
@@ -71,7 +89,7 @@
         :isVoiceTranscribing="isVoiceTranscribing"
         :speakingMessageIndex="speakingMessageIndex"
         :ttsLoadingIndex="ttsLoadingIndex"
-        @toggle-sidebar="showSidebar = !showSidebar"
+        @toggle-sidebar="handleToggleSidebar"
         @create-new="handleCreateNewSession"
         @select-model="handleSelectModel"
         @refresh-models="loadAvailableModels"
@@ -191,6 +209,14 @@ const props = defineProps({
 
 // 基本设置
 const showSidebar = ref(true);
+const mobileSidebarOpen = ref(false);
+const handleToggleSidebar = () => {
+  if (typeof window !== 'undefined' && window.innerWidth < 1280) {
+    mobileSidebarOpen.value = !mobileSidebarOpen.value;
+  } else {
+    showSidebar.value = !showSidebar.value;
+  }
+};
 const userInput = ref("");
 const streaming = ref(true);
 const temperature = ref(0.7);
@@ -1374,5 +1400,13 @@ onUnmounted(() => {
 :deep(.config-drawer .el-drawer__body) {
   padding: 0;
   overflow-y: auto;
+}
+
+:deep(.config-drawer .el-drawer__close-btn) {
+  min-width: 36px;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 </style>

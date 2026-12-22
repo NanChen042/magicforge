@@ -1,15 +1,15 @@
 <template>
   <div class="w-full h-full flex flex-col bg-transparent overflow-hidden min-h-0 relative">
 
-    <!-- 1. 极简通透顶栏（模型选择 + 侧栏切换 + 按需滑出参数抽屉） -->
-    <header class="h-13 shrink-0 px-4 sm:px-6 border-b border-slate-200/60 bg-white/70 backdrop-blur-xl flex items-center justify-between gap-2 z-30">
+    <!-- 1. 极简通透顶栏（增加 relative 确保 z-30 层叠上下文，杜绝模型下拉透穿下方内容） -->
+    <header class="relative h-14 sm:h-13 shrink-0 px-3 sm:px-6 border-b border-slate-200/60 bg-white/85 backdrop-blur-xl flex items-center justify-between gap-2 z-30">
       <div class="flex items-center gap-1.5 min-w-0">
-        <!-- 展开/收起左侧历史目录（桌面端收起时显示图标按钮） -->
+        <!-- 展开/收起左侧历史目录（全端可用：桌面端折叠侧栏，移动端打开抽屉） -->
         <button
           type="button"
           @click="$emit('toggle-sidebar')"
-          class="hidden xl:inline-flex items-center justify-center w-8 h-8 rounded-lg transition-colors cursor-pointer shrink-0"
-          :class="isSidebarVisible ? 'text-blue-600 bg-blue-50/70' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'"
+          class="inline-flex items-center justify-center w-9 h-9 sm:w-8 sm:h-8 rounded-lg transition-colors cursor-pointer shrink-0"
+          :class="isSidebarVisible ? 'xl:text-blue-600 xl:bg-blue-50/70 text-slate-600 hover:bg-slate-100' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'"
           :title="isSidebarVisible ? '收起历史会话' : '展开历史会话'"
           aria-label="切换历史会话侧栏"
         >
@@ -103,7 +103,7 @@
           @click="$emit('open-settings')"
           @mouseenter="settingsHovered = true"
           @mouseleave="settingsHovered = false"
-          class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-medium transition-colors cursor-pointer"
+          class="inline-flex items-center justify-center gap-1.5 min-w-[36px] h-9 sm:h-8 px-2.5 rounded-lg text-xs font-medium transition-colors cursor-pointer"
           :class="isDesktopConfigVisible ? 'bg-blue-50 text-blue-600' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'"
           title="模型与采样参数调节"
         >
@@ -151,8 +151,8 @@
           :texts="emptyStateTitles"
           class-name="h-[118px] sm:h-[136px]"
         />
-        <p class="-mt-2 text-xs sm:text-sm text-slate-400">
-          支持深度思考推理、对话内直接生成画作，以及语音实时录入与朗读
+        <p class="-mt-2 px-3 text-xs sm:text-sm text-slate-400 text-balance">
+          支持深度思考、对话内生图与语音实时交互
         </p>
       </div>
 
@@ -263,7 +263,7 @@
               @keydown.enter.exact.prevent="handleEnter"
               @keydown.enter.shift.exact="handleShiftEnter"
               :rows="conversationHistory.length === 0 ? 3 : 2"
-              :placeholder="composerMode === 'image' ? '描述想生成的画面，Enter 直接在对话中出图...' : '输入问题、粘贴代码或点击右下角麦克风说话（Enter 发送）...'"
+              :placeholder="composerMode === 'image' ? '描述想生成的画面，直接在对话中出图...' : '输入问题、粘贴代码或点击语音输入...'"
               class="w-full resize-none border-0 bg-transparent px-4 pt-3.5 pb-13 text-sm sm:text-[15px] leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-0 font-sans"
             />
 
@@ -274,7 +274,7 @@
                 <button
                   type="button"
                   @click="handleToggleReasoning"
-                  class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer select-none border"
+                  class="flex items-center gap-1.5 min-h-[36px] sm:min-h-0 px-2.5 py-1.5 sm:py-1 rounded-lg text-xs font-medium transition-all cursor-pointer select-none border"
                   :class="composerMode === 'chat' && showReasoningTab
                     ? 'bg-blue-50 text-blue-600 border-blue-200 shadow-2xs font-semibold'
                     : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200/80'"
@@ -290,7 +290,7 @@
                 <button
                   type="button"
                   @click="toggleImageMode"
-                  class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer select-none border"
+                  class="flex items-center gap-1.5 min-h-[36px] sm:min-h-0 px-2.5 py-1.5 sm:py-1 rounded-lg text-xs font-medium transition-all cursor-pointer select-none border"
                   :class="composerMode === 'image'
                     ? 'bg-blue-50 text-blue-600 border-blue-200 shadow-2xs font-semibold'
                     : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200/80'"

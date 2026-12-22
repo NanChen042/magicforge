@@ -22,6 +22,12 @@ const router = createRouter({
       meta: { title: 'AI图像生成' }
     },
     {
+      path: '/workflow',
+      name: 'workflow',
+      component: () => import('../views/WorkflowView.vue'),
+      meta: { title: '多模态工作流' }
+    },
+    {
       path: '/ai-audio',
       name: 'ai-audio',
       component: () => import('../views/AIAudioView.vue'),

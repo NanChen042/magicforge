@@ -27,7 +27,7 @@
 │     强类型节点 Schema  |  DAG 执行器  |  Skill / Tool / MCP 注册表     │
 ├──────────────────────────────────────────────────────────────────────┤
 │ L2. 领域核心层 (src/core/ · 纯 TypeScript，100% 脱离 Vue 组件)        │
-│     AI Gateway (Chat/Img/TTS/ASR/Embed)  |  Project & Asset Storage  │
+│     ai/gateway.ts  |  storage/ (Dexie v2)  |  workflow/ (DAG 引擎)   │
 ├──────────────────────────────────────────────────────────────────────┤
 │ L1. 运行时与多端适配层 (Platform & Transport Adapters)                │
 │     Web / PWA (直连 + WebGPU) | Tauri 2 桌面端 | 可选轻 BFF 云端后端    │
@@ -61,14 +61,25 @@
 
 | 阶段 | 形态 | 核心目标 |
 | :--- | :--- | :--- |
-| **Phase 1（当前）** | **规范地基与负债清理** | 清理死文件、确立本规范文档、统一克制专业的产品表达 |
-| **Phase 2** | **统一 `AI Gateway` 收口** | 将 `src/services/` 下分散的 9 个服务文件收敛到 `src/core/ai/gateway.ts`，统一鉴权、错误处理、流式 `<think>` 解析与取消信号 |
-| **Phase 3** | **Local-First 资产层（IndexedDB）** | 引入 `Dexie.js` 持久化 `projects / assets / threads / canvases`，淘汰 `localStorage` 容量瓶颈与 `sessionStorage` 跨页传值，支持工程 JSON 导入导出 |
-| **Phase 4** | **多模态节点画布与多端 Shell** | 拆分巨型视图，将画布升级为支持文本/图像/音频互联的强类型节点图；按需通过 **Tauri 2** 打包轻量桌面端（消除 Ollama CORS、支持本地文件与原生 MCP Server），或在有商业化/协作需求时接入轻 BFF（Hono / Cloudflare Workers / FastAPI + Supabase/Postgres） |
+| **Phase 1（已完成）** | **规范地基与负债清理** | 清理死文件、确立本规范文档、统一克制专业的产品表达 |
+| **Phase 2（已完成）** | **统一 `AI Gateway` 收口** | 收敛全站模型调用至 `src/core/ai/gateway.ts`，统一鉴权、错误处理、流式 `<think>` 解析、去硬编码保底模型与取消信号 |
+| **Phase 3（已完成）** | **Local-First 资产层（IndexedDB）** | 引入 `Dexie.js` 持久化 `projects / assets / threads / canvases / workflows`，自动迁移旧版存储并支持 JSON 导入导出 |
+| **Phase 4A（已完成）** | **多模态 DAG 工作流内核与节点画布** | 落地纯 TS 节点注册表、Kahn 拓扑 DAG 执行器、内置模板、JSON 导入导出及 `/workflow` 节点编排工作台（文本 / 推理 / 图像 / 语音串联） |
+| **Phase 4B（规划中）** | **域驱动拆分、单测与多端 Shell** | 渐进重命名旧路由与视图（`/api-demo` → `/chat`）、拆分超大组件、补充 Vitest 核心单测；按需套壳 **Tauri 2** 桌面端或接入轻 BFF（Hono / Cloudflare Workers + Postgres / R2） |
 
 ---
 
-## 5. 文案语气规范
+## 5. 文档单一事实源（Documentation Source of Truth）
+
+历史遗留的根目录 `docs/`、`assets/`、`Kolors_AI_Studio.md`、`llms*.txt` 及空的 `src/docs/` 已完成清理，全站文档统一收敛至三处：
+
+1. [README.md](./README.md)：项目定位、功能总表、目录结构与本地启动指南；
+2. [ARCHITECTURE.md](./ARCHITECTURE.md)：长期架构分层、工程规范与演进路线图；
+3. [DocsView.vue](./src/views/DocsView.vue)（`/docs`）：应用内帮助中心与使用排查手册。
+
+---
+
+## 6. 文案语气规范
 
 - **克制、精准、工程化**（参考 Linear / Vercel / Raycast）。
 - 避免空洞的营销黑话（如“一条中枢”“锻造全新维度”“摒弃繁杂回归本质”“赋能”）。
