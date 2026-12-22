@@ -9,9 +9,15 @@
     />
 
     <header
-      class="fixed top-0 left-0 right-0 z-50 h-16 bg-transparent pointer-events-none"
+      class="fixed top-0 left-0 right-0 z-50 h-16 pointer-events-none"
       @click="closeMenus"
     >
+      <!-- 滚动/打开菜单时平滑淡入白底（不加 backdrop-blur，避免成为 backdrop root 导致子级 LiquidGlass 变暗） -->
+      <div
+        aria-hidden="true"
+        class="pointer-events-none absolute inset-0 transition-all duration-300 ease-out"
+        :class="headerBackdropClass"
+      />
       
       <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full">
         <div class="flex justify-between items-center h-full">
@@ -25,10 +31,16 @@
             />
           </router-link>
 
-          <!-- 中间：桌面端 ExpandingTabs 立体触感胶囊导航（文字全部常显，高亮立体白胶囊） -->
-          <nav
+          <!-- 中间：桌面端光学 LiquidGlass 胶囊导航（文字全部常显 + 高亮立体白胶囊） -->
+          <LiquidGlass
+            as="nav"
             aria-label="主导航"
-            class="hidden md:flex items-center gap-1 ml-6 lg:ml-8 mr-auto rounded-full border border-black/[0.045] bg-white/45 backdrop-blur-md p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.98),0_4px_16px_-6px_rgba(15,23,42,0.06)] pointer-events-auto"
+            :overflow-visible="true"
+            shimmer
+            :blur="0.9"
+            :refraction-scale="1.25"
+            class="hidden md:flex ml-6 lg:ml-8 mr-auto rounded-full pointer-events-auto"
+            content-class="flex items-center gap-1 p-1.5"
           >
             <router-link
               v-for="item in directNavItems"
@@ -111,10 +123,15 @@
             >
               <span>提示词</span>
             </router-link>
-          </nav>
+          </LiquidGlass>
 
-          <!-- 右侧：同款 ExpandingTabs 立体触感托盘（帮助中心文字常显 + API 设置圆钮） -->
-          <div class="hidden sm:flex items-center gap-1.5 ml-4 relative rounded-full border border-black/[0.045] bg-white/45 backdrop-blur-md p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.98),0_4px_16px_-6px_rgba(15,23,42,0.06)] pointer-events-auto">
+          <!-- 右侧：同款光学 LiquidGlass 胶囊（帮助中心文字常显 + API 设置圆钮） -->
+          <LiquidGlass
+            :blur="0.9"
+            :refraction-scale="1.15"
+            class="hidden sm:flex ml-4 rounded-full pointer-events-auto"
+            content-class="flex items-center gap-1.5 p-1.5"
+          >
             <router-link
               to="/docs"
               :aria-current="route.path === '/docs' ? 'page' : undefined"
@@ -144,7 +161,7 @@
                 aria-hidden="true"
               />
             </button>
-          </div>
+          </LiquidGlass>
 
           <!-- 移动端右上角：液态玻璃 API 按钮 + 44×44 汉堡菜单 -->
           <div class="md:hidden flex items-center gap-2 pointer-events-auto">
@@ -192,17 +209,25 @@
       </div>
     </header>
 
-    <!-- 移动端抽屉遮罩与菜单（Teleport 至 body 避免 header backdrop-blur 造成层叠透穿） -->
+    <!-- 移动端抽屉遮罩与菜单（Teleport 至 body 避免 header 层叠透穿，带平滑淡入滑动） -->
     <Teleport to="body">
-      <div v-if="mobileMenuOpen" class="md:hidden fixed inset-0 top-16 z-[60]">
-        <div
-          class="absolute inset-0 bg-slate-900/35 backdrop-blur-xs"
-          @click="mobileMenuOpen = false"
-        />
-        <div
-          id="mobile-navigation"
-          class="relative z-10 w-full max-h-[calc(100dvh-4rem)] overflow-y-auto px-4 pt-3 pb-6 bg-white border-b border-slate-200 shadow-2xl"
-        >
+      <Transition
+        enter-active-class="transition duration-200 ease-out"
+        enter-from-class="opacity-0"
+        enter-to-class="opacity-100"
+        leave-active-class="transition duration-150 ease-in"
+        leave-from-class="opacity-100"
+        leave-to-class="opacity-0"
+      >
+        <div v-if="mobileMenuOpen" class="md:hidden fixed inset-0 top-16 z-[60]">
+          <div
+            class="absolute inset-0 bg-slate-900/35 backdrop-blur-xs"
+            @click="mobileMenuOpen = false"
+          />
+          <div
+            id="mobile-navigation"
+            class="relative z-10 w-full max-h-[calc(100dvh-4rem)] overflow-y-auto px-4 pt-3 pb-6 bg-white border-b border-slate-200 shadow-2xl"
+          >
           <nav class="flex flex-col gap-1" aria-label="移动端主导航">
             <router-link
               v-for="item in mobileCoreItems"
@@ -249,11 +274,14 @@
           </nav>
         </div>
       </div>
+      </Transition>
     </Teleport>
 
     <main
+      ref="mainRef"
       class="flex-1 w-full box-border relative z-10 overflow-auto flex flex-col min-h-0"
       :class="isHomeRoute ? '' : 'pt-16'"
+      @scroll.passive="handleMainScroll"
     >
       <!-- 沉浸式应用页面（首页、聊天、画板、语音、游戏、列车、文档）采用 100% 视口无约束布局 -->
       <template v-if="isImmersiveRoute">
@@ -288,7 +316,7 @@
 
     <ApiConfigModal />
 
-    <!-- 移动端底部悬浮液态玻璃 Tab 栏（带流体变形滑动液滴 + 深蓝页脚自适应极性） -->
+    <!-- 移动端底部悬浮液态玻璃 Tab 栏（Apple HIG 光学清透玻璃 + 流体变形滑动透镜 + 自适应极性） -->
     <Teleport to="body">
       <LiquidGlass
         v-if="showMobileTabBar && !mobileMenuOpen"
@@ -297,12 +325,12 @@
         :variant="mobileTabOverDark ? 'dark' : 'clear'"
         shimmer
         aria-label="移动端快捷导航"
-        :blur="1.5"
-        :refraction-scale="1.35"
-        class="md:hidden left-1/2 -translate-x-1/2 bottom-[max(12px,env(safe-area-inset-bottom))] z-[45] w-[calc(100vw-24px)] max-w-[380px] rounded-full"
+        :blur="0.9"
+        :refraction-scale="1.4"
+        class="md:hidden left-1/2 -translate-x-1/2 bottom-[max(16px,env(safe-area-inset-bottom))] z-[45] w-[calc(100vw-32px)] max-w-[356px] rounded-full"
         content-class="relative p-1.5 grid grid-cols-5 gap-0.5 w-full"
       >
-        <!-- 流体变形滑动液滴指示器 -->
+        <!-- 流体变形滑动玻璃透镜指示器 -->
         <span
           v-show="activeMobileTabIndex >= 0"
           aria-hidden="true"
@@ -321,11 +349,11 @@
           v-for="tab in mobileTabItems"
           :key="tab.path"
           :to="tab.path"
-          class="relative z-10 flex flex-col items-center justify-center gap-0.5 min-h-[46px] rounded-full text-[10px] font-medium transition-colors duration-200 select-none active:scale-95"
+          class="relative z-10 flex flex-col items-center justify-center gap-0.5 min-h-[48px] rounded-full text-[10px] font-medium transition-colors duration-200 select-none active:scale-95"
           :class="$route.path === tab.path
-            ? 'text-blue-600 font-semibold'
+            ? (mobileTabOverDark ? 'text-white font-semibold' : 'text-blue-600 font-semibold')
             : (mobileTabOverDark
-              ? 'text-white/95 hover:text-white'
+              ? 'text-white/78 hover:text-white'
               : 'text-slate-800 hover:text-slate-950')"
           :aria-current="$route.path === tab.path ? 'page' : undefined"
         >
@@ -358,10 +386,16 @@ import {
 
 const route = useRoute();
 const apiStore = useApiStore();
+const mainRef = ref<HTMLElement | null>(null);
+const isScrolled = ref(false);
 const mobileMenuOpen = ref(false);
 const experienceMenuOpen = ref(false);
 const mobileTabOverDark = ref(false);
 let closeGroupTimer: ReturnType<typeof setTimeout> | null = null;
+
+const handleMainScroll = () => {
+  isScrolled.value = (mainRef.value?.scrollTop ?? 0) > 20;
+};
 
 // Mobile bottom tab fluid droplet stretch state
 const tabDropletMorphing = ref(false);
@@ -426,6 +460,7 @@ watch(
   () => {
     mobileMenuOpen.value = false;
     mobileTabOverDark.value = false;
+    isScrolled.value = false;
     closeMenus();
     if (activeMobileTabIndex.value >= 0) {
       tabDropletMorphing.value = true;
@@ -439,6 +474,16 @@ watch(
 );
 
 const isHomeRoute = computed(() => route.path === '/');
+
+const headerBackdropClass = computed(() => {
+  if (mobileMenuOpen.value) {
+    return 'bg-white border-b border-slate-200/90 opacity-100 pointer-events-auto';
+  }
+  if (isScrolled.value || !isHomeRoute.value) {
+    return 'bg-white/94 border-b border-slate-200/75 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.12)] opacity-100 pointer-events-auto';
+  }
+  return 'bg-transparent border-b border-transparent opacity-0';
+});
 
 const isImmersiveRoute = computed(() => {
   const immersivePaths = ['/', '/api-demo', '/ai-image', '/workflow', '/ai-audio', '/prompt-library', '/game', '/scenario', '/docs'];
@@ -570,25 +615,27 @@ const activeMobileTabIndex = computed(() => {
 .fluid-tab-droplet-light {
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.86) 0%,
-    rgba(239, 246, 255, 0.74) 100%
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(241, 247, 255, 0.48) 100%
   );
   box-shadow:
-    0 4px 12px -3px rgba(37, 99, 235, 0.22),
-    0 0 0 0.75px rgba(255, 255, 255, 0.9),
+    0 4px 12px -3px rgba(37, 99, 235, 0.18),
+    0 0 0 0.75px rgba(255, 255, 255, 0.88),
     inset 0 1.5px 1px rgba(255, 255, 255, 1),
-    inset 0 -1px 1px rgba(186, 230, 253, 0.42);
+    inset 0 -1px 1px rgba(186, 230, 253, 0.4);
 }
 
 .fluid-tab-droplet-dark {
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.92) 0%,
-    rgba(239, 246, 255, 0.84) 100%
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(255, 255, 255, 0.13) 100%
   );
   box-shadow:
-    0 4px 14px -2px rgba(15, 23, 42, 0.26),
-    inset 0 1.5px 1px rgba(255, 255, 255, 1);
+    0 4px 14px -2px rgba(15, 23, 42, 0.22),
+    0 0 0 0.75px rgba(255, 255, 255, 0.36),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.78),
+    inset 0 -1px 1px rgba(186, 230, 253, 0.32);
 }
 
 .fluid-tab-morph {
