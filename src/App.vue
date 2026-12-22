@@ -31,16 +31,13 @@
             />
           </router-link>
 
-          <!-- 中间：桌面端光学 LiquidGlass 胶囊导航（文字全部常显 + 高亮立体白胶囊） -->
-          <LiquidGlass
-            as="nav"
+          <!-- 中间：桌面端极简中性胶囊导航（顶栏透明时轻量浮起，滚至白底时自然融入无双层边框） -->
+          <nav
             aria-label="主导航"
-            :overflow-visible="true"
-            shimmer
-            :blur="0.9"
-            :refraction-scale="1.25"
-            class="hidden md:flex ml-6 lg:ml-8 mr-auto rounded-full pointer-events-auto"
-            content-class="flex items-center gap-1 p-1.5"
+            class="hidden md:flex items-center gap-0.5 ml-6 lg:ml-8 mr-auto rounded-full p-1 transition-all duration-300 ease-out pointer-events-auto"
+            :class="headerHasWhiteBg
+              ? 'bg-transparent border border-transparent shadow-none'
+              : 'bg-white/65 border border-slate-900/[0.06] shadow-[0_2px_10px_-4px_rgba(15,23,42,0.07)]'"
           >
             <router-link
               v-for="item in directNavItems"
@@ -48,7 +45,9 @@
               :to="item.path"
               :aria-current="route.path === item.path ? 'page' : undefined"
               class="nav-pill-tab"
-              :class="route.path === item.path ? 'nav-pill-active' : 'nav-pill-idle'"
+              :class="route.path === item.path
+                ? (headerHasWhiteBg ? 'nav-pill-active-flat' : 'nav-pill-active')
+                : 'nav-pill-idle'"
             >
               <span>{{ item.name }}</span>
             </router-link>
@@ -65,7 +64,9 @@
                 aria-haspopup="true"
                 @click.stop="toggleExperienceMenu"
                 class="nav-pill-tab gap-1 cursor-pointer"
-                :class="isExperienceActive ? 'nav-pill-active' : 'nav-pill-idle'"
+                :class="isExperienceActive
+                  ? (headerHasWhiteBg ? 'nav-pill-active-flat' : 'nav-pill-active')
+                  : 'nav-pill-idle'"
               >
                 <span>互动体验</span>
                 <svg
@@ -93,7 +94,7 @@
                   class="absolute left-0 top-full pt-2.5 z-50"
                   @click.stop
                 >
-                  <div class="w-44 rounded-2xl border border-black/[0.06] bg-white/95 backdrop-blur-xl py-1.5 shadow-[0_14px_34px_-10px_rgba(15,23,42,0.16)]">
+                  <div class="w-44 rounded-2xl border border-slate-200/80 bg-white/98 py-1.5 shadow-[0_12px_28px_-10px_rgba(15,23,42,0.14)]">
                     <router-link
                       v-for="item in experienceItems"
                       :key="item.path"
@@ -119,27 +120,26 @@
               to="/prompt-library"
               :aria-current="route.path === '/prompt-library' ? 'page' : undefined"
               class="nav-pill-tab"
-              :class="route.path === '/prompt-library' ? 'nav-pill-active' : 'nav-pill-idle'"
+              :class="route.path === '/prompt-library'
+                ? (headerHasWhiteBg ? 'nav-pill-active-flat' : 'nav-pill-active')
+                : 'nav-pill-idle'"
             >
               <span>提示词</span>
             </router-link>
-          </LiquidGlass>
+          </nav>
 
-          <!-- 右侧：同款光学 LiquidGlass 胶囊（帮助中心文字常显 + API 设置圆钮） -->
-          <LiquidGlass
-            :blur="0.9"
-            :refraction-scale="1.15"
-            class="hidden sm:flex ml-4 rounded-full pointer-events-auto"
-            content-class="flex items-center gap-1.5 p-1.5"
-          >
+          <!-- 右侧：清爽无框内联动作区（帮助中心 + API 设置图标） -->
+          <div class="hidden sm:flex items-center gap-1 ml-4 relative pointer-events-auto">
             <router-link
               to="/docs"
               :aria-current="route.path === '/docs' ? 'page' : undefined"
               class="nav-pill-tab gap-1.5"
-              :class="route.path === '/docs' ? 'nav-pill-active' : 'nav-pill-idle'"
+              :class="route.path === '/docs'
+                ? (headerHasWhiteBg ? 'nav-pill-active-flat' : 'nav-pill-active')
+                : 'nav-pill-idle'"
               title="帮助中心与开发文档"
             >
-              <svg class="w-4 h-4 shrink-0" :class="route.path === '/docs' ? 'text-blue-600' : 'text-[#161618]/65'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+              <svg class="w-4 h-4 shrink-0" :class="route.path === '/docs' ? 'text-blue-600' : 'text-slate-500'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
               </svg>
               <span>帮助中心</span>
@@ -147,12 +147,12 @@
 
             <button
               type="button"
-              class="nav-pill-icon-btn cursor-pointer"
+              class="relative w-9 h-9 rounded-full flex items-center justify-center text-slate-600 hover:text-slate-950 hover:bg-slate-900/[0.045] transition-colors cursor-pointer"
               :title="apiStore.apiKey ? 'API 凭证已就绪（点击修改）' : 'API 设置'"
               :aria-label="apiStore.apiKey ? 'API 凭证已就绪，点击打开设置' : '打开 API 设置'"
               @click.stop="apiStore.openSettingsModal()"
             >
-              <svg class="w-4 h-4 text-[#161618]/78" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M15.75 5.25a3 3 0 0 1 3 3m3 0a6 6 0 0 1-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1 1 21.75 8.25Z" />
               </svg>
               <span
@@ -161,22 +161,20 @@
                 aria-hidden="true"
               />
             </button>
-          </LiquidGlass>
+          </div>
 
-          <!-- 移动端右上角：液态玻璃 API 按钮 + 44×44 汉堡菜单 -->
+          <!-- 移动端右上角：白底状态切换清爽扁平圆钮，透明顶栏时轻透中性玻璃 -->
           <div class="md:hidden flex items-center gap-2 pointer-events-auto">
-            <LiquidGlass
-              as="button"
+            <button
               type="button"
-              interactive
-              :blur="2"
-              :refraction-scale="0.9"
-              class="sm:hidden w-10 h-10 rounded-full cursor-pointer select-none"
-              content-class="relative flex items-center justify-center w-full h-full text-slate-700 hover:text-blue-600"
+              class="sm:hidden relative w-10 h-10 rounded-full flex items-center justify-center text-slate-700 hover:text-slate-950 transition-colors cursor-pointer select-none"
+              :class="headerHasWhiteBg
+                ? 'bg-slate-100/75 hover:bg-slate-100 border border-slate-200/70'
+                : 'bg-white/65 border border-slate-900/[0.06] shadow-[0_2px_8px_-3px_rgba(15,23,42,0.08)]'"
               :aria-label="apiStore.apiKey ? 'API 凭证已就绪，点击打开设置' : '打开 API 设置'"
               @click.stop="apiStore.openSettingsModal()"
             >
-              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 0 1 3 3m3 0a6 6 0 0 1-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1 1 21.75 8.25Z" />
               </svg>
               <span
@@ -184,18 +182,16 @@
                 :class="apiStore.apiKey ? 'bg-emerald-500' : 'bg-slate-400'"
                 aria-hidden="true"
               />
-            </LiquidGlass>
-            <LiquidGlass
-              as="button"
+            </button>
+            <button
               type="button"
-              interactive
-              :blur="2"
-              :refraction-scale="0.95"
               :aria-expanded="mobileMenuOpen"
               aria-controls="mobile-navigation"
               aria-label="打开导航菜单"
-              class="w-11 h-11 rounded-full cursor-pointer"
-              content-class="flex items-center justify-center w-full h-full"
+              class="w-11 h-11 rounded-full flex items-center justify-center cursor-pointer transition-colors"
+              :class="headerHasWhiteBg
+                ? 'bg-slate-100/75 hover:bg-slate-100 border border-slate-200/70'
+                : 'bg-white/65 border border-slate-900/[0.06] shadow-[0_2px_8px_-3px_rgba(15,23,42,0.08)]'"
               @click="mobileMenuOpen = !mobileMenuOpen"
             >
               <div class="flex flex-col justify-center items-center gap-[5px] w-5 h-5 relative">
@@ -203,7 +199,7 @@
                 <span class="w-4.5 h-[1.5px] bg-slate-800 rounded-full transition-all duration-300 absolute" :class="mobileMenuOpen ? 'opacity-0' : 'opacity-100'"></span>
                 <span class="w-4.5 h-[1.5px] bg-slate-800 rounded-full transition-all duration-300 absolute" :class="mobileMenuOpen ? '-rotate-45' : 'translate-y-[5.5px]'"></span>
               </div>
-            </LiquidGlass>
+            </button>
           </div>
         </div>
       </div>
@@ -475,12 +471,16 @@ watch(
 
 const isHomeRoute = computed(() => route.path === '/');
 
+const headerHasWhiteBg = computed(() => {
+  return mobileMenuOpen.value || isScrolled.value || !isHomeRoute.value;
+});
+
 const headerBackdropClass = computed(() => {
   if (mobileMenuOpen.value) {
     return 'bg-white border-b border-slate-200/90 opacity-100 pointer-events-auto';
   }
-  if (isScrolled.value || !isHomeRoute.value) {
-    return 'bg-white/94 border-b border-slate-200/75 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.12)] opacity-100 pointer-events-auto';
+  if (headerHasWhiteBg.value) {
+    return 'bg-white/95 border-b border-slate-200/75 opacity-100 pointer-events-auto';
   }
   return 'bg-transparent border-b border-transparent opacity-0';
 });
@@ -527,84 +527,47 @@ const activeMobileTabIndex = computed(() => {
 </script>
 
 <style scoped>
-/* Sculpted tactile nav pills inspired by ExpandingTabs (labels always visible) */
+/* Clean, neutral, restrained desktop navigation pills (zero heavy drop shadow, zero blue wash) */
 .nav-pill-tab {
   position: relative;
   display: inline-flex;
-  height: 36px;
+  height: 32px;
   align-items: center;
   justify-content: center;
   white-space: nowrap;
   border-radius: 9999px;
+  padding-inline: 14px;
   font-size: 13.5px;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.005em;
   outline: none;
   user-select: none;
-  transition:
-    background-color 0.25s ease,
-    color 0.2s ease,
-    box-shadow 0.28s ease,
-    padding 0.28s cubic-bezier(0.32, 1.32, 0.56, 1),
-    transform 0.28s cubic-bezier(0.32, 1.32, 0.56, 1);
+  transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .nav-pill-idle {
-  padding-inline: 14px;
   font-weight: 500;
-  color: rgba(22, 22, 24, 0.75);
+  color: #475569;
+  background-color: transparent;
+  box-shadow: none;
 }
 
 .nav-pill-idle:hover {
-  color: #161618;
-  background-color: rgba(248, 248, 250, 0.9);
-  box-shadow:
-    0 3px 9px rgba(32, 32, 36, 0.08),
-    0 1px 1px rgba(32, 32, 36, 0.05),
-    inset 0 2px 0 rgba(255, 255, 255, 0.92);
+  color: #0f172a;
+  background-color: rgba(15, 23, 42, 0.045);
 }
 
 .nav-pill-active {
-  padding-inline: 16px;
   font-weight: 600;
   color: #2563eb;
-  background-color: #fcfcfd;
-  box-shadow:
-    0 7px 18px rgba(32, 32, 36, 0.14),
-    0 1px 2px rgba(32, 32, 36, 0.08),
-    inset 0 2px 0 rgba(255, 255, 255, 0.98);
+  background-color: #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
 }
 
-.nav-pill-tab:active {
-  transform: scale(0.95);
-}
-
-.nav-pill-icon-btn {
-  position: relative;
-  display: inline-flex;
-  width: 36px;
-  height: 36px;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border-radius: 9999px;
-  background-color: #f8f8fa;
-  box-shadow:
-    0 3px 9px rgba(32, 32, 36, 0.09),
-    0 1px 1px rgba(32, 32, 36, 0.06),
-    inset 0 2px 0 rgba(255, 255, 255, 0.92);
-  transition:
-    background-color 0.22s ease,
-    box-shadow 0.25s ease,
-    transform 0.28s cubic-bezier(0.32, 1.32, 0.56, 1);
-}
-
-.nav-pill-icon-btn:hover {
-  background-color: #fcfcfd;
-  transform: scale(1.05);
-}
-
-.nav-pill-icon-btn:active {
-  transform: scale(0.94);
+.nav-pill-active-flat {
+  font-weight: 600;
+  color: #2563eb;
+  background-color: rgba(239, 246, 255, 0.9);
+  box-shadow: none;
 }
 
 .fluid-tab-droplet {
@@ -616,26 +579,24 @@ const activeMobileTabIndex = computed(() => {
   background: linear-gradient(
     180deg,
     rgba(255, 255, 255, 0.72) 0%,
-    rgba(241, 247, 255, 0.48) 100%
+    rgba(255, 255, 255, 0.46) 100%
   );
   box-shadow:
-    0 4px 12px -3px rgba(37, 99, 235, 0.18),
-    0 0 0 0.75px rgba(255, 255, 255, 0.88),
-    inset 0 1.5px 1px rgba(255, 255, 255, 1),
-    inset 0 -1px 1px rgba(186, 230, 253, 0.4);
+    0 3px 10px -3px rgba(15, 23, 42, 0.14),
+    0 0 0 0.75px rgba(255, 255, 255, 0.85),
+    inset 0 1px 0.75px rgba(255, 255, 255, 1);
 }
 
 .fluid-tab-droplet-dark {
   background: linear-gradient(
     180deg,
     rgba(255, 255, 255, 0.28) 0%,
-    rgba(255, 255, 255, 0.13) 100%
+    rgba(255, 255, 255, 0.12) 100%
   );
   box-shadow:
-    0 4px 14px -2px rgba(15, 23, 42, 0.22),
-    0 0 0 0.75px rgba(255, 255, 255, 0.36),
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.78),
-    inset 0 -1px 1px rgba(186, 230, 253, 0.32);
+    0 3px 12px -3px rgba(15, 23, 42, 0.22),
+    0 0 0 0.75px rgba(255, 255, 255, 0.34),
+    inset 0 1px 0.75px rgba(255, 255, 255, 0.72);
 }
 
 .fluid-tab-morph {
@@ -644,7 +605,6 @@ const activeMobileTabIndex = computed(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .nav-pill-tab,
-  .nav-pill-icon-btn,
   .fluid-tab-droplet {
     transition: none;
   }

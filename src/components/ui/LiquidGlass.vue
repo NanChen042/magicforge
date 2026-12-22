@@ -150,29 +150,29 @@ const rootStyle = computed(() => {
 const surfaceStyle = computed(() => {
   const backdrop =
     useRefraction.value && maps.value.displacementUrl
-      ? `url(#${filterId}) blur(${props.blur}px) saturate(175%) brightness(1.04)`
-      : 'blur(12px) saturate(190%) brightness(1.06)'
+      ? `url(#${filterId}) blur(${props.blur}px) saturate(125%) brightness(1.02)`
+      : 'blur(12px) saturate(125%) brightness(1.02)'
 
   let background =
-    'linear-gradient(155deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.05) 52%, rgba(224,242,254,0.12) 100%)'
+    'linear-gradient(155deg, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0.08) 100%)'
   let boxShadow =
-    '0 8px 26px -10px rgba(15,23,42,0.12), 0 0 0 0.75px rgba(15,23,42,0.06), inset 0 1px 0.5px rgba(255,255,255,0.96), inset 0 -1px 0.5px rgba(255,255,255,0.5)'
+    '0 6px 20px -10px rgba(15,23,42,0.10), 0 0 0 0.75px rgba(15,23,42,0.06), inset 0 1px 0.5px rgba(255,255,255,0.9)'
 
   if (props.variant === 'blue') {
     background =
-      'linear-gradient(162deg, rgba(59,130,246,0.74) 0%, rgba(37,99,235,0.80) 52%, rgba(29,78,216,0.86) 100%)'
+      'linear-gradient(162deg, rgba(59,130,246,0.78) 0%, rgba(37,99,235,0.84) 55%, rgba(29,78,216,0.9) 100%)'
     boxShadow =
-      '0 10px 24px -8px rgba(37,99,235,0.48), 0 2px 6px -1px rgba(29,78,216,0.22), 0 0 0 0.75px rgba(29,78,216,0.25), inset 0 1.25px 0.75px rgba(255,255,255,0.72), inset 0 -1px 1.5px rgba(15,23,42,0.22)'
+      '0 8px 20px -8px rgba(37,99,235,0.44), 0 2px 6px -1px rgba(29,78,216,0.2), inset 0 1px 0.75px rgba(255,255,255,0.65)'
   } else if (props.variant === 'dark') {
     background =
-      'linear-gradient(155deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.04) 55%, rgba(186,230,253,0.10) 100%)'
+      'linear-gradient(155deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.05) 100%)'
     boxShadow =
-      '0 12px 30px -10px rgba(15,23,42,0.24), 0 0 0 0.75px rgba(255,255,255,0.34), inset 0 1.25px 0.75px rgba(255,255,255,0.82), inset 0 -1px 1px rgba(186,230,253,0.4)'
+      '0 10px 26px -10px rgba(15,23,42,0.24), 0 0 0 0.75px rgba(255,255,255,0.3), inset 0 1px 0.75px rgba(255,255,255,0.75)'
   }
 
   return {
     backdropFilter: backdrop,
-    WebkitBackdropFilter: 'blur(12px) saturate(190%) brightness(1.06)',
+    WebkitBackdropFilter: 'blur(12px) saturate(125%) brightness(1.02)',
     background,
     boxShadow,
   }
@@ -270,9 +270,8 @@ onUnmounted(() => {
 .liquid-rim-glint {
   background: linear-gradient(
     112deg,
-    transparent 28%,
-    rgba(255, 255, 255, 0.42) 48%,
-    rgba(186, 230, 253, 0.22) 52%,
+    transparent 30%,
+    rgba(255, 255, 255, 0.36) 50%,
     transparent 70%
   );
   background-size: 260% 100%;

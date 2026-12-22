@@ -156,7 +156,7 @@ export function generateLiquidGlassMaps(
       dd[idx + 2] = 128
       dd[idx + 3] = 255
 
-      // Razor-sharp Apple-style crystalline rim (1.5px-3px luminous edge, zero foggy white wash)
+      // Pure neutral white crystalline rim (zero blue/cyan tint)
       const rimAlphaFade = clamp((dist + 0.4) / 0.9, 0, 1)
       const sharpRim = Math.exp(
         -Math.pow((clampedDist - 0.9 * scaleFactor) / Math.max(0.85, 1.15 * scaleFactor), 2),
@@ -164,40 +164,17 @@ export function generateLiquidGlassMaps(
       const nDot1 = Math.max(0, gx * lx1 + gy * ly1)
       const nDot2 = Math.max(0, gx * lx2 + gy * ly2)
 
-      const keySpec = Math.pow(nDot1, 1.8) * sharpRim * 0.98
-      const causticSpec = Math.pow(nDot2, 2.0) * sharpRim * 0.72
-      const baseContour = sharpRim * 0.34
-
-      // Hair-thin chromatic prism glint right next to the outer lip
-      const prismBand = Math.exp(
-        -Math.pow((clampedDist - 2.1 * scaleFactor) / Math.max(0.85, 1.2 * scaleFactor), 2),
-      )
-      const prismAlpha = prismBand * (Math.pow(nDot1, 2.0) * 0.32 + Math.pow(nDot2, 2.0) * 0.38)
+      const keySpec = Math.pow(nDot1, 1.8) * sharpRim * 0.78
+      const causticSpec = Math.pow(nDot2, 2.0) * sharpRim * 0.42
+      const baseContour = sharpRim * 0.22
 
       const alpha =
-        clamp(Math.max(keySpec, causticSpec, baseContour, prismAlpha), 0, 1) * rimAlphaFade
+        clamp(Math.max(keySpec, causticSpec, baseContour), 0, 1) * rimAlphaFade
 
       if (alpha > 0.004) {
-        let r = 255
-        let g = 255
-        let b = 255
-
-        if (prismAlpha > keySpec && prismAlpha > causticSpec) {
-          // Icy cyan (#bae6fd) -> faint lavender-blue (#c7d2fe) prism glint
-          const mixRight = clamp(nDot2 / Math.max(0.001, nDot1 + nDot2), 0, 1)
-          r = Math.round(186 + mixRight * 13)
-          g = Math.round(230 - mixRight * 20)
-          b = 254
-        } else if (causticSpec > keySpec) {
-          // Bottom-right opposing icy-cyan / lavender counter-reflection
-          r = 199
-          g = 228
-          b = 254
-        }
-
-        sd[idx] = r
-        sd[idx + 1] = g
-        sd[idx + 2] = b
+        sd[idx] = 255
+        sd[idx + 1] = 255
+        sd[idx + 2] = 255
         sd[idx + 3] = Math.round(alpha * 255)
       }
     }
