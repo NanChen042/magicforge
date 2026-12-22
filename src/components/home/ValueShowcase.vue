@@ -12,14 +12,13 @@
         <!-- 标题区：极简主义排版 -->
         <div class="text-center mb-16 max-w-2xl mx-auto">
           <h2 class="text-3xl md:text-4xl font-bold text-slate-900 mb-6 tracking-tight">
-            重塑
+            核心能力
             <span class="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-sky-600">
-              数字体验
+              架构
             </span>
-            的三大维度
           </h2>
           <p class="text-lg text-slate-500 font-light leading-relaxed">
-            摒弃繁杂，回归本质。我们构建了从底层推理到视觉表达，再到沉浸式娱乐的全链路 AI 引擎。
+            围绕逻辑推理、视觉创作与可插拔交互模块构建统一底座，兼顾高效生产力与灵活扩展。
           </p>
         </div>
 
@@ -104,15 +103,15 @@
 
             <!-- [C] 文本内容 -->
             <div class="relative z-10">
-              <h3 class="text-2xl font-bold text-slate-900 mb-3 tracking-tight group-hover:text-blue-600 transition-colors">认知与推理</h3>
+              <h3 class="text-2xl font-bold text-slate-900 mb-3 tracking-tight group-hover:text-blue-600 transition-colors">逻辑推理与对话</h3>
               <p class="text-sm text-slate-500 leading-relaxed mb-6 border-l-2 border-blue-100 pl-4 group-hover:border-blue-500 transition-colors">
-                集成 <strong>DeepSeek-R1</strong> 核心。通过思维链 (CoT) 技术，赋予 AI 深度逻辑分析与复杂问题拆解能力。
+                兼容 <strong>DeepSeek、Qwen</strong> 等主流推理与对话模型，实时呈现思维链过程与低延迟流式输出。
               </p>
 
               <!-- 底部标签组 -->
               <div class="flex flex-wrap gap-2">
                 <span class="px-2.5 py-1 rounded-md bg-blue-50 text-[10px] font-bold text-blue-600 tracking-wider border border-blue-100 group-hover:bg-blue-600 group-hover:text-white transition-all">深度推理</span>
-                <span class="px-2.5 py-1 rounded-md bg-slate-50 text-[10px] font-bold text-slate-500 tracking-wider border border-slate-100">思维链 (CoT)</span>
+                <span class="px-2.5 py-1 rounded-md bg-slate-50 text-[10px] font-bold text-slate-500 tracking-wider border border-slate-100">流式输出</span>
               </div>
             </div>
 
@@ -176,15 +175,15 @@
 
             <!-- [C] 文本内容 (统一标准规范) -->
             <div class="relative z-10">
-              <h3 class="text-2xl font-bold text-slate-900 mb-3 tracking-tight group-hover:text-blue-600 transition-colors">视觉与想象</h3>
+              <h3 class="text-2xl font-bold text-slate-900 mb-3 tracking-tight group-hover:text-blue-600 transition-colors">视觉生成与画布编排</h3>
               <p class="text-sm text-slate-500 leading-relaxed mb-6 border-l-2 border-blue-100 pl-4 group-hover:border-blue-500 transition-colors font-normal">
-                打破语言的边界。利用多模态大模型，将抽象的文本指令转化为 4K 级的艺术图像与设计素材。
+                支持文生图、以图生图及节点血缘管理，在无限画布中组织素材、复用参数与风格模板。
               </p>
 
               <div class="flex flex-wrap gap-2">
-                <span class="px-2.5 py-1 rounded-md bg-blue-50 text-[10px] font-bold text-blue-600 tracking-wider border border-blue-100 group-hover:bg-blue-600 group-hover:text-white transition-all">生成式艺术</span>
-                <span class="px-2.5 py-1 rounded-md bg-slate-50 text-[10px] font-bold text-slate-500 tracking-wider border border-slate-100">多模态渲染</span>
-                <span class="px-2.5 py-1 rounded-md bg-slate-50 text-[10px] font-bold text-slate-500 tracking-wider border border-slate-100">4K 高清输出</span>
+                <span class="px-2.5 py-1 rounded-md bg-blue-50 text-[10px] font-bold text-blue-600 tracking-wider border border-blue-100 group-hover:bg-blue-600 group-hover:text-white transition-all">文生图</span>
+                <span class="px-2.5 py-1 rounded-md bg-slate-50 text-[10px] font-bold text-slate-500 tracking-wider border border-slate-100">无限画布</span>
+                <span class="px-2.5 py-1 rounded-md bg-slate-50 text-[10px] font-bold text-slate-500 tracking-wider border border-slate-100">节点派生</span>
               </div>
             </div>
 
@@ -257,15 +256,15 @@
 
             <!-- [C] 文本内容 (与卡片1/2完全统一) -->
             <div class="relative z-10">
-              <h3 class="text-2xl font-bold text-slate-900 mb-3 tracking-tight group-hover:text-blue-600 transition-colors">无限流互动</h3>
+              <h3 class="text-2xl font-bold text-slate-900 mb-3 tracking-tight group-hover:text-blue-600 transition-colors">可扩展交互模块</h3>
               <p class="text-sm text-slate-500 leading-relaxed mb-6 border-l-2 border-blue-100 pl-4 group-hover:border-blue-500 transition-colors font-normal">
-                生成式剧情推演引擎。打造 Roguelike 战役与沉浸式互动小说，每一次选择都通向未知的平行宇宙。
+                内置可插拔的叙事与状态机交互模块，支持将独立开发的 AI 驱动应用与算法实验平滑接入平台。
               </p>
 
               <div class="flex flex-wrap gap-2">
-                <span class="px-2.5 py-1 rounded-md bg-blue-50 text-[10px] font-bold text-blue-600 tracking-wider border border-blue-100 group-hover:bg-blue-600 group-hover:text-white transition-all">智能互动</span>
-                <span class="px-2.5 py-1 rounded-md bg-slate-50 text-[10px] font-bold text-slate-500 tracking-wider border border-slate-100">无限分支</span>
-                <span class="px-2.5 py-1 rounded-md bg-slate-50 text-[10px] font-bold text-slate-500 tracking-wider border border-slate-100">Roguelike 机制</span>
+                <span class="px-2.5 py-1 rounded-md bg-blue-50 text-[10px] font-bold text-blue-600 tracking-wider border border-blue-100 group-hover:bg-blue-600 group-hover:text-white transition-all">模块化接入</span>
+                <span class="px-2.5 py-1 rounded-md bg-slate-50 text-[10px] font-bold text-slate-500 tracking-wider border border-slate-100">状态机推演</span>
+                <span class="px-2.5 py-1 rounded-md bg-slate-50 text-[10px] font-bold text-slate-500 tracking-wider border border-slate-100">灵活扩展</span>
               </div>
             </div>
 

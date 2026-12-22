@@ -1,7 +1,14 @@
 <template>
-  <div class="h-screen w-full relative font-sans selection:bg-blue-500/20 selection:text-blue-900 flex flex-col overflow-hidden bg-white">
+  <div class="h-screen w-full relative font-sans selection:bg-blue-500/20 selection:text-blue-900 flex flex-col overflow-hidden bg-[#f8fafc]">
 
-    <header class="fixed top-0 left-0 right-0 z-50 h-16 border-b border-slate-200/80 bg-white/90 backdrop-blur-md" @click="closeMenus">
+    <!-- 全站统一 WebGL 品牌冰蓝流光背景（非首页共用单一实例，切换路由无闪烁） -->
+    <ShaderArt
+      v-if="!isHomeRoute"
+      :global-pointer="true"
+      class-name="fixed inset-0 z-0 pointer-events-none"
+    />
+
+    <header class="fixed top-0 left-0 right-0 z-50 h-16 border-b border-slate-200/75 bg-white/72 backdrop-blur-xl" @click="closeMenus">
       
       <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full">
         <div class="flex justify-between items-center h-full">
@@ -219,7 +226,7 @@
       </div>
     </header>
 
-    <main class="flex-1 w-full pt-16 box-border relative overflow-auto flex flex-col min-h-0">
+    <main class="flex-1 w-full pt-16 box-border relative z-10 overflow-auto flex flex-col min-h-0">
       <!-- 沉浸式应用页面（首页、聊天、画板、语音、游戏、列车、文档）采用 100% 视口无约束布局 -->
       <template v-if="isImmersiveRoute">
         <router-view v-slot="{ Component }">
@@ -234,7 +241,7 @@
       </div>
     </main>
 
-    <footer class="relative z-1 border-t border-zinc-200 bg-white" v-if="!isImmersiveRoute">
+    <footer class="relative z-10 border-t border-slate-200/75 bg-white/75 backdrop-blur-md" v-if="!isImmersiveRoute">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col md:flex-row items-center justify-between gap-3">
         <div class="flex items-center gap-2.5 px-3 py-1 rounded-full bg-white/60 border border-zinc-100 shadow-2xs">
           <div class="relative flex h-2 w-2">
@@ -260,6 +267,7 @@ import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { useRoute } from 'vue-router';
 import { useApiStore } from '@/stores/api';
 import ApiConfigModal from '@/components/common/ApiConfigModal.vue';
+import ShaderArt from '@/components/ui/ShaderArt.vue';
 import { 
   House, 
   ChatDotRound, 
@@ -328,6 +336,8 @@ watch(() => route.path, () => {
   mobileMenuOpen.value = false;
   closeMenus();
 });
+
+const isHomeRoute = computed(() => route.path === '/');
 
 const isImmersiveRoute = computed(() => {
   const immersivePaths = ['/', '/api-demo', '/ai-image', '/ai-audio', '/game', '/scenario', '/docs'];

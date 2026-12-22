@@ -1,23 +1,35 @@
 <template>
   <div ref="rootRef" class="min-h-screen bg-[#2563eb] selection:bg-indigo-500/30 text-slate-800 font-sans w-full">
-    <!-- 上层白色内容幕布：随滚动上移揭示底部固定克莱因蓝页脚（无 overflow-hidden 以便 sticky 正常触发） -->
+    <!-- 上层冰白流光幕布：随滚动上移揭示底部固定克莱因蓝页脚（使用 overflow-clip 以便 sticky 正常触发并严密裁切圆角） -->
     <div
       ref="curtainRef"
-      class="relative z-10 flow-root bg-white rounded-b-[24px] sm:rounded-b-[32px] shadow-[0_24px_56px_-20px_rgba(15,23,42,0.22)] pb-4 sm:pb-6"
+      class="relative z-10 flow-root bg-[#f8fafc] rounded-b-[24px] sm:rounded-b-[32px] shadow-[0_24px_56px_-20px_rgba(15,23,42,0.22)] pb-4 sm:pb-6"
     >
+      <!-- 首页专属幕布内流光背景：不会透穿底部克莱因蓝页脚 -->
+      <div
+        aria-hidden="true"
+        class="pointer-events-none absolute inset-0 z-0 overflow-clip rounded-b-[24px] sm:rounded-b-[32px]"
+      >
+        <ShaderArt
+          :global-pointer="true"
+          class-name="sticky top-0 h-screen w-full"
+        />
+      </div>
+
       <!-- 1. 全宽首屏 Hero 区域（常规流无缝贴合顶栏，无任何断层留白） -->
-      <HeroSection
-        ref="heroRef"
-        :external-agent="useFloatingAgent"
-        :active-state="heroState"
-        @update:active-state="heroState = $event"
-        @agent-click="handleHeroAgentClick"
-      />
+      <div class="relative z-10">
+        <HeroSection
+          ref="heroRef"
+          :external-agent="useFloatingAgent"
+          :active-state="heroState"
+          @update:active-state="heroState = $event"
+          @agent-click="handleHeroAgentClick"
+        />
+      </div>
 
       <!-- 2. 核心内容标准版心容器 -->
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-8 relative">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-8 relative z-10">
         <div ref="valueSectionRef"><ValueShowcase /></div>
-        <div ref="hubSectionRef"><MultimodalBeamHub /></div>
         <div ref="matrixSectionRef"><CapabilitiesMatrix /></div>
       </div>
     </div>
@@ -120,10 +132,10 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import HeroSection from './home/HeroSection.vue'
 import ValueShowcase from './home/ValueShowcase.vue'
-import MultimodalBeamHub from './home/MultimodalBeamHub.vue'
 import CapabilitiesMatrix from './home/CapabilitiesMatrix.vue'
 import MainFooter from './home/MainFooter.vue'
 import ParticleAgent from './ui/ParticleAgent.vue'
+import ShaderArt from './ui/ShaderArt.vue'
 import {
   createDefaultRig,
   UNITS_PER_SLOT,
@@ -140,7 +152,6 @@ const heroRef = ref<InstanceType<typeof HeroSection> | null>(null)
 const floatingAgentRef = ref<InstanceType<typeof ParticleAgent> | null>(null)
 
 const valueSectionRef = ref<HTMLElement | null>(null)
-const hubSectionRef = ref<HTMLElement | null>(null)
 const matrixSectionRef = ref<HTMLElement | null>(null)
 
 const heroState = ref<ParticleAgentState>('idle')
@@ -207,8 +218,7 @@ let prevRawT = 0
 const updateSectionState = () => {
   const focusY = window.innerHeight * 0.48
   const sections: [HTMLElement | null, ParticleAgentState][] = [
-    [matrixSectionRef.value, 'voice'],
-    [hubSectionRef.value, 'research'],
+    [matrixSectionRef.value, 'research'],
     [valueSectionRef.value, 'thinking'],
   ]
   for (const [el, state] of sections) {

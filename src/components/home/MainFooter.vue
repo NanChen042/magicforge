@@ -20,7 +20,7 @@
         <!-- 左侧：精简品牌理念与外联胶囊 -->
         <div class="md:col-span-5 space-y-5 text-center sm:text-left">
           <p class="text-sm sm:text-base text-white/90 font-normal leading-relaxed max-w-sm mx-auto sm:mx-0">
-            用代码与灵感，锻造多模态智能的全新维度。
+            模块化、可扩展的多模态 AI 工作台，连接云端算力与本地推理。
           </p>
 
           <div class="flex flex-wrap justify-center sm:justify-start gap-2">

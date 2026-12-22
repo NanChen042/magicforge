@@ -1,8 +1,8 @@
 <template>
-  <div class="w-full h-full flex flex-col bg-white overflow-hidden min-h-0 relative">
+  <div class="w-full h-full flex flex-col bg-transparent overflow-hidden min-h-0 relative">
 
     <!-- 1. 极简通透顶栏（模型选择 + 侧栏切换 + 按需滑出参数抽屉） -->
-    <header class="h-13 shrink-0 px-4 sm:px-6 border-b border-slate-100 bg-white/90 backdrop-blur-md flex items-center justify-between gap-2 z-30">
+    <header class="h-13 shrink-0 px-4 sm:px-6 border-b border-slate-200/60 bg-white/70 backdrop-blur-xl flex items-center justify-between gap-2 z-30">
       <div class="flex items-center gap-1.5 min-w-0">
         <!-- 展开/收起左侧历史目录（桌面端收起时显示图标按钮） -->
         <button
@@ -142,16 +142,16 @@
       class="flex-1 min-h-0 flex flex-col relative"
       :class="conversationHistory.length === 0 ? 'justify-center overflow-y-auto px-4 sm:px-6 py-8 custom-scrollbar' : ''"
     >
-      <!-- 空状态欢迎语（仅居中态显示在输入框正上方） -->
+      <!-- 空状态欢迎语（粒子聚散轮播标题，居于输入框正上方） -->
       <div
         v-if="conversationHistory.length === 0"
-        class="max-w-3xl w-full mx-auto mb-6 text-center flex flex-col items-center space-y-3"
+        class="max-w-3xl w-full mx-auto mb-5 text-center flex flex-col items-center"
       >
-        <AgentVisualizer variant="aura" state="idle" size="md" />
-        <h1 class="text-2xl sm:text-[28px] font-semibold text-slate-900 tracking-tight">
-          今天想一起创作什么？
-        </h1>
-        <p class="text-xs sm:text-sm text-slate-400">
+        <ParticleTitle
+          :texts="emptyStateTitles"
+          class-name="h-[118px] sm:h-[136px]"
+        />
+        <p class="-mt-2 text-xs sm:text-sm text-slate-400">
           支持深度思考推理、对话内直接生成画作，以及语音实时录入与朗读
         </p>
       </div>
@@ -219,7 +219,7 @@
       <div
         :class="conversationHistory.length === 0
           ? 'max-w-3xl w-full mx-auto'
-          : 'shrink-0 px-4 sm:px-6 pt-2 pb-4 bg-gradient-to-t from-white via-white/95 to-transparent relative z-20'"
+          : 'shrink-0 px-4 sm:px-6 pt-2 pb-4 bg-gradient-to-t from-slate-50/85 via-white/55 to-transparent relative z-20'"
       >
         <div class="max-w-3xl mx-auto">
 
@@ -245,7 +245,7 @@
             <span class="self-center text-xs text-slate-400 ml-1">{{ uploadedImages.length }}/4 张</span>
           </div>
 
-          <div class="relative rounded-2xl border border-slate-200/90 bg-white shadow-[0_12px_36px_-16px_rgba(15,23,42,0.12)] transition-all duration-200 focus-within:border-blue-500/80 focus-within:shadow-[0_16px_42px_-16px_rgba(37,99,235,0.16)]">
+          <div class="relative rounded-2xl border border-slate-200/90 bg-white/88 backdrop-blur-xl shadow-[0_12px_36px_-16px_rgba(15,23,42,0.12)] transition-all duration-200 focus-within:border-blue-500/80 focus-within:shadow-[0_16px_42px_-16px_rgba(37,99,235,0.16)]">
             <input
               type="file"
               ref="fileInputRef"
@@ -461,6 +461,7 @@ import EmptyState from './chat/EmptyState.vue';
 import FollowUpSuggestions from './chat/FollowUpSuggestions.vue';
 import ModelSelector from './ModelSelector.vue';
 import AgentVisualizer from '@/components/ui/AgentVisualizer.vue';
+import ParticleTitle from '@/components/ui/ParticleTitle.vue';
 import AnimateIcon from '@/components/ui/AnimateIcon.vue';
 import type { ChatProvider } from '@/constants/modelConfig';
 import type { LocalModelInfo, LocalServiceStatus, PullProgressState } from '@/services/localModelService';
@@ -588,6 +589,12 @@ const emit = defineEmits<{
 }>();
 
 const settingsHovered = ref(false);
+
+const emptyStateTitles = [
+  '今天想一起创作什么？',
+  '思考、绘图与语音，一处协同',
+  '写下灵感，让想法即刻成形',
+];
 
 const quickImageRatios = [
   { label: '1:1', value: '1024x1024' },

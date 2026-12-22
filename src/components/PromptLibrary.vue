@@ -1,11 +1,11 @@
 <template>
-  <div class="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-blue-50/50 via-zinc-50 to-zinc-100/60 font-sans text-zinc-900 pb-16 relative">
+  <div class="min-h-screen bg-transparent font-sans text-zinc-900 pb-16 relative">
     
     <!-- 全局背景点阵 -->
-    <div class="absolute inset-0 bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] [background-size:24px_24px] pointer-events-none opacity-60"></div>
+    <div class="absolute inset-0 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:24px_24px] pointer-events-none opacity-40"></div>
 
     <!-- Hero Section -->
-    <div class="relative pt-12 pb-10 overflow-hidden border-b border-zinc-200/80 bg-white/70 backdrop-blur-xs">
+    <div class="relative pt-12 pb-10 overflow-hidden border-b border-slate-200/70 bg-white/65 backdrop-blur-md">
       <div class="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 text-center">
         
         <!-- Badge -->

@@ -1,5 +1,5 @@
 <template>
-  <div class="image-studio min-h-full w-full bg-white text-slate-900 font-sans py-6 sm:py-8 lg:py-10 px-4 sm:px-6 lg:px-8">
+  <div class="image-studio min-h-full w-full bg-transparent text-slate-900 font-sans py-6 sm:py-8 lg:py-10 px-4 sm:px-6 lg:px-8">
     <div class="max-w-7xl mx-auto space-y-5">
 
       <!-- 与顶部导航栏对齐的轻量工作台工具栏 -->

@@ -1,5 +1,5 @@
 <template>
-  <div class="audio-studio min-h-full w-full bg-white text-slate-900 font-sans py-6 sm:py-8 lg:py-10 px-4 sm:px-6 lg:px-8">
+  <div class="audio-studio min-h-full w-full bg-transparent text-slate-900 font-sans py-6 sm:py-8 lg:py-10 px-4 sm:px-6 lg:px-8">
     <div class="max-w-7xl mx-auto space-y-5">
 
       <!-- 与顶部导航栏对齐的轻量工作台工具栏 -->
@@ -84,10 +84,10 @@
       </div>
 
       <!-- 统一比例居中演播室容器（左右对齐顶部导航栏） -->
-      <div class="rounded-2xl border border-slate-200/85 bg-white shadow-[0_12px_40px_-18px_rgba(15,23,42,0.08)] overflow-hidden grid grid-cols-1 lg:grid-cols-[1fr_360px] xl:grid-cols-[1fr_384px]">
+      <div class="rounded-2xl border border-slate-200/85 bg-white/88 backdrop-blur-md shadow-[0_12px_40px_-18px_rgba(15,23,42,0.08)] overflow-hidden grid grid-cols-1 lg:grid-cols-[1fr_360px] xl:grid-cols-[1fr_384px]">
 
         <!-- ========================= 左侧主画布 ========================= -->
-        <main class="min-w-0 flex flex-col bg-white relative">
+        <main class="min-w-0 flex flex-col bg-transparent relative">
           <!-- 顶部极细建筑点阵纹理 -->
           <div
             aria-hidden="true"

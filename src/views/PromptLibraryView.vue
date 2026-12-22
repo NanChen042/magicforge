@@ -12,6 +12,6 @@ import PromptLibrary from '../components/PromptLibrary.vue';
 .prompt-library-view {
   width: 100%;
   min-height: 100vh;
-  background-color: #f9fafb;
+  background-color: transparent;
 }
 </style> 

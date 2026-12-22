@@ -1,9 +1,9 @@
 <template>
-  <div class="w-full flex-1 flex flex-row min-h-0 relative overflow-hidden bg-white">
+  <div class="w-full flex-1 flex flex-row min-h-0 relative overflow-hidden bg-transparent">
     
     <!-- 左侧会话历史目录 Sidebar -->
     <div
-      class="hidden xl:flex flex-col border-r border-slate-200/75 bg-slate-50/75 min-h-0 z-20 overflow-hidden relative transition-all duration-300 ease-in-out shrink-0"
+      class="hidden xl:flex flex-col border-r border-slate-200/75 bg-white/65 backdrop-blur-xl min-h-0 z-20 overflow-hidden relative transition-all duration-300 ease-in-out shrink-0"
       :class="showSidebar ? 'w-[252px] opacity-100' : 'w-0 opacity-0 border-r-0 pointer-events-none'"
     >
       <div class="w-[252px] h-full flex flex-col">
@@ -22,7 +22,7 @@
     <!-- 右侧滑出抽屉按需配置参数（移除桌面端常驻参数面板） -->
 
     <!-- 主内容区域：全屏沉浸式 Chat 界面 -->
-    <div class="flex-1 w-full flex flex-col min-w-0 min-h-0 relative bg-white">
+    <div class="flex-1 w-full flex flex-col min-w-0 min-h-0 relative bg-transparent">
       <ChatPanel
         ref="chatPanelRef"
         v-model:modelName="modelName"

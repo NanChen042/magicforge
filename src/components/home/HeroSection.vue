@@ -1,17 +1,14 @@
 <template>
-  <!-- Hero Section: 纯净浅色极光 + 21st.dev 级排版与 BlurFade 编排 + 黑白 WebGL ParticleAgent -->
+  <!-- Hero Section: 透出全站冰蓝流光 + 21st.dev 级排版与 BlurFade 编排 + 黑白 WebGL ParticleAgent -->
   <section
-    class="relative w-full min-h-[calc(100vh-4rem)] lg:h-[calc(100vh-4rem)] bg-white text-slate-900 overflow-hidden flex flex-col justify-between"
+    class="relative w-full min-h-[calc(100vh-4rem)] lg:h-[calc(100vh-4rem)] bg-transparent text-slate-900 overflow-hidden flex flex-col justify-between"
     @pointermove="handleStagePointerMove"
     @pointerleave="handleStagePointerLeave"
   >
-    <!-- 柔和浅蓝/天青极光环境晕与径向遮罩建筑点阵 -->
+    <!-- 径向遮罩建筑点阵（底层静态模糊块已交由全局 WebGL 流光接管） -->
     <div aria-hidden="true" class="pointer-events-none absolute inset-0 overflow-hidden select-none">
-      <div class="absolute -top-28 left-[8%] h-[520px] w-[520px] rounded-full bg-sky-200/30 blur-[120px]" />
-      <div class="absolute top-[18%] right-[6%] h-[560px] w-[560px] rounded-full bg-blue-200/25 blur-[130px]" />
-      <div class="absolute -bottom-20 left-[32%] h-[380px] w-[460px] rounded-full bg-indigo-100/25 blur-[110px]" />
       <div
-        class="absolute inset-0 opacity-55"
+        class="absolute inset-0 opacity-45"
         style="
           background-image: radial-gradient(rgba(148, 163, 184, 0.28) 1px, transparent 1px);
           background-size: 28px 28px;
@@ -19,7 +16,6 @@
           mask-image: radial-gradient(ellipse 75% 70% at 58% 48%, black 30%, transparent 100%);
         "
       />
-      <div class="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-white via-white/80 to-transparent" />
     </div>
 
     <!-- 主视觉双栏舞台 -->
@@ -41,13 +37,13 @@
 
           <!-- 主标题：两行克制字重排版 + 金属流光扫掠 -->
           <h1 class="hero-display-font text-[2.15rem] sm:text-5xl lg:text-[2.85rem] xl:text-[3.4rem] font-semibold tracking-[-0.035em] leading-[1.16] text-slate-900">
-            <span class="blur-fade-in block" style="--delay: 140ms;">用代码与灵感，锻造</span>
+            <span class="blur-fade-in block" style="--delay: 140ms;">统一、可扩展的</span>
             <span
               class="blur-fade-in mt-1.5 inline-flex flex-wrap items-baseline justify-center lg:justify-start gap-x-1.5"
               style="--delay: 230ms;"
             >
               <span class="shimmer-brand font-bold tracking-[-0.04em]">MagicForge</span>
-              <span class="whitespace-nowrap text-slate-900">的全新维度</span>
+              <span class="whitespace-nowrap text-slate-900">多模态 AI 工作台</span>
             </span>
           </h1>
 
@@ -56,7 +52,7 @@
             class="blur-fade-in text-[15px] sm:text-base lg:text-[17px] text-slate-500 max-w-xl mx-auto lg:mx-0 leading-[1.75] font-normal"
             style="--delay: 330ms;"
           >
-            融合思维链推理、多模态创作与互动叙事引擎，将复杂模型能力凝练为直观优雅的创作体验。
+            统一接入云端大模型、本机推理服务与浏览器端 WebGPU，将深度推理、可视化画布与语音能力整合于同一工作区。
           </p>
 
           <!-- Blur WordFlip 核心能力平滑翻牌 -->
@@ -73,7 +69,7 @@
               </span>
             </Transition>
           </div>
-          <span class="sr-only">MagicForge 支持深度思维链推理、FLUX 多模态视觉创作、CosyVoice 拟真声纹和无限流互动叙事。</span>
+          <span class="sr-only">MagicForge 支持多引擎流式推理、无限画布与视觉生成、语音合成与实时转写，以及本机 Ollama 与浏览器 WebGPU 离线运行。</span>
 
           <!-- 高光精密质感行动按钮群 -->
           <div
@@ -85,7 +81,7 @@
               class="group relative overflow-hidden rounded-full px-6 py-3 bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white text-sm font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_10px_24px_-10px_rgba(37,99,235,0.65)] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_14px_28px_-10px_rgba(37,99,235,0.75)] transition-all flex items-center gap-2 cursor-pointer font-sans"
             >
               <div class="absolute inset-0 -translate-x-full group-hover:translate-x-full bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-1000 ease-in-out pointer-events-none" />
-              <span class="relative z-10 tracking-wide">立即开始探索</span>
+              <span class="relative z-10 tracking-wide">进入工作台</span>
               <svg class="w-4 h-4 group-hover:translate-x-1 transition-transform duration-200 relative z-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
               </svg>
@@ -98,7 +94,7 @@
               <svg class="w-4 h-4 text-slate-400 group-hover:text-blue-600 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
               </svg>
-              <span class="tracking-wide">提示词工程库</span>
+              <span class="tracking-wide">提示词库</span>
             </router-link>
           </div>
         </div>
@@ -173,10 +169,10 @@ const emit = defineEmits<{
 }>()
 
 const capabilities = [
-  '深度思维链推理',
-  'FLUX 多模态视觉创作',
-  'CosyVoice 拟真声纹',
-  '无限流互动叙事',
+  '多引擎流式推理',
+  '无限画布与视觉生成',
+  '语音合成与实时转写',
+  'Ollama 与 WebGPU 离线运行',
 ]
 const capabilityIndex = ref(0)
 const currentCapability = computed(() => capabilities[capabilityIndex.value])
