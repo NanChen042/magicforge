@@ -457,6 +457,7 @@ watch(
     mobileMenuOpen.value = false;
     mobileTabOverDark.value = false;
     isScrolled.value = false;
+    if (mainRef.value) mainRef.value.scrollTop = 0;
     closeMenus();
     if (activeMobileTabIndex.value >= 0) {
       tabDropletMorphing.value = true;
@@ -472,7 +473,7 @@ watch(
 const isHomeRoute = computed(() => route.path === '/');
 
 const headerHasWhiteBg = computed(() => {
-  return mobileMenuOpen.value || isScrolled.value || !isHomeRoute.value;
+  return mobileMenuOpen.value || isScrolled.value;
 });
 
 const headerBackdropClass = computed(() => {
