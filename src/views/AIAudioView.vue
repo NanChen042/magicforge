@@ -802,7 +802,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, nextTick, onUnmounted } from 'vue';
+import { ref, computed, nextTick, onMounted, onUnmounted } from 'vue';
+import { useRoute } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { useApiStore } from '@/stores/api';
 import { SiliconFlowClient } from '@/services/siliconFlowClient';
@@ -810,9 +811,17 @@ import AnimateIcon from '@/components/ui/AnimateIcon.vue';
 import ParticleAgent from '@/components/ui/ParticleAgent.vue';
 import type { ParticleAgentState } from '@/utils/particleAgentEngine';
 
+const route = useRoute();
 const apiStore = useApiStore();
 const activeTab = ref<'speech' | 'transcription'>('speech');
 const hoveredTab = ref<'speech' | 'transcription' | null>(null);
+
+onMounted(() => {
+  if (typeof route.query.text === 'string' && route.query.text.trim()) {
+    activeTab.value = 'speech';
+    speechText.value = route.query.text.trim();
+  }
+});
 
 const audioAgentStatus = computed<{ state: ParticleAgentState; label: string } | null>(() => {
   if (isRecording.value) return { state: 'voice', label: '实时拾音' };

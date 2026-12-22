@@ -285,8 +285,20 @@ const hydrateCanvasNodes = async (selectLatest = false) => {
 };
 
 onMounted(() => {
+  if (typeof route.query.prompt === "string" && route.query.prompt.trim()) {
+    formData.prompt = route.query.prompt.trim();
+  }
   void hydrateCanvasNodes(route.query.tab === "canvas");
 });
+
+watch(
+  () => route.query.prompt,
+  (prompt) => {
+    if (typeof prompt === "string" && prompt.trim()) {
+      formData.prompt = prompt.trim();
+    }
+  },
+);
 
 watch(
   () => route.query.tab,
