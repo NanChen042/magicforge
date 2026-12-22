@@ -107,7 +107,7 @@ const props = withDefaults(
     radius: 9999,
     bezel: undefined,
     refractionScale: 1,
-    blur: 0.9,
+    blur: 0,
     interactive: false,
     shimmer: false,
     overflowVisible: false,
@@ -148,15 +148,16 @@ const rootStyle = computed(() => {
 })
 
 const surfaceStyle = computed(() => {
-  const backdrop =
-    useRefraction.value && maps.value.displacementUrl
-      ? `url(#${filterId}) blur(${props.blur}px) saturate(125%) brightness(1.02)`
-      : 'blur(12px) saturate(125%) brightness(1.02)'
+  const hasRefraction = Boolean(useRefraction.value && maps.value.displacementUrl)
+  const blurPart = props.blur > 0 ? ` blur(${props.blur}px)` : ''
+  const backdrop = hasRefraction
+    ? `url(#${filterId})${blurPart} saturate(175%) brightness(1.06) contrast(1.03)`
+    : 'blur(4px) saturate(170%) brightness(1.05)'
 
   let background =
-    'linear-gradient(155deg, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0.08) 100%)'
+    'linear-gradient(168deg, rgba(255,255,255,0.30) 0%, rgba(255,255,255,0.08) 48%, rgba(255,255,255,0.18) 100%)'
   let boxShadow =
-    '0 6px 20px -10px rgba(15,23,42,0.10), 0 0 0 0.75px rgba(15,23,42,0.06), inset 0 1px 0.5px rgba(255,255,255,0.9)'
+    '0 10px 30px -12px rgba(15,23,42,0.22), 0 2px 8px -2px rgba(15,23,42,0.08), inset 0 1.25px 0.75px rgba(255,255,255,0.95), inset 0 -1px 1.5px rgba(255,255,255,0.48)'
 
   if (props.variant === 'blue') {
     background =
@@ -165,17 +166,22 @@ const surfaceStyle = computed(() => {
       '0 8px 20px -8px rgba(37,99,235,0.44), 0 2px 6px -1px rgba(29,78,216,0.2), inset 0 1px 0.75px rgba(255,255,255,0.65)'
   } else if (props.variant === 'dark') {
     background =
-      'linear-gradient(155deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.05) 100%)'
+      'linear-gradient(168deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.04) 55%, rgba(255,255,255,0.10) 100%)'
     boxShadow =
-      '0 10px 26px -10px rgba(15,23,42,0.24), 0 0 0 0.75px rgba(255,255,255,0.3), inset 0 1px 0.75px rgba(255,255,255,0.75)'
+      '0 10px 28px -10px rgba(15,23,42,0.26), 0 0 0 0.75px rgba(255,255,255,0.34), inset 0 1.25px 0.75px rgba(255,255,255,0.85), inset 0 -1px 1.5px rgba(255,255,255,0.32)'
   }
 
-  return {
+  // CRITICAL: Do NOT emit WebkitBackdropFilter when SVG url(#filterId) refraction is active;
+  // in Chromium `-webkit-backdrop-filter` aliases `backdrop-filter` and would overwrite `url(#...)`.
+  const style: Record<string, string> = {
     backdropFilter: backdrop,
-    WebkitBackdropFilter: 'blur(12px) saturate(125%) brightness(1.02)',
     background,
     boxShadow,
   }
+  if (!hasRefraction) {
+    style.WebkitBackdropFilter = backdrop
+  }
+  return style
 })
 
 const sheenStyle = computed(() => {

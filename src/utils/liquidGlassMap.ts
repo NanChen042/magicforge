@@ -164,9 +164,9 @@ export function generateLiquidGlassMaps(
       const nDot1 = Math.max(0, gx * lx1 + gy * ly1)
       const nDot2 = Math.max(0, gx * lx2 + gy * ly2)
 
-      const keySpec = Math.pow(nDot1, 1.8) * sharpRim * 0.78
-      const causticSpec = Math.pow(nDot2, 2.0) * sharpRim * 0.42
-      const baseContour = sharpRim * 0.22
+      const keySpec = Math.pow(nDot1, 1.8) * sharpRim * 0.90
+      const causticSpec = Math.pow(nDot2, 2.0) * sharpRim * 0.52
+      const baseContour = sharpRim * 0.28
 
       const alpha =
         clamp(Math.max(keySpec, causticSpec, baseContour), 0, 1) * rimAlphaFade
@@ -183,7 +183,7 @@ export function generateLiquidGlassMaps(
   dispCtx.putImageData(dispImg, 0, 0)
   specCtx.putImageData(specImg, 0, 0)
 
-  const maxScale = Math.min(36, Math.max(20, qb * 1.5))
+  const maxScale = Math.min(44, Math.max(24, qb * 1.85))
   const result: LiquidGlassMaps = {
     displacementUrl: dispCanvas.toDataURL('image/png'),
     specularUrl: specCanvas.toDataURL('image/png'),

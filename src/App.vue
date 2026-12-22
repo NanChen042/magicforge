@@ -188,10 +188,12 @@
               :aria-expanded="mobileMenuOpen"
               aria-controls="mobile-navigation"
               :aria-label="showMobileTabBar ? (mobileMenuOpen ? '关闭更多菜单' : '打开更多菜单') : (mobileMenuOpen ? '关闭导航菜单' : '打开导航菜单')"
-              class="w-11 h-11 rounded-full flex items-center justify-center cursor-pointer transition-colors"
-              :class="headerHasWhiteBg
-                ? 'bg-slate-100/75 hover:bg-slate-100 border border-slate-200/70'
-                : 'bg-white/65 border border-slate-900/[0.06] shadow-[0_2px_8px_-3px_rgba(15,23,42,0.08)]'"
+              class="w-11 h-11 rounded-full flex items-center justify-center cursor-pointer transition-all duration-200"
+              :class="mobileMenuOpen
+                ? 'bg-white/92 border border-slate-900/10 shadow-sm'
+                : (headerHasWhiteBg
+                  ? 'bg-slate-100/75 hover:bg-slate-100 border border-slate-200/70'
+                  : 'bg-white/65 border border-slate-900/[0.06] shadow-[0_2px_8px_-3px_rgba(15,23,42,0.08)]')"
               @click="mobileMenuOpen = !mobileMenuOpen"
             >
               <!-- 底部 Tab 栏可见时使用“更多 (⋯)”图标，避免暗示重复的全站菜单 -->
@@ -232,7 +234,7 @@
       </div>
     </header>
 
-    <!-- 移动端抽屉遮罩与菜单（Teleport 至 body 避免 header 层叠透穿，带平滑淡入滑动） -->
+    <!-- 移动端右上角悬浮玻璃 Popover 菜单（Apple iOS 气泡风，不把顶栏染白、不遮挡底栏） -->
     <Teleport to="body">
       <Transition
         enter-active-class="transition duration-200 ease-out"
@@ -242,67 +244,102 @@
         leave-from-class="opacity-100"
         leave-to-class="opacity-0"
       >
-        <div v-if="mobileMenuOpen" class="md:hidden fixed inset-0 top-16 z-[60]">
-          <div
-            class="absolute inset-0 bg-slate-900/35 backdrop-blur-xs"
+        <div
+          v-if="mobileMenuOpen"
+          class="md:hidden fixed inset-0 z-[55] bg-slate-950/[0.04]"
+          @click="mobileMenuOpen = false"
+        />
+      </Transition>
+      <Transition
+        enter-active-class="transition duration-200 ease-out"
+        enter-from-class="opacity-0 scale-95 -translate-y-1.5"
+        enter-to-class="opacity-100 scale-100 translate-y-0"
+        leave-active-class="transition duration-150 ease-in"
+        leave-from-class="opacity-100 scale-100 translate-y-0"
+        leave-to-class="opacity-0 scale-95 -translate-y-1.5"
+      >
+        <LiquidGlass
+          v-if="mobileMenuOpen"
+          id="mobile-navigation"
+          as="nav"
+          position="fixed"
+          variant="clear"
+          :radius="22"
+          :blur="8"
+          :refraction-scale="1.1"
+          aria-label="移动端扩展导航"
+          class="md:hidden top-[68px] right-4 z-[60] w-[240px] max-h-[calc(100dvh-6rem)] origin-top-right shadow-[0_22px_50px_-14px_rgba(15,23,42,0.20),0_4px_14px_-4px_rgba(15,23,42,0.06)]"
+          content-class="w-full max-h-[calc(100dvh-6rem)] overflow-y-auto p-2 bg-white/78 rounded-[22px] flex flex-col gap-0.5"
+        >
+          <!-- 仅在隐藏底部 Tab 栏的全屏互动实验路由（/game、/scenario）展示返回工作台列表 -->
+          <template v-if="!showMobileTabBar">
+            <div class="px-2.5 pt-1.5 pb-1 text-[10.5px] font-medium tracking-wide text-slate-500">返回工作台</div>
+            <router-link
+              v-for="item in mobileWorkspaceItems"
+              :key="item.path"
+              :to="item.path"
+              @click="mobileMenuOpen = false"
+              class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl transition-colors"
+              :class="$route.path === item.path ? 'bg-blue-50/90 text-blue-600' : 'text-slate-800 hover:bg-slate-900/[0.045]'"
+              :aria-current="$route.path === item.path ? 'page' : undefined"
+            >
+              <span
+                class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors"
+                :class="$route.path === item.path ? 'bg-blue-600 text-white shadow-xs' : 'bg-slate-900/[0.055] text-slate-700'"
+              >
+                <component :is="item.icon" class="w-3.5 h-3.5" />
+              </span>
+              <span class="text-[13px] font-medium leading-tight">{{ item.name }}</span>
+            </router-link>
+            <div class="mx-2 my-1.5 border-t border-slate-900/[0.08]" />
+          </template>
+
+          <div class="px-2.5 pt-1.5 pb-1 text-[10.5px] font-medium tracking-wide text-slate-500">工具与文档</div>
+          <router-link
+            v-for="item in mobileSecondaryItems"
+            :key="item.path"
+            :to="item.path"
             @click="mobileMenuOpen = false"
-          />
-          <div
-            id="mobile-navigation"
-            class="relative z-10 w-full max-h-[calc(100dvh-4rem)] overflow-y-auto px-4 pt-3 pb-5 bg-white border-b border-slate-200 rounded-b-2xl shadow-2xl"
+            class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl transition-colors"
+            :class="$route.path === item.path ? 'bg-blue-50/90 text-blue-600' : 'text-slate-800 hover:bg-slate-900/[0.045]'"
+            :aria-current="$route.path === item.path ? 'page' : undefined"
           >
-          <nav class="flex flex-col gap-1" aria-label="移动端主导航">
-            <!-- 仅在隐藏底部 Tab 栏的工作台路由下展示 5 个核心工作区，杜绝与底栏重复 -->
-            <template v-if="!showMobileTabBar">
-              <div class="px-3.5 py-1 text-[11px] font-medium text-slate-400">核心工作区</div>
-              <router-link
-                v-for="item in mobileWorkspaceItems"
-                :key="item.path"
-                :to="item.path"
-                @click="mobileMenuOpen = false"
-                class="flex items-center gap-3 px-3.5 min-h-[44px] py-2.5 rounded-lg transition-colors"
-                :class="$route.path === item.path ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-700 hover:bg-slate-50'"
-                :aria-current="$route.path === item.path ? 'page' : undefined"
-              >
-                <component :is="item.icon" class="w-4 h-4 shrink-0" :class="$route.path === item.path ? 'text-blue-600' : 'text-slate-400'" />
-                <span class="text-sm font-medium">{{ item.name }}</span>
-              </router-link>
-            </template>
-
-            <div :class="!showMobileTabBar ? 'my-1.5 border-t border-slate-100 pt-1.5' : ''">
-              <div class="px-3.5 py-1 text-[11px] font-medium text-slate-400">工具与文档</div>
-              <router-link
-                v-for="item in mobileSecondaryItems"
-                :key="item.path"
-                :to="item.path"
-                @click="mobileMenuOpen = false"
-                class="flex items-center gap-3 px-3.5 min-h-[44px] py-2.5 rounded-lg transition-colors"
-                :class="$route.path === item.path ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-700 hover:bg-slate-50'"
-                :aria-current="$route.path === item.path ? 'page' : undefined"
-              >
-                <component :is="item.icon" class="w-4 h-4 shrink-0" :class="$route.path === item.path ? 'text-blue-600' : 'text-slate-400'" />
-                <span class="text-sm font-medium">{{ item.name }}</span>
-              </router-link>
+            <span
+              class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors"
+              :class="$route.path === item.path ? 'bg-blue-600 text-white shadow-xs' : 'bg-slate-900/[0.055] text-slate-700'"
+            >
+              <component :is="item.icon" class="w-3.5 h-3.5" />
+            </span>
+            <div class="min-w-0 flex-1">
+              <div class="text-[13px] font-medium leading-tight truncate">{{ item.name }}</div>
+              <div class="text-[10.5px] text-slate-500 leading-tight mt-0.5 truncate">{{ item.description }}</div>
             </div>
+          </router-link>
 
-            <div class="my-1.5 border-t border-slate-100 pt-1.5">
-              <div class="px-3.5 py-1 text-[11px] font-medium text-slate-400">扩展实验</div>
-              <router-link
-                v-for="item in experienceItems"
-                :key="item.path"
-                :to="item.path"
-                @click="mobileMenuOpen = false"
-                class="flex items-center gap-3 px-3.5 min-h-[44px] py-2.5 rounded-lg transition-colors"
-                :class="$route.path === item.path ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-700 hover:bg-slate-50'"
-                :aria-current="$route.path === item.path ? 'page' : undefined"
-              >
-                <component :is="item.icon" class="w-4 h-4 shrink-0" :class="$route.path === item.path ? 'text-blue-600' : 'text-slate-400'" />
-                <span class="text-sm font-medium">{{ item.name }}</span>
-              </router-link>
+          <div class="mx-2 my-1.5 border-t border-slate-900/[0.08]" />
+
+          <div class="px-2.5 pt-0.5 pb-1 text-[10.5px] font-medium tracking-wide text-slate-500">扩展实验</div>
+          <router-link
+            v-for="item in experienceItems"
+            :key="item.path"
+            :to="item.path"
+            @click="mobileMenuOpen = false"
+            class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl transition-colors"
+            :class="$route.path === item.path ? 'bg-blue-50/90 text-blue-600' : 'text-slate-800 hover:bg-slate-900/[0.045]'"
+            :aria-current="$route.path === item.path ? 'page' : undefined"
+          >
+            <span
+              class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors"
+              :class="$route.path === item.path ? 'bg-blue-600 text-white shadow-xs' : 'bg-slate-900/[0.055] text-slate-700'"
+            >
+              <component :is="item.icon" class="w-3.5 h-3.5" />
+            </span>
+            <div class="min-w-0 flex-1">
+              <div class="text-[13px] font-medium leading-tight truncate">{{ item.name }}</div>
+              <div class="text-[10.5px] text-slate-500 leading-tight mt-0.5 truncate">{{ item.description }}</div>
             </div>
-          </nav>
-        </div>
-      </div>
+          </router-link>
+        </LiquidGlass>
       </Transition>
     </Teleport>
 
@@ -348,14 +385,14 @@
     <!-- 移动端底部悬浮液态玻璃 Tab 栏（Apple HIG 光学清透玻璃 + 流体变形滑动透镜 + 自适应极性） -->
     <Teleport to="body">
       <LiquidGlass
-        v-if="showMobileTabBar && !mobileMenuOpen"
+        v-if="showMobileTabBar"
         as="nav"
         position="fixed"
         :variant="mobileTabOverDark ? 'dark' : 'clear'"
         shimmer
         aria-label="移动端快捷导航"
-        :blur="0.9"
-        :refraction-scale="1.4"
+        :blur="0"
+        :refraction-scale="1.45"
         class="md:hidden left-1/2 -translate-x-1/2 bottom-[max(16px,env(safe-area-inset-bottom))] z-[45] w-[calc(100vw-32px)] max-w-[356px] rounded-full"
         content-class="relative p-1.5 grid grid-cols-5 gap-0.5 w-full"
       >
@@ -380,10 +417,10 @@
           :to="tab.path"
           class="relative z-10 flex flex-col items-center justify-center gap-0.5 min-h-[48px] rounded-full text-[10px] font-medium transition-colors duration-200 select-none active:scale-95"
           :class="$route.path === tab.path
-            ? (mobileTabOverDark ? 'text-white font-semibold' : 'text-blue-600 font-semibold')
+            ? (mobileTabOverDark ? 'text-white font-semibold' : 'text-blue-600 font-semibold [text-shadow:0_0_10px_rgba(255,255,255,0.9)]')
             : (mobileTabOverDark
               ? 'text-white/78 hover:text-white'
-              : 'text-slate-800 hover:text-slate-950')"
+              : 'text-slate-900 hover:text-slate-950 [text-shadow:0_0_10px_rgba(255,255,255,0.9)]')"
           :aria-current="$route.path === tab.path ? 'page' : undefined"
         >
           <component :is="tab.icon" class="w-[18px] h-[18px] shrink-0" />
@@ -506,13 +543,10 @@ watch(
 const isHomeRoute = computed(() => route.path === '/');
 
 const headerHasWhiteBg = computed(() => {
-  return mobileMenuOpen.value || isScrolled.value;
+  return isScrolled.value;
 });
 
 const headerBackdropClass = computed(() => {
-  if (mobileMenuOpen.value) {
-    return 'bg-white border-b border-slate-200/90 opacity-100 pointer-events-auto';
-  }
   if (headerHasWhiteBg.value) {
     return 'bg-white/95 border-b border-slate-200/75 opacity-100 pointer-events-auto';
   }
@@ -525,7 +559,7 @@ const isImmersiveRoute = computed(() => {
 });
 
 const showMobileTabBar = computed(() => {
-  return ['/', '/prompt-library', '/docs'].includes(route.path);
+  return !['/game', '/scenario'].includes(route.path);
 });
 
 const navItems = [
@@ -613,11 +647,11 @@ const activeMobileTabIndex = computed(() => {
 .fluid-tab-droplet-light {
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.72) 0%,
-    rgba(255, 255, 255, 0.46) 100%
+    rgba(255, 255, 255, 0.56) 0%,
+    rgba(255, 255, 255, 0.26) 100%
   );
   box-shadow:
-    0 3px 10px -3px rgba(15, 23, 42, 0.14),
+    0 4px 14px -4px rgba(15, 23, 42, 0.16),
     0 0 0 0.75px rgba(255, 255, 255, 0.85),
     inset 0 1px 0.75px rgba(255, 255, 255, 1);
 }

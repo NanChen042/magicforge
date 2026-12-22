@@ -1,5 +1,5 @@
 <template>
-  <div class="audio-studio min-h-full w-full bg-transparent text-slate-900 font-sans py-6 sm:py-8 lg:py-10 px-4 sm:px-6 lg:px-8">
+  <div class="audio-studio min-h-full w-full bg-transparent text-slate-900 font-sans pt-6 pb-28 sm:pt-8 md:pb-8 lg:py-10 px-4 sm:px-6 lg:px-8">
     <div class="max-w-7xl mx-auto space-y-5">
 
       <!-- 与顶部导航栏对齐的轻量工作台工具栏 -->

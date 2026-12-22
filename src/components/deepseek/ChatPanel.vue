@@ -147,7 +147,7 @@
     <!-- 2. 主内容区：空态垂直居中创作流 / 对话态顶部滚动流 + 底部悬浮输入台 -->
     <div
       class="flex-1 min-h-0 flex flex-col relative"
-      :class="conversationHistory.length === 0 ? 'justify-center overflow-y-auto px-4 sm:px-6 py-8 custom-scrollbar' : ''"
+      :class="conversationHistory.length === 0 ? 'justify-center overflow-y-auto px-4 sm:px-6 pt-6 pb-28 md:py-8 custom-scrollbar' : ''"
     >
       <!-- 空状态欢迎语（粒子聚散轮播标题，居于输入框正上方） -->
       <div
@@ -212,7 +212,7 @@
           <button
             v-if="showScrollToBottom"
             @click="scrollToBottom"
-            class="fixed bottom-36 right-8 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-white text-slate-600 shadow-md border border-slate-200/80 hover:text-blue-600 hover:border-blue-200 transition-all cursor-pointer"
+            class="fixed bottom-48 md:bottom-36 right-8 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-white text-slate-600 shadow-md border border-slate-200/80 hover:text-blue-600 hover:border-blue-200 transition-all cursor-pointer"
             title="回到底部"
           >
             <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -226,7 +226,7 @@
       <div
         :class="conversationHistory.length === 0
           ? 'max-w-3xl w-full mx-auto'
-          : 'shrink-0 px-4 sm:px-6 pt-2 pb-4 bg-gradient-to-t from-slate-50/85 via-white/55 to-transparent relative z-20'"
+          : 'shrink-0 px-4 sm:px-6 pt-2 pb-[92px] md:pb-4 bg-gradient-to-t from-slate-50/85 via-white/55 to-transparent relative z-20'"
       >
         <div class="max-w-3xl mx-auto">
 

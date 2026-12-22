@@ -161,7 +161,7 @@
     </div>
 
     <!-- 右下角画布缩放控件 -->
-    <div class="absolute right-3 bottom-3 z-30 inline-flex items-center gap-0.5 rounded-lg border border-slate-200/90 bg-white/95 backdrop-blur-md p-1 shadow-sm whitespace-nowrap">
+    <div class="absolute right-3 bottom-[88px] md:bottom-3 z-30 inline-flex items-center gap-0.5 rounded-lg border border-slate-200/90 bg-white/95 backdrop-blur-md p-1 shadow-sm whitespace-nowrap">
       <button type="button" class="w-8 h-8 sm:w-7 sm:h-7 rounded-md hover:bg-slate-100 text-slate-600 text-sm cursor-pointer" @click="setZoom(zoom - 0.15)" title="缩小">-</button>
       <span class="min-w-[40px] text-center text-[11px] font-mono text-slate-600">{{ Math.round(zoom * 100) }}%</span>
       <button type="button" class="w-8 h-8 sm:w-7 sm:h-7 rounded-md hover:bg-slate-100 text-slate-600 text-sm cursor-pointer" @click="setZoom(zoom + 0.15)" title="放大">+</button>
@@ -172,7 +172,7 @@
     <!-- 选中连线时显示删除提示 -->
     <div
       v-if="selectedEdgeId"
-      class="absolute left-4 bottom-4 z-30 flex items-center gap-2 rounded-lg border border-rose-200 bg-white/95 px-3 py-1.5 shadow-sm text-xs text-slate-700"
+      class="absolute left-4 bottom-[88px] md:bottom-4 z-30 flex items-center gap-2 rounded-lg border border-rose-200 bg-white/95 px-3 py-1.5 shadow-sm text-xs text-slate-700"
     >
       <span>已选中连线</span>
       <button type="button" class="text-rose-600 font-semibold hover:underline cursor-pointer" @click="deleteSelectedEdge">删除</button>
