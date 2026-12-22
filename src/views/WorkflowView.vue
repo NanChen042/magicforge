@@ -109,6 +109,24 @@
             </button>
             <input ref="importInputRef" type="file" accept=".json,application/json" class="hidden" @change="handleImportJson" />
 
+            <div
+              v-if="workflowAgentStatus"
+              class="hidden lg:inline-flex items-center gap-1.5 pl-1 pr-2.5 min-h-[30px] rounded-full border text-[11px] font-medium whitespace-nowrap"
+              :class="workflowAgentStatus.state === 'error'
+                ? 'bg-rose-50/85 border-rose-200/80 text-rose-700'
+                : 'bg-blue-50/80 border-blue-100/90 text-blue-700'"
+            >
+              <ParticleAgent
+                density="mini"
+                :state="workflowAgentStatus.state"
+                theme="light"
+                bg-class="bg-transparent"
+                :follow-cursor="false"
+                class="w-6 h-6 shrink-0"
+              />
+              <span>{{ workflowAgentStatus.label }}</span>
+            </div>
+
             <button
               v-if="!isRunning"
               type="button"
@@ -206,6 +224,8 @@ import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { ElMessage } from 'element-plus';
 import WorkflowCanvas from '@/components/workflow/WorkflowCanvas.vue';
 import WorkflowInspector from '@/components/workflow/WorkflowInspector.vue';
+import ParticleAgent from '@/components/ui/ParticleAgent.vue';
+import type { ParticleAgentState } from '@/utils/particleAgentEngine';
 import { aiGateway } from '@/core/ai/gateway';
 import { DEFAULT_PROJECT_ID } from '@/core/storage/db';
 import { workspaceStorage } from '@/core/storage/repository';
@@ -260,6 +280,19 @@ let saveTimer: number | null = null;
 const trackedAudioUrls = new Set<string>();
 
 const selectedNode = computed(() => workflow.nodes.find((n) => n.id === selectedNodeId.value) || null);
+
+const workflowAgentStatus = computed<{ state: ParticleAgentState; label: string } | null>(() => {
+  if (isRunning.value) {
+    const runningNode = workflow.nodes.find((n) => runStates.value[n.id]?.status === 'running');
+    if (runningNode?.kind === 'tts') return { state: 'voice', label: '语音节点运行中' };
+    if (runningNode?.kind === 'image') return { state: 'research', label: '生图节点运行中' };
+    if (runningNode?.kind === 'llm') return { state: 'thinking', label: '推理节点运行中' };
+    return { state: 'streaming', label: '工作流执行中' };
+  }
+  const hasError = Object.values(runStates.value).some((s) => s.status === 'error');
+  if (hasError) return { state: 'error', label: '节点执行异常' };
+  return null;
+});
 
 const runDefaults = computed<WorkflowRunDefaults>(() => ({
   chatModel: apiStore.modelName || '',

@@ -72,9 +72,16 @@
 
       <!-- 右侧操作区：流式态指示 + 导出 + 右侧抽屉参数调节 -->
       <div class="flex items-center gap-1.5 shrink-0">
-        <div v-if="isProcessing" class="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-md bg-blue-50/70 text-blue-600 mr-1">
-          <AgentVisualizer variant="bar" state="thinking" size="sm" />
-          <span class="text-[11px] font-medium">正在输出</span>
+        <div v-if="chatAgentStatus" class="hidden sm:flex items-center gap-1.5 pl-1 pr-2.5 py-0.5 rounded-full bg-blue-50/80 border border-blue-100/90 text-blue-700 mr-1">
+          <ParticleAgent
+            density="mini"
+            :state="chatAgentStatus.state"
+            theme="light"
+            bg-class="bg-transparent"
+            :follow-cursor="false"
+            class="w-6 h-6 shrink-0"
+          />
+          <span class="text-[11px] font-medium whitespace-nowrap">{{ chatAgentStatus.label }}</span>
         </div>
 
         <el-dropdown v-if="conversationHistory.length > 0" trigger="click" @command="handleExport">
@@ -461,8 +468,10 @@ import EmptyState from './chat/EmptyState.vue';
 import FollowUpSuggestions from './chat/FollowUpSuggestions.vue';
 import ModelSelector from './ModelSelector.vue';
 import AgentVisualizer from '@/components/ui/AgentVisualizer.vue';
+import ParticleAgent from '@/components/ui/ParticleAgent.vue';
 import ParticleTitle from '@/components/ui/ParticleTitle.vue';
 import AnimateIcon from '@/components/ui/AnimateIcon.vue';
+import type { ParticleAgentState } from '@/utils/particleAgentEngine';
 import { isReasoningModel, type ChatProvider } from '@/constants/modelConfig';
 import type { LocalModelInfo, LocalServiceStatus, PullProgressState } from '@/services/localModelService';
 import type { WebLlmModelOption } from '@/services/webLlmService';
@@ -589,6 +598,18 @@ const emit = defineEmits<{
 }>();
 
 const settingsHovered = ref(false);
+
+const chatAgentStatus = computed<{ state: ParticleAgentState; label: string } | null>(() => {
+  if (props.isVoiceRecording) return { state: 'voice', label: '正在聆听' };
+  if (props.isVoiceTranscribing) return { state: 'reading', label: '语音转写' };
+  if (props.webLlmLoadingId) return { state: 'research', label: '加载本地模型' };
+  if (props.isThinking) return { state: 'thinking', label: '深度思考' };
+  if (props.isProcessing) return { state: 'streaming', label: '正在输出' };
+  if (props.speakingMessageIndex !== null && props.speakingMessageIndex !== undefined) {
+    return { state: 'speaking', label: '语音播报' };
+  }
+  return null;
+});
 
 const emptyStateTitles = [
   '今天想一起创作什么？',

@@ -26,7 +26,7 @@
       </div>
 
       <div class="absolute inset-0 grid place-items-center pointer-events-none">
-        <div ref="slotRef" class="h-[80%] w-full" />
+        <div ref="slotRef" :class="density === 'mini' ? 'h-[94%] w-full' : 'h-[80%] w-full'" />
       </div>
     </div>
   </div>
@@ -50,6 +50,7 @@ defineOptions({
 const props = withDefaults(defineProps<{
   state?: ParticleAgentState;
   theme?: 'dark' | 'light';
+  density?: 'full' | 'mini';
   level?: number;
   followCursor?: boolean;
   paused?: boolean;
@@ -58,6 +59,7 @@ const props = withDefaults(defineProps<{
 }>(), {
   state: 'idle',
   theme: 'dark',
+  density: 'full',
   level: undefined,
   followCursor: true,
   paused: false,
@@ -152,6 +154,7 @@ const mountEngine = () => {
   const figure = createFigure(el, {
     reduced: reducedMotion.value,
     theme: props.theme,
+    density: props.density,
     pointer: pointerRef,
     level: loudnessRef,
     rig: props.rig,

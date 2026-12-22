@@ -317,7 +317,7 @@ const VERT = `
 attribute vec3 aPos;
 attribute vec3 aNor;
 attribute vec3 aSeed;
-attribute float aKind;  // 0: the surface. 1: an eye. 2: a halo ring. 3: an arm. 4: a hand.
+attribute float aKind;  // 0: the surface. 1: an eye. 2: a halo ring. 3: an arm. 4: a hand. 5: a multimodal orbit track.
 attribute vec3 aArm;    // limbs only. x: how far along (0 shoulder..1 hand, or along a line/ring), y: around or across, z: which arm (0 right, 1 left)
 
 uniform vec2 uCenter;
@@ -369,6 +369,8 @@ uniform float uLightTheme;
 
 varying float vAlpha;
 varying vec3 vColor;
+varying float vSpec;
+varying vec3 vGlint;
 
 const float CAMERA = 5.0;
 const float CHIN = ${BUST_LIFT.toFixed(3)};
@@ -431,7 +433,8 @@ void main() {
   float isEye = step(0.5, aKind) * (1.0 - step(1.5, aKind));
   float isRing = step(1.5, aKind) * (1.0 - step(2.5, aKind));
   float isTube = step(2.5, aKind) * (1.0 - step(3.5, aKind));
-  float isHand = step(3.5, aKind);
+  float isHand = step(3.5, aKind) * (1.0 - step(4.5, aKind));
+  float isOrbit = step(4.5, aKind);
   float isLimb = isTube + isHand;
 
   float hy = aPos.y - CHIN;
@@ -667,12 +670,74 @@ void main() {
   p = mix(p, limbP, isLimb);
   n = mix(n, mix(tubeN, knotDir, isHand), isLimb);
 
+  // MULTIMODAL ORBIT TRACKS (3 tilted elliptical rings + carrier nodes)
+  float orbitTrack = 0.0;
+  float orbitAlpha = 0.0;
+  float orbitNode = 0.0;
+  if (isOrbit > 0.5) {
+    orbitTrack = min(floor(aSeed.x * 3.0), 2.0);
+    float isT1 = step(0.5, orbitTrack) * (1.0 - step(1.5, orbitTrack));
+    float isT2 = step(1.5, orbitTrack);
+    float isT0 = 1.0 - isT1 - isT2;
+
+    float baseFrac = fract(aSeed.x * 3.0);
+    float orbitSpeed = mix(0.24, 0.58, clamp(uThink + uShed + uGrid + uVoice + uBars, 0.0, 1.0));
+    float trackSpeed = orbitSpeed * (isT0 * 1.0 + isT1 * -0.82 + isT2 * 0.66);
+    float nodeAngle = uTime * trackSpeed + orbitTrack * 2.0944;
+
+    orbitNode = step(0.78, aSeed.z);
+    float dustAngle = baseFrac * 6.2832 + uTime * trackSpeed * 0.35;
+
+    float rx = isT0 * 0.90 + isT1 * 0.98 + isT2 * 1.06;
+    float rz = isT0 * 0.58 + isT1 * 0.66 + isT2 * 0.62;
+    float tiltZ = isT0 * 0.34 + isT1 * -0.44 + isT2 * 0.14;
+    float tiltX = isT0 * 0.26 + isT1 * 0.18 + isT2 * -0.32;
+    float cyOrbit = CHIN + (isT0 * 0.24 + isT1 * 0.36 + isT2 * 0.12);
+
+    // Smooth gossamer dust ring point
+    vec3 dustP = vec3(cos(dustAngle) * rx, (aSeed.y - 0.5) * 0.012, sin(dustAngle) * rz);
+
+    // Crisp spherical carrier node centered on the track
+    float sPhi = fract(aSeed.x * 29.1) * 6.2832;
+    float sCos = aSeed.y * 2.0 - 1.0;
+    float sSin = sqrt(max(0.0, 1.0 - sCos * sCos));
+    float sRad = 0.044 * pow(fract(aSeed.z * 17.3), 0.33);
+    vec3 sphereOff = vec3(sSin * cos(sPhi), sCos, sSin * sin(sPhi)) * sRad;
+    vec3 nodeP = vec3(cos(nodeAngle) * rx, 0.0, sin(nodeAngle) * rz) + sphereOff;
+
+    vec3 op = mix(dustP, nodeP, orbitNode);
+    float cxo = cos(tiltX);
+    float sxo = sin(tiltX);
+    op = vec3(op.x, cxo * op.y - sxo * op.z, sxo * op.y + cxo * op.z);
+    float czo = cos(tiltZ);
+    float szo = sin(tiltZ);
+    op = vec3(czo * op.x - szo * op.y, szo * op.x + czo * op.y, op.z);
+    op.y += cyOrbit + sin(uTime * 0.7 + orbitTrack * 1.7) * 0.025;
+    op = turn(op, uBody * 0.65);
+
+    p = op;
+    n = normalize(mix(op, sphereOff + vec3(0.0, 0.001, 0.0), orbitNode) + vec3(0.0, 0.001, 0.0));
+
+    // Occlude rear orbit particles passing behind the bust silhouette
+    vec2 headMask = vec2(op.x / 0.44, (op.y - (CHIN + 0.5)) / 0.56);
+    float behindHead = smoothstep(0.06, -0.14, op.z) * smoothstep(1.05, 0.78, dot(headMask, headMask));
+    vec2 torsoMask = vec2(op.x / 0.82, (op.y - (CHIN - 0.38)) / 0.55);
+    float behindTorso = smoothstep(0.06, -0.14, op.z) * smoothstep(1.05, 0.72, dot(torsoMask, torsoMask));
+    float occBust = 1.0 - max(behindHead, behindTorso);
+
+    float depthFade = mix(0.60, 1.0, smoothstep(-0.6, 0.5, op.z));
+    float dustTrail = 0.28 + 0.16 * sin(dustAngle * 2.0 - nodeAngle * 2.0);
+    float nodeGlow = 0.78 + 0.18 * sin(uTime * 2.4 + orbitTrack * 2.0);
+    float densityFade = smoothstep(0.35, 0.72, uDensity);
+    orbitAlpha = mix(dustTrail, nodeGlow, orbitNode) * occBust * depthFade * densityFade * (1.0 - 0.85 * uSleep) * (1.0 - uHugOn.x);
+  }
+
   const float FILLET_X = 0.4;
   const float FILLET_Y = 0.26;
   const float BUST_HALF = 1.1;
   float filletU = clamp(1.0 - (p.y - HUG_CUT) / FILLET_Y, 0.0, 1.0);
   float flare = FILLET_X * (1.0 - sqrt(1.0 - filletU * filletU));
-  p.x *= 1.0 + flare / BUST_HALF * surface * (1.0 - isLimb) * uHugOn.x;
+  p.x *= 1.0 + flare / BUST_HALF * surface * (1.0 - isLimb) * (1.0 - isOrbit) * uHugOn.x;
 
   float persp = CAMERA / (CAMERA - p.z);
   vec2 screen = p.xy * persp;
@@ -712,7 +777,7 @@ void main() {
 
   // POINTER
   vec2 away = screen - uPointer.xy;
-  float near = exp(-dot(away, away) * 14.0) * uPointer.z * (1.0 - isLimb);
+  float near = exp(-dot(away, away) * 14.0) * uPointer.z * (1.0 - isLimb) * (1.0 - isOrbit);
   screen += normalize(away + 0.0001) * near * 0.09;
 
   gl_Position = vec4(uCenter + screen * uScale, 0.0, 1.0);
@@ -765,15 +830,48 @@ void main() {
   float deep = step(core4.x, screen.x) * step(screen.x, core4.z) * step(core4.w, screen.y) * step(screen.y, core4.y);
   light *= 1.0 - mix(inside * uOccOn.x * (1.0 - hugW), deep * armC.z, isLimb);
 
-  vec3 darkColor = mix(vec3(1.0), vec3(1.0, 0.72, 0.44), armC.y * isHand);
-  vec3 lightColor = mix(vec3(0.03, 0.03, 0.04), vec3(0.75, 0.36, 0.08), armC.y * isHand);
-  vColor = mix(darkColor, lightColor, uLightTheme);
+  // OPTICAL SAPPHIRE-GLASS MATERIAL SHADING
+  float heightGrad = smoothstep(-0.75, 0.9, aPos.y);
+  float energy = clamp(glow * 0.95 + near * 0.7, 0.0, 1.0);
+  float rimFactor = pow(clamp(rim, 0.0, 1.0), 0.85);
 
-  float bodySize = max(1.0, uSize * (0.8 + 0.7 * light) * persp * (0.75 + 0.5 * aSeed.y) * (1.0 + isRing * (1.0 + 3.0 * isDisc)));
+  // Light theme (over ice-blue ShaderArt): deep sapphire-slate core -> royal cobalt -> Klein Blue / sky-cyan Fresnel rim
+  vec3 lightCore = mix(vec3(0.08, 0.16, 0.36), vec3(0.14, 0.33, 0.76), clamp(heightGrad * 0.72 + key * 0.28, 0.0, 1.0));
+  vec3 lightRimTint = mix(vec3(0.15, 0.44, 0.96), vec3(0.06, 0.67, 0.96), clamp(0.35 + 0.45 * heightGrad + 0.2 * aSeed.y, 0.0, 1.0));
+  vec3 lightBody = mix(lightCore, lightRimTint, rimFactor * 0.78);
+  vec3 lightEnergy = mix(vec3(0.05, 0.65, 0.95), vec3(0.39, 0.40, 0.96), 0.35 + 0.35 * sin(aPos.y * 4.0 + uTime * 1.4));
+  lightBody = mix(lightBody, lightEnergy, energy * 0.78);
+  lightBody = mix(lightBody, vec3(0.90, 0.22, 0.32), uGlitch * clamp(glow * 1.4, 0.0, 1.0));
+  lightBody = mix(lightBody, vec3(0.75, 0.36, 0.08), armC.y * isHand);
+
+  // Dark theme (over Klein Blue MainFooter): frost-white crystal core + ice-cyan Fresnel rim
+  vec3 darkCore = vec3(0.95, 0.98, 1.0);
+  vec3 darkRimTint = vec3(0.62, 0.90, 1.0);
+  vec3 darkBody = mix(darkCore, darkRimTint, rimFactor * 0.58 + energy * 0.28);
+  darkBody = mix(darkBody, vec3(1.0, 0.62, 0.66), uGlitch * clamp(glow * 1.2, 0.0, 1.0));
+  darkBody = mix(darkBody, vec3(1.0, 0.72, 0.44), armC.y * isHand);
+
+  // Orbit track colors: Klein Blue / Sky Cyan / Indigo Prism (light) or frost tints (dark)
+  float isO1 = step(0.5, orbitTrack) * (1.0 - step(1.5, orbitTrack));
+  float isO2 = step(1.5, orbitTrack);
+  vec3 orbitLight = mix(mix(vec3(0.15, 0.39, 0.92), vec3(0.05, 0.65, 0.91), isO1), vec3(0.39, 0.40, 0.95), isO2);
+  vec3 orbitDark = mix(mix(vec3(0.92, 0.97, 1.0), vec3(0.66, 0.92, 1.0), isO1), vec3(0.80, 0.84, 1.0), isO2);
+  vec3 orbitCol = mix(orbitDark, orbitLight, uLightTheme);
+
+  vec3 baseColor = mix(darkBody, lightBody, uLightTheme);
+  vColor = mix(baseColor, orbitCol, isOrbit);
+  vGlint = mix(vec3(1.0), vec3(0.78, 0.93, 1.0), uLightTheme);
+  vSpec = clamp(rim * 0.7 + energy * 0.85 + isOrbit * 0.65, 0.0, 1.0) * (0.5 + 0.5 * aSeed.z);
+
+  float bodySize = max(1.0, uSize * (0.82 + 0.72 * light) * persp * (0.75 + 0.5 * aSeed.y) * (1.0 + isRing * (1.0 + 3.0 * isDisc)));
   float fxSize = uDpr * (1.0 + 0.8 * aSeed.y);
+  float orbitSize = max(1.2, uSize * mix(0.95, 1.85, orbitNode) * persp * (0.85 + 0.45 * aSeed.y));
   gl_PointSize = mix(bodySize, max(bodySize, fxSize), isHand * max(max(lineW, ringW), dusty));
   gl_PointSize = mix(gl_PointSize, fxSize, hugW);
-  vAlpha = clamp(light, 0.0, 1.0);
+  gl_PointSize = mix(gl_PointSize, orbitSize, isOrbit);
+
+  float bodyAlpha = clamp(light * mix(1.0, 1.12, uLightTheme), 0.0, 1.0);
+  vAlpha = mix(bodyAlpha, clamp(orbitAlpha * (1.0 - inside * uOccOn.x), 0.0, 1.0), isOrbit);
 }
 `;
 
@@ -781,11 +879,16 @@ const FRAG = `
 precision mediump float;
 varying float vAlpha;
 varying vec3 vColor;
+varying float vSpec;
+varying vec3 vGlint;
 
 void main() {
   float d = length(gl_PointCoord - 0.5);
-  float a = smoothstep(0.5, 0.25, d) * vAlpha;
-  gl_FragColor = vec4(vColor * a, a);
+  float outer = smoothstep(0.5, 0.16, d);
+  float inner = smoothstep(0.28, 0.04, d);
+  vec3 col = mix(vColor, vGlint, inner * vSpec * 0.52);
+  float a = outer * vAlpha;
+  gl_FragColor = vec4(col * a, a);
 }
 `;
 
@@ -959,6 +1062,7 @@ export function createDefaultRig(x = 0, y = 0, u = 100): Rig {
 export interface FigureOptions {
   reduced: boolean;
   theme?: "dark" | "light";
+  density?: "full" | "mini";
   pointer: { readonly current: PointerState };
   level: { readonly current: number };
   mouth?: { readonly current: MouthShape | null };
@@ -982,7 +1086,7 @@ const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x
 
 export function createFigure(
   canvas: HTMLCanvasElement,
-  { reduced, theme = "dark", pointer, level, rig, mouth }: FigureOptions,
+  { reduced, theme = "dark", density = "full", pointer, level, rig, mouth }: FigureOptions,
 ): FigureEngine | null {
   const gl = canvas.getContext("webgl", { alpha: true, antialias: false, premultipliedAlpha: true });
   if (!gl) return null;
@@ -1007,14 +1111,17 @@ export function createFigure(
   }
   gl.useProgram(program);
 
-  const surface = window.innerWidth < 640 ? 30000 : 70000;
-  const eyes = 2400;
-  const rings = 18000;
-  const tube = 3600;
-  const handGrains = 5000;
+  const isMini = density === "mini";
+  const surface = isMini ? 2200 : (window.innerWidth < 640 ? 30000 : 70000);
+  const eyes = isMini ? 160 : 2400;
+  const rings = isMini ? 0 : 18000;
+  const tube = isMini ? 0 : 3600;
+  const handGrains = isMini ? 0 : 5000;
+  const orbits = isMini ? 260 : 1800;
   const limbs = 2 * (tube + handGrains);
-  const count = surface + eyes + rings + limbs;
   const limbStart = surface + eyes + rings;
+  const orbitStart = limbStart + limbs;
+  const count = orbitStart + orbits;
 
   const bust = buildBust(surface);
   const eyeShape = buildEyes(eyes);
@@ -1029,21 +1136,30 @@ export function createFigure(
   }
   const kind = new Float32Array(count);
   kind.fill(1, surface, surface + eyes);
-  kind.fill(2, surface + eyes, limbStart);
+  if (rings > 0) kind.fill(2, surface + eyes, limbStart);
+  if (orbits > 0) {
+    kind.fill(5, orbitStart, count);
+    for (let i = orbitStart; i < count; i++) {
+      target.pos[i * 3 + 1] = BUST_LIFT + 0.15;
+      target.nor[i * 3 + 1] = 1;
+    }
+  }
 
   const arm = new Float32Array(count * 3);
-  for (let side = 0; side < 2; side++) {
-    const base = limbStart + side * (tube + handGrains);
-    for (let i = 0; i < tube + handGrains; i++) {
-      const at = base + i;
-      const isHand = i >= tube;
-      kind[at] = isHand ? 4 : 3;
-      arm[at * 3] = isHand ? (i - tube + Math.random()) / handGrains : Math.random();
-      arm[at * 3 + 1] = Math.random();
-      arm[at * 3 + 2] = side;
-      const a = Math.random() * Math.PI * 2;
-      target.nor[at * 3] = Math.cos(a);
-      target.nor[at * 3 + 1] = Math.sin(a);
+  if (tube + handGrains > 0) {
+    for (let side = 0; side < 2; side++) {
+      const base = limbStart + side * (tube + handGrains);
+      for (let i = 0; i < tube + handGrains; i++) {
+        const at = base + i;
+        const isHand = i >= tube;
+        kind[at] = isHand ? 4 : 3;
+        arm[at * 3] = isHand ? (i - tube + Math.random()) / handGrains : Math.random();
+        arm[at * 3 + 1] = Math.random();
+        arm[at * 3 + 2] = side;
+        const a = Math.random() * Math.PI * 2;
+        target.nor[at * 3] = Math.cos(a);
+        target.nor[at * 3 + 1] = Math.sin(a);
+      }
     }
   }
 
@@ -1189,10 +1305,10 @@ export function createFigure(
     const { width, height, cx, cy, unit } = frame;
     gl.uniform2f(uCenter, (cx / width) * 2 - 1, 1 - (cy / height) * 2);
     gl.uniform2f(uScale, (unit * 2) / width, (unit * 2) / height);
-    gl.uniform1f(uSize, Math.max(1, unit * 0.0052) * dpr);
+    gl.uniform1f(uSize, (isMini ? Math.max(1.35, unit * 0.022) : Math.max(1, unit * 0.0056)) * dpr);
     gl.uniform1f(uPx, 1 / unit);
     gl.uniform1f(uDpr, dpr);
-    gl.uniform1f(uDensity, clamp((unit / 150) ** 0.9, 0.16, 1));
+    gl.uniform1f(uDensity, isMini ? clamp((unit / 42) ** 0.85, 0.55, 1) : clamp((unit / 150) ** 0.9, 0.16, 1));
 
     const ux = (px: number) => (px - cx) / unit;
     const uy = (py: number) => -(py - cy) / unit;

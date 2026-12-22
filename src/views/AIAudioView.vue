@@ -53,8 +53,23 @@
         </button>
       </div>
 
-      <!-- 右侧当前生效状态摘要 + 静默密钥入口 -->
+      <!-- 右侧当前生效状态摘要 + 实时迷你智能体状态 + 静默密钥入口 -->
       <div class="flex items-center gap-3 min-w-0">
+        <div
+          v-if="audioAgentStatus"
+          class="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-0.5 rounded-full bg-blue-50/80 border border-blue-100/90 text-blue-700 text-[11px] font-medium shrink-0 whitespace-nowrap"
+        >
+          <ParticleAgent
+            density="mini"
+            :state="audioAgentStatus.state"
+            theme="light"
+            bg-class="bg-transparent"
+            :follow-cursor="false"
+            class="w-6 h-6 shrink-0"
+          />
+          <span>{{ audioAgentStatus.label }}</span>
+        </div>
+
         <div class="hidden sm:flex items-center gap-2 text-xs text-slate-500 truncate">
           <template v-if="activeTab === 'speech'">
             <span class="font-medium text-slate-700">{{ shortSpeechModelName }}</span>
@@ -792,10 +807,20 @@ import { ElMessage } from 'element-plus';
 import { useApiStore } from '@/stores/api';
 import { SiliconFlowClient } from '@/services/siliconFlowClient';
 import AnimateIcon from '@/components/ui/AnimateIcon.vue';
+import ParticleAgent from '@/components/ui/ParticleAgent.vue';
+import type { ParticleAgentState } from '@/utils/particleAgentEngine';
 
 const apiStore = useApiStore();
 const activeTab = ref<'speech' | 'transcription'>('speech');
 const hoveredTab = ref<'speech' | 'transcription' | null>(null);
+
+const audioAgentStatus = computed<{ state: ParticleAgentState; label: string } | null>(() => {
+  if (isRecording.value) return { state: 'voice', label: '实时拾音' };
+  if (transcriptionLoading.value) return { state: 'reading', label: '正在转写' };
+  if (speechLoading.value) return { state: 'thinking', label: '语音合成中' };
+  if (ttsIsPlaying.value) return { state: 'speaking', label: '正在播报' };
+  return null;
+});
 
 // TTS State
 const speechText = ref('欢迎使用 MagicForge 智能语音工作站，这里融合了深度推理与超拟人声音合成。');

@@ -187,14 +187,41 @@
               type="button"
               :aria-expanded="mobileMenuOpen"
               aria-controls="mobile-navigation"
-              aria-label="打开导航菜单"
+              :aria-label="showMobileTabBar ? (mobileMenuOpen ? '关闭更多菜单' : '打开更多菜单') : (mobileMenuOpen ? '关闭导航菜单' : '打开导航菜单')"
               class="w-11 h-11 rounded-full flex items-center justify-center cursor-pointer transition-colors"
               :class="headerHasWhiteBg
                 ? 'bg-slate-100/75 hover:bg-slate-100 border border-slate-200/70'
                 : 'bg-white/65 border border-slate-900/[0.06] shadow-[0_2px_8px_-3px_rgba(15,23,42,0.08)]'"
               @click="mobileMenuOpen = !mobileMenuOpen"
             >
-              <div class="flex flex-col justify-center items-center gap-[5px] w-5 h-5 relative">
+              <!-- 底部 Tab 栏可见时使用“更多 (⋯)”图标，避免暗示重复的全站菜单 -->
+              <div v-if="showMobileTabBar" class="flex justify-center items-center w-5 h-5 relative text-slate-800">
+                <svg
+                  class="w-[18px] h-[18px] transition-all duration-200 absolute"
+                  :class="mobileMenuOpen ? 'opacity-0 scale-75 rotate-45' : 'opacity-100 scale-100 rotate-0'"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <circle cx="5.5" cy="12" r="1.75" />
+                  <circle cx="12" cy="12" r="1.75" />
+                  <circle cx="18.5" cy="12" r="1.75" />
+                </svg>
+                <svg
+                  class="w-[18px] h-[18px] transition-all duration-200 absolute"
+                  :class="mobileMenuOpen ? 'opacity-100 scale-100 rotate-0' : 'opacity-0 scale-75 -rotate-45'"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </div>
+              <!-- 工作台/画布等隐藏底栏的路由保留汉堡菜单图标 -->
+              <div v-else class="flex flex-col justify-center items-center gap-[5px] w-5 h-5 relative">
                 <span class="w-4.5 h-[1.5px] bg-slate-800 rounded-full transition-all duration-300 absolute" :class="mobileMenuOpen ? 'rotate-45' : '-translate-y-[5.5px]'"></span>
                 <span class="w-4.5 h-[1.5px] bg-slate-800 rounded-full transition-all duration-300 absolute" :class="mobileMenuOpen ? 'opacity-0' : 'opacity-100'"></span>
                 <span class="w-4.5 h-[1.5px] bg-slate-800 rounded-full transition-all duration-300 absolute" :class="mobileMenuOpen ? '-rotate-45' : 'translate-y-[5.5px]'"></span>
@@ -222,21 +249,41 @@
           />
           <div
             id="mobile-navigation"
-            class="relative z-10 w-full max-h-[calc(100dvh-4rem)] overflow-y-auto px-4 pt-3 pb-6 bg-white border-b border-slate-200 shadow-2xl"
+            class="relative z-10 w-full max-h-[calc(100dvh-4rem)] overflow-y-auto px-4 pt-3 pb-5 bg-white border-b border-slate-200 rounded-b-2xl shadow-2xl"
           >
           <nav class="flex flex-col gap-1" aria-label="移动端主导航">
-            <router-link
-              v-for="item in mobileCoreItems"
-              :key="item.path"
-              :to="item.path"
-              @click="mobileMenuOpen = false"
-              class="flex items-center gap-3 px-3.5 min-h-[44px] py-2.5 rounded-lg transition-colors"
-              :class="$route.path === item.path ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-700 hover:bg-slate-50'"
-              :aria-current="$route.path === item.path ? 'page' : undefined"
-            >
-              <component :is="item.icon" class="w-4 h-4 shrink-0" :class="$route.path === item.path ? 'text-blue-600' : 'text-slate-400'" />
-              <span class="text-sm font-medium">{{ item.name }}</span>
-            </router-link>
+            <!-- 仅在隐藏底部 Tab 栏的工作台路由下展示 5 个核心工作区，杜绝与底栏重复 -->
+            <template v-if="!showMobileTabBar">
+              <div class="px-3.5 py-1 text-[11px] font-medium text-slate-400">核心工作区</div>
+              <router-link
+                v-for="item in mobileWorkspaceItems"
+                :key="item.path"
+                :to="item.path"
+                @click="mobileMenuOpen = false"
+                class="flex items-center gap-3 px-3.5 min-h-[44px] py-2.5 rounded-lg transition-colors"
+                :class="$route.path === item.path ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-700 hover:bg-slate-50'"
+                :aria-current="$route.path === item.path ? 'page' : undefined"
+              >
+                <component :is="item.icon" class="w-4 h-4 shrink-0" :class="$route.path === item.path ? 'text-blue-600' : 'text-slate-400'" />
+                <span class="text-sm font-medium">{{ item.name }}</span>
+              </router-link>
+            </template>
+
+            <div :class="!showMobileTabBar ? 'my-1.5 border-t border-slate-100 pt-1.5' : ''">
+              <div class="px-3.5 py-1 text-[11px] font-medium text-slate-400">工具与文档</div>
+              <router-link
+                v-for="item in mobileSecondaryItems"
+                :key="item.path"
+                :to="item.path"
+                @click="mobileMenuOpen = false"
+                class="flex items-center gap-3 px-3.5 min-h-[44px] py-2.5 rounded-lg transition-colors"
+                :class="$route.path === item.path ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-700 hover:bg-slate-50'"
+                :aria-current="$route.path === item.path ? 'page' : undefined"
+              >
+                <component :is="item.icon" class="w-4 h-4 shrink-0" :class="$route.path === item.path ? 'text-blue-600' : 'text-slate-400'" />
+                <span class="text-sm font-medium">{{ item.name }}</span>
+              </router-link>
+            </div>
 
             <div class="my-1.5 border-t border-slate-100 pt-1.5">
               <div class="px-3.5 py-1 text-[11px] font-medium text-slate-400">扩展实验</div>
@@ -252,20 +299,6 @@
                 <component :is="item.icon" class="w-4 h-4 shrink-0" :class="$route.path === item.path ? 'text-blue-600' : 'text-slate-400'" />
                 <span class="text-sm font-medium">{{ item.name }}</span>
               </router-link>
-            </div>
-
-            <div class="mt-2 border-t border-slate-100 pt-3">
-              <button
-                type="button"
-                @click="mobileMenuOpen = false; apiStore.openSettingsModal()"
-                class="w-full flex items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 min-h-[44px] py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
-              >
-                <svg class="w-4 h-4 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 0 1 3 3m3 0a6 6 0 0 1-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1 1 21.75 8.25Z" />
-                </svg>
-                <span>API 凭证设置</span>
-                <span class="w-1.5 h-1.5 rounded-full" :class="apiStore.apiKey ? 'bg-emerald-500' : 'bg-slate-300'"></span>
-              </button>
             </div>
           </nav>
         </div>
@@ -509,7 +542,8 @@ const navItems = [
 
 const directNavItems = [navItems[0], navItems[1], navItems[2], navItems[3], navItems[4]];
 const experienceItems = [navItems[5], navItems[6]];
-const mobileCoreItems = [navItems[0], navItems[1], navItems[2], navItems[3], navItems[4], navItems[7], navItems[8]];
+const mobileWorkspaceItems = [navItems[0], navItems[1], navItems[2], navItems[3], navItems[4]];
+const mobileSecondaryItems = [navItems[7], navItems[8]];
 const mobileTabItems = [
   { ...navItems[0], shortName: '首页' },
   { ...navItems[1], shortName: '对话' },
