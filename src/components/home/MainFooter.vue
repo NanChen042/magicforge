@@ -24,31 +24,49 @@
           </p>
 
           <div class="flex flex-wrap justify-center sm:justify-start gap-2">
-            <a
+            <LiquidGlass
+              as="a"
+              variant="dark"
+              :blur="0"
+              :refraction-scale="1.45"
+              shimmer
               href="https://github.com/NanChen042/magicforge"
               target="_blank"
               rel="noopener noreferrer"
-              class="inline-flex items-center gap-1.5 rounded-full bg-white/14 hover:bg-white/24 border border-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.38)] backdrop-blur-md px-4 py-2 text-xs font-medium text-white transition-all active:scale-95"
+              class="rounded-full"
+              content-class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white/95 hover:text-white transition-colors"
             >
               <span>GitHub</span>
               <span aria-hidden="true">↗</span>
-            </a>
+            </LiquidGlass>
 
-            <button
+            <LiquidGlass
+              as="button"
               type="button"
+              variant="dark"
+              :blur="0"
+              :refraction-scale="1.45"
+              shimmer
               @click="showContactModal = true"
-              class="inline-flex items-center gap-1.5 rounded-full bg-white/14 hover:bg-white/24 border border-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.38)] backdrop-blur-md px-4 py-2 text-xs font-medium text-white transition-all active:scale-95 cursor-pointer"
+              class="rounded-full cursor-pointer"
+              content-class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white/95 hover:text-white transition-colors"
             >
               <span>邮件联系</span>
-            </button>
+            </LiquidGlass>
 
-            <button
+            <LiquidGlass
+              as="button"
               type="button"
+              variant="dark"
+              :blur="0"
+              :refraction-scale="1.45"
+              shimmer
               @click="showJoinModal = true"
-              class="inline-flex items-center gap-1.5 rounded-full bg-white/14 hover:bg-white/24 border border-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.38)] backdrop-blur-md px-4 py-2 text-xs font-medium text-white transition-all active:scale-95 cursor-pointer"
+              class="rounded-full cursor-pointer"
+              content-class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white/95 hover:text-white transition-colors"
             >
               <span>微信交流</span>
-            </button>
+            </LiquidGlass>
           </div>
         </div>
 
@@ -199,6 +217,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import StickerSwapWordmark from '@/components/ui/StickerSwapWordmark.vue'
+import LiquidGlass from '@/components/ui/LiquidGlass.vue'
 import { FOOTER_STICKERS } from '@/constants/footerStickers'
 
 const showJoinModal = ref(false)

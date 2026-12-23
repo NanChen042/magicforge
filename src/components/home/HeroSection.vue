@@ -80,8 +80,8 @@
               variant="blue"
               interactive
               shimmer
-              :blur="1.5"
-              :refraction-scale="1.05"
+              :blur="0"
+              :refraction-scale="1.45"
               class="rounded-full"
               content-class="flex items-center"
             >
@@ -100,8 +100,9 @@
             <LiquidGlass
               variant="clear"
               interactive
-              :blur="1.5"
-              :refraction-scale="1.05"
+              shimmer
+              :blur="0"
+              :refraction-scale="1.45"
               class="rounded-full"
               content-class="flex items-center"
             >
@@ -163,7 +164,7 @@
           @click="selectState(item.id)"
           class="rounded-full px-3 py-1.5 text-xs font-medium transition-all cursor-pointer select-none shrink-0 whitespace-nowrap"
           :class="currentState === item.id
-            ? 'bg-gradient-to-b from-blue-500 to-blue-600 text-white shadow-[0_6px_16px_-4px_rgba(37,99,235,0.55),inset_0_1px_1px_rgba(255,255,255,0.45)]'
+            ? 'hero-state-droplet'
             : 'text-slate-700 hover:text-blue-600 hover:bg-white/55'"
         >
           {{ item.labelZh }}
@@ -269,6 +270,16 @@ onUnmounted(() => {
 
 .hero-display-font {
   font-family: 'Plus Jakarta Sans', 'Noto Sans SC', system-ui, -apple-system, sans-serif;
+}
+
+.hero-state-droplet {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.68) 0%, rgba(255, 255, 255, 0.32) 100%);
+  box-shadow:
+    0 4px 14px -4px rgba(15, 23, 42, 0.16),
+    0 0 0 0.75px rgba(255, 255, 255, 0.9),
+    inset 0 1px 0.75px rgba(255, 255, 255, 1);
+  color: #2563eb;
+  font-weight: 600;
 }
 
 /* TextShimmer：稳定字基线 + 周期性冷天青金属扫光 */

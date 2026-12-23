@@ -2,7 +2,7 @@
   <div class="min-h-[calc(100vh-4rem)] bg-transparent font-sans select-none text-slate-800 flex flex-col">
     
     <!-- 移动端顶部目录触发栏 (仅小屏展示) -->
-    <div class="lg:hidden sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-slate-200/80 px-4 py-2.5 flex items-center justify-between">
+    <div class="lg:hidden sticky top-0 z-30 bg-white border-b border-slate-200/80 px-4 py-2.5 flex items-center justify-between">
       <button 
         @click="mobileSidebarOpen = true" 
         class="flex items-center gap-2 min-h-[40px] px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 active:scale-95 transition-all cursor-pointer"
@@ -22,7 +22,7 @@
       <!-- =========================================================================
            1. 左侧目录树 (Sidebar)
            ========================================================================= -->
-      <aside class="hidden lg:block w-64 xl:w-72 shrink-0 sticky top-0 h-[calc(100vh-4rem)] overflow-y-auto custom-scrollbar border-r border-slate-200/75 bg-white/65 backdrop-blur-md p-4 space-y-6">
+      <aside class="hidden lg:block w-64 xl:w-72 shrink-0 sticky top-0 h-[calc(100vh-4rem)] overflow-y-auto custom-scrollbar border-r border-slate-200/75 bg-slate-50/70 p-4 space-y-6">
         
         <!-- 搜索过滤框 -->
         <div class="relative">

@@ -6,7 +6,6 @@
     :class="[
       position,
       overflowVisible ? '' : 'overflow-hidden',
-      interactive ? 'liquid-glass-interactive-el' : '',
     ]"
     :style="rootStyle"
     @pointermove="handlePointerMove"
@@ -15,7 +14,7 @@
   >
     <!-- Per-instance clean single-pass Snell's Law SVG refraction filter (zero alpha darkening) -->
     <svg
-      v-if="useRefraction && maps.displacementUrl"
+      v-if="!disabled && useRefraction && maps.displacementUrl"
       aria-hidden="true"
       focusable="false"
       class="fixed w-0 h-0 overflow-hidden pointer-events-none"
@@ -53,6 +52,7 @@
 
     <!-- Optical glass backdrop, tint, specular meniscus rim, and pointer caustic sheen -->
     <div
+      v-if="!disabled"
       aria-hidden="true"
       class="absolute inset-0 overflow-hidden rounded-[inherit] pointer-events-none z-0"
       :style="surfaceStyle"
@@ -98,6 +98,7 @@ const props = withDefaults(
     interactive?: boolean
     shimmer?: boolean
     overflowVisible?: boolean
+    disabled?: boolean
     position?: 'relative' | 'fixed' | 'absolute' | 'sticky'
     contentClass?: string
   }>(),
@@ -106,11 +107,12 @@ const props = withDefaults(
     variant: 'clear',
     radius: 9999,
     bezel: undefined,
-    refractionScale: 1,
+    refractionScale: 1.45,
     blur: 0,
     interactive: false,
     shimmer: false,
     overflowVisible: false,
+    disabled: false,
     position: 'relative',
     contentClass: 'flex items-center justify-center',
   },
@@ -152,18 +154,18 @@ const surfaceStyle = computed(() => {
   const blurPart = props.blur > 0 ? ` blur(${props.blur}px)` : ''
   const backdrop = hasRefraction
     ? `url(#${filterId})${blurPart} saturate(125%) brightness(1.02)`
-    : 'blur(4px) saturate(125%) brightness(1.02)'
+    : 'saturate(125%) brightness(1.02)'
 
   let background =
-    'linear-gradient(168deg, rgba(255,255,255,0.30) 0%, rgba(255,255,255,0.08) 48%, rgba(255,255,255,0.18) 100%)'
+    'linear-gradient(168deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.03) 52%, rgba(255,255,255,0.10) 100%)'
   let boxShadow =
-    '0 10px 30px -12px rgba(15,23,42,0.22), 0 2px 8px -2px rgba(15,23,42,0.08), inset 0 1.25px 0.75px rgba(255,255,255,0.95), inset 0 -1px 1.5px rgba(255,255,255,0.48)'
+    '0 1px 2px rgba(15,23,42,0.06), 0 10px 26px -12px rgba(15,23,42,0.18), 0 0 0 0.75px rgba(255,255,255,0.88), inset 0 1.5px 0.75px rgba(255,255,255,0.98), inset 0 -1.25px 1.75px rgba(255,255,255,0.58)'
 
   if (props.variant === 'blue') {
     background =
-      'linear-gradient(162deg, rgba(59,130,246,0.78) 0%, rgba(37,99,235,0.84) 55%, rgba(29,78,216,0.9) 100%)'
+      'linear-gradient(162deg, rgba(59,130,246,0.68) 0%, rgba(37,99,235,0.74) 55%, rgba(29,78,216,0.80) 100%)'
     boxShadow =
-      '0 8px 20px -8px rgba(37,99,235,0.44), 0 2px 6px -1px rgba(29,78,216,0.2), inset 0 1px 0.75px rgba(255,255,255,0.65)'
+      '0 8px 20px -8px rgba(37,99,235,0.42), 0 0 0 0.75px rgba(255,255,255,0.42), inset 0 1.25px 0.75px rgba(255,255,255,0.78), inset 0 -1px 1.5px rgba(255,255,255,0.28)'
   } else if (props.variant === 'dark') {
     background =
       'linear-gradient(168deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.04) 55%, rgba(255,255,255,0.10) 100%)'
@@ -265,14 +267,6 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.liquid-glass-interactive-el {
-  transition: transform 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.liquid-glass-interactive-el:active {
-  transform: scale(1.025, 0.945);
-}
-
 .liquid-rim-glint {
   background: linear-gradient(
     112deg,
@@ -301,9 +295,6 @@ onUnmounted(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .liquid-glass-interactive-el:active {
-    transform: none;
-  }
   .liquid-rim-glint {
     animation: none;
     opacity: 0;

@@ -3,7 +3,7 @@
     
     <!-- 左侧会话历史目录 Sidebar -->
     <div
-      class="hidden xl:flex flex-col border-r border-slate-200/75 bg-white/65 backdrop-blur-xl min-h-0 z-20 overflow-hidden relative transition-all duration-300 ease-in-out shrink-0"
+      class="hidden xl:flex flex-col border-r border-slate-200/75 bg-slate-50/75 min-h-0 z-20 overflow-hidden relative transition-all duration-300 ease-in-out shrink-0"
       :class="showSidebar ? 'w-[252px] opacity-100' : 'w-0 opacity-0 border-r-0 pointer-events-none'"
     >
       <div class="w-[252px] h-full flex flex-col">

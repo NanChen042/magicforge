@@ -99,7 +99,7 @@
       </div>
 
       <!-- 统一比例居中演播室容器（左右对齐顶部导航栏） -->
-      <div class="rounded-2xl border border-slate-200/85 bg-white/88 backdrop-blur-md shadow-[0_12px_40px_-18px_rgba(15,23,42,0.08)] overflow-hidden grid grid-cols-1 lg:grid-cols-[1fr_360px] xl:grid-cols-[1fr_384px]">
+      <div class="rounded-2xl border border-slate-200/85 bg-white shadow-[0_12px_40px_-18px_rgba(15,23,42,0.08)] overflow-hidden grid grid-cols-1 lg:grid-cols-[1fr_360px] xl:grid-cols-[1fr_384px]">
 
         <!-- ========================= 左侧主画布 ========================= -->
         <div class="min-w-0 flex flex-col bg-transparent relative">

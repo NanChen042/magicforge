@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col h-full w-full min-h-0 bg-transparent text-slate-900">
     <!-- 顶部工具栏：桌面端单行，移动端优雅双行（主操作永不溢出屏幕） -->
-    <div class="shrink-0 border-b border-slate-200/80 bg-white/88 backdrop-blur-xl">
+    <div class="shrink-0 border-b border-slate-200/80 bg-white">
       <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 px-3 sm:px-4 py-2 lg:h-14 lg:py-0">
         <!-- 行 1（移动端始终完整可见）：工作流名称 + 移动端配置按钮 + 运行主按钮 -->
         <div class="flex items-center justify-between gap-2 min-w-0">

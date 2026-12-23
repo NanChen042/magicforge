@@ -2,7 +2,7 @@
   <div class="w-full h-full flex flex-col bg-transparent overflow-hidden min-h-0 relative">
 
     <!-- 1. 极简通透顶栏（增加 relative 确保 z-30 层叠上下文，杜绝模型下拉透穿下方内容） -->
-    <header class="relative h-14 sm:h-13 shrink-0 px-3 sm:px-6 border-b border-slate-200/60 bg-white/85 backdrop-blur-xl flex items-center justify-between gap-2 z-30">
+    <header class="relative h-14 sm:h-13 shrink-0 px-3 sm:px-6 border-b border-slate-200/60 bg-white flex items-center justify-between gap-2 z-30">
       <div class="flex items-center gap-1.5 min-w-0">
         <!-- 展开/收起左侧历史目录（全端可用：桌面端折叠侧栏，移动端打开抽屉） -->
         <button
@@ -252,7 +252,7 @@
             <span class="self-center text-xs text-slate-400 ml-1">{{ uploadedImages.length }}/4 张</span>
           </div>
 
-          <div class="relative rounded-2xl border border-slate-200/90 bg-white/88 backdrop-blur-xl shadow-[0_12px_36px_-16px_rgba(15,23,42,0.12)] transition-all duration-200 focus-within:border-blue-500/80 focus-within:shadow-[0_16px_42px_-16px_rgba(37,99,235,0.16)]">
+          <div class="relative rounded-2xl border border-slate-200/90 bg-white shadow-[0_12px_36px_-16px_rgba(15,23,42,0.12)] transition-all duration-200 focus-within:border-blue-500/80 focus-within:shadow-[0_16px_42px_-16px_rgba(37,99,235,0.16)]">
             <input
               type="file"
               ref="fileInputRef"

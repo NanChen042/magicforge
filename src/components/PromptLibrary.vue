@@ -5,7 +5,7 @@
     <div class="absolute inset-0 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:24px_24px] pointer-events-none opacity-40"></div>
 
     <!-- Hero Section -->
-    <div class="relative pt-12 pb-10 overflow-hidden border-b border-slate-200/70 bg-white/65 backdrop-blur-md">
+    <div class="relative pt-12 pb-10 overflow-hidden border-b border-slate-200/70 bg-white/95">
       <div class="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 text-center">
         
         <!-- Badge -->

@@ -1,12 +1,8 @@
 <template>
-  <div class="h-screen w-full relative font-sans selection:bg-blue-500/20 selection:text-blue-900 flex flex-col overflow-hidden bg-[#f8fafc]">
-
-    <!-- 全站统一 WebGL 品牌冰蓝流光背景（非首页共用单一实例，切换路由无闪烁） -->
-    <ShaderArt
-      v-if="!isHomeRoute"
-      :global-pointer="true"
-      class-name="fixed inset-0 z-0 pointer-events-none"
-    />
+  <div
+    class="h-screen w-full relative font-sans selection:bg-blue-500/20 selection:text-blue-900 flex flex-col overflow-hidden"
+    :class="isHomeRoute ? 'bg-[#f8fafc]' : 'bg-white'"
+  >
 
     <header
       class="fixed top-0 left-0 right-0 z-50 h-16 pointer-events-none"
@@ -31,13 +27,18 @@
             />
           </router-link>
 
-          <!-- 中间：桌面端极简中性胶囊导航（顶栏透明时轻量浮起，滚至白底时自然融入无双层边框） -->
-          <nav
+          <!-- 中间：桌面端光学液态玻璃胶囊导航（顶栏透明时启用零磨砂双白边折射，滚至白底时无缝退场无双层边框） -->
+          <LiquidGlass
+            as="nav"
             aria-label="主导航"
-            class="hidden md:flex items-center gap-0.5 ml-6 lg:ml-8 mr-auto rounded-full p-1 transition-all duration-300 ease-out pointer-events-auto"
-            :class="headerHasWhiteBg
-              ? 'bg-transparent border border-transparent shadow-none'
-              : 'bg-white/65 border border-slate-900/[0.06] shadow-[0_2px_10px_-4px_rgba(15,23,42,0.07)]'"
+            variant="clear"
+            :disabled="headerHasWhiteBg"
+            :blur="0"
+            :refraction-scale="1.45"
+            shimmer
+            overflow-visible
+            class="hidden md:flex ml-6 lg:ml-8 mr-auto rounded-full pointer-events-auto"
+            content-class="flex items-center gap-0.5 p-1"
           >
             <router-link
               v-for="item in directNavItems"
@@ -126,7 +127,7 @@
             >
               <span>提示词</span>
             </router-link>
-          </nav>
+          </LiquidGlass>
 
           <!-- 右侧：清爽无框内联动作区（帮助中心 + API 设置图标） -->
           <div class="hidden sm:flex items-center gap-1 ml-4 relative pointer-events-auto">
@@ -163,14 +164,19 @@
             </button>
           </div>
 
-          <!-- 移动端右上角：白底状态切换清爽扁平圆钮，透明顶栏时轻透中性玻璃 -->
+          <!-- 移动端右上角：透明顶栏时使用零磨砂纯白双边 LiquidGlass 圆钮，白底状态无缝切换扁平圆钮 -->
           <div class="md:hidden flex items-center gap-2 pointer-events-auto">
-            <button
+            <LiquidGlass
+              as="button"
               type="button"
-              class="sm:hidden relative w-10 h-10 rounded-full flex items-center justify-center text-slate-700 hover:text-slate-950 transition-colors cursor-pointer select-none"
-              :class="headerHasWhiteBg
-                ? 'bg-slate-100/75 hover:bg-slate-100 border border-slate-200/70'
-                : 'bg-white/65 border border-slate-900/[0.06] shadow-[0_2px_8px_-3px_rgba(15,23,42,0.08)]'"
+              variant="clear"
+              :disabled="headerHasWhiteBg"
+              :blur="0"
+              :refraction-scale="1.45"
+              shimmer
+              class="sm:hidden w-10 h-10 rounded-full cursor-pointer select-none transition-colors"
+              :class="headerHasWhiteBg ? 'bg-slate-100/75 hover:bg-slate-100 border border-slate-200/70' : ''"
+              content-class="relative w-full h-full flex items-center justify-center text-slate-700 hover:text-slate-950"
               :aria-label="apiStore.apiKey ? 'API 凭证已就绪，点击打开设置' : '打开 API 设置'"
               @click.stop="apiStore.openSettingsModal()"
             >
@@ -182,18 +188,21 @@
                 :class="apiStore.apiKey ? 'bg-emerald-500' : 'bg-slate-400'"
                 aria-hidden="true"
               />
-            </button>
-            <button
+            </LiquidGlass>
+            <LiquidGlass
+              as="button"
               type="button"
+              variant="clear"
+              :disabled="headerHasWhiteBg"
+              :blur="0"
+              :refraction-scale="1.45"
+              shimmer
               :aria-expanded="mobileMenuOpen"
               aria-controls="mobile-navigation"
               :aria-label="showMobileTabBar ? (mobileMenuOpen ? '关闭更多菜单' : '打开更多菜单') : (mobileMenuOpen ? '关闭导航菜单' : '打开导航菜单')"
-              class="w-11 h-11 rounded-full flex items-center justify-center cursor-pointer transition-all duration-200"
-              :class="mobileMenuOpen
-                ? 'bg-white/92 border border-slate-900/10 shadow-sm'
-                : (headerHasWhiteBg
-                  ? 'bg-slate-100/75 hover:bg-slate-100 border border-slate-200/70'
-                  : 'bg-white/65 border border-slate-900/[0.06] shadow-[0_2px_8px_-3px_rgba(15,23,42,0.08)]')"
+              class="w-11 h-11 rounded-full cursor-pointer transition-colors"
+              :class="headerHasWhiteBg ? 'bg-slate-100/75 hover:bg-slate-100 border border-slate-200/70' : ''"
+              content-class="w-full h-full flex items-center justify-center"
               @click="mobileMenuOpen = !mobileMenuOpen"
             >
               <!-- 底部 Tab 栏可见时使用“更多 (⋯)”图标，避免暗示重复的全站菜单 -->
@@ -228,7 +237,7 @@
                 <span class="w-4.5 h-[1.5px] bg-slate-800 rounded-full transition-all duration-300 absolute" :class="mobileMenuOpen ? 'opacity-0' : 'opacity-100'"></span>
                 <span class="w-4.5 h-[1.5px] bg-slate-800 rounded-full transition-all duration-300 absolute" :class="mobileMenuOpen ? '-rotate-45' : 'translate-y-[5.5px]'"></span>
               </div>
-            </button>
+            </LiquidGlass>
           </div>
         </div>
       </div>
@@ -265,11 +274,12 @@
           position="fixed"
           variant="clear"
           :radius="22"
-          :blur="8"
-          :refraction-scale="1.1"
+          :blur="0"
+          :refraction-scale="1.35"
+          shimmer
           aria-label="移动端扩展导航"
           class="md:hidden top-[68px] right-4 z-[60] w-[240px] max-h-[calc(100dvh-6rem)] origin-top-right shadow-[0_22px_50px_-14px_rgba(15,23,42,0.20),0_4px_14px_-4px_rgba(15,23,42,0.06)]"
-          content-class="w-full max-h-[calc(100dvh-6rem)] overflow-y-auto p-2 bg-white/78 rounded-[22px] flex flex-col gap-0.5"
+          content-class="w-full max-h-[calc(100dvh-6rem)] overflow-y-auto p-2 bg-white/92 rounded-[22px] flex flex-col gap-0.5"
         >
           <!-- 仅在隐藏底部 Tab 栏的全屏互动实验路由（/game、/scenario）展示返回工作台列表 -->
           <template v-if="!showMobileTabBar">
@@ -436,7 +446,6 @@ import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { useRoute } from 'vue-router';
 import { useApiStore } from '@/stores/api';
 import ApiConfigModal from '@/components/common/ApiConfigModal.vue';
-import ShaderArt from '@/components/ui/ShaderArt.vue';
 import LiquidGlass from '@/components/ui/LiquidGlass.vue';
 import { 
   House, 
@@ -543,7 +552,7 @@ watch(
 const isHomeRoute = computed(() => route.path === '/');
 
 const headerHasWhiteBg = computed(() => {
-  return isScrolled.value;
+  return !isHomeRoute.value || isScrolled.value;
 });
 
 const headerBackdropClass = computed(() => {
@@ -628,8 +637,11 @@ const activeMobileTabIndex = computed(() => {
 .nav-pill-active {
   font-weight: 600;
   color: #2563eb;
-  background-color: #ffffff;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.28) 100%);
+  box-shadow:
+    0 4px 14px -4px rgba(15, 23, 42, 0.16),
+    0 0 0 0.75px rgba(255, 255, 255, 0.85),
+    inset 0 1px 0.75px rgba(255, 255, 255, 1);
 }
 
 .nav-pill-active-flat {

@@ -59,8 +59,9 @@
         >
           <!-- 仅悬停时向左展开的极简液态玻璃操作胶囊 -->
           <LiquidGlass
-            :blur="2"
-            :refraction-scale="1"
+            :blur="0"
+            :refraction-scale="1.45"
+            shimmer
             class="mr-3 rounded-full transition-all duration-200"
             content-class="flex items-center gap-1 p-1"
             :class="dockHovered && isDocked
@@ -111,8 +112,9 @@
         type="button"
         position="fixed"
         interactive
-        :blur="2"
-        :refraction-scale="1.15"
+        :blur="0"
+        :refraction-scale="1.45"
+        shimmer
         aria-label="返回顶部"
         class="bottom-[84px] right-4 z-[40] w-11 h-11 rounded-full cursor-pointer"
         content-class="flex items-center justify-center w-full h-full text-slate-800 hover:text-blue-600"

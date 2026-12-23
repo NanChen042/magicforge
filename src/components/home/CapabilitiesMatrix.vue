@@ -293,7 +293,7 @@
           :to="card.to"
           @mouseenter="hoveredCard = card.id"
           @mouseleave="hoveredCard = null"
-          class="snap-start shrink-0 w-[78vw] max-w-[300px] md:w-auto md:max-w-none group relative flex flex-col overflow-hidden rounded-[22px] border border-white/95 bg-white/88 backdrop-blur-md shadow-[0_14px_38px_-16px_rgba(37,99,235,0.14)] transition-all duration-300 hover:-translate-y-1 hover:border-blue-200/90 hover:shadow-[0_22px_48px_-16px_rgba(37,99,235,0.22)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          class="snap-start shrink-0 w-[78vw] max-w-[300px] md:w-auto md:max-w-none group relative flex flex-col overflow-hidden rounded-[22px] border border-white/95 bg-white/94 shadow-[0_14px_38px_-16px_rgba(37,99,235,0.14)] transition-colors transition-shadow duration-300 hover:border-blue-200/90 hover:shadow-[0_22px_48px_-16px_rgba(37,99,235,0.22)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
           :class="isCardPowered(card.id) && activeEngine ? card.ringClass : ''"
         >
           <!-- Editorial Header -->
@@ -370,7 +370,7 @@
                 :src="card.image"
                 :alt="card.title"
                 loading="lazy"
-                class="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                class="h-full w-full object-cover"
               />
             </div>
           </div>
