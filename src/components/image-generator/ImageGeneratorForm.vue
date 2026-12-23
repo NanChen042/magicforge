@@ -120,8 +120,8 @@
           class="grid grid-cols-3 w-full sm:w-auto sm:inline-flex sm:flex-wrap items-center gap-0.5 p-0.5 rounded-lg bg-slate-200/50 border border-slate-200/60"
         >
           <button
-            v-for="(value, key) in imageSizeOptions"
-            :key="key"
+            v-for="value in activeSizeOptions"
+            :key="value.value"
             type="button"
             @click="formData.image_size = value.value"
             :title="`${value.label} · ${value.desc}`"
@@ -298,7 +298,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { imageSizeOptions, promptTemplates } from "@/constants/imageGeneratorConfig";
+import { getImageSizeOptionsForModel, promptTemplates } from "@/constants/imageGeneratorConfig";
 import type { FormData } from "@/composables/useImageGenerator";
 import type { SiliconFlowModel } from "@/services/siliconFlowClient";
 import AnimateIcon from "@/components/ui/AnimateIcon.vue";
@@ -328,6 +328,8 @@ defineEmits<{
 
 const showAdvanced = ref(false);
 const advancedHovered = ref(false);
+
+const activeSizeOptions = computed(() => getImageSizeOptionsForModel(props.formData.model));
 
 const hasCustomAdvanced = computed(() => {
   return Boolean(props.formData.negative_prompt?.trim() || props.formData.seed !== undefined);

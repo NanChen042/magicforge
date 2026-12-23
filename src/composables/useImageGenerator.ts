@@ -1,7 +1,7 @@
 import { ref, reactive, onMounted, watch } from "vue";
 import { ElMessage } from "element-plus";
 import { imageService, ImageSize, type ImageGenerationResponse } from "../services/imageService";
-import { errorMessageMap } from "../constants/imageGeneratorConfig";
+import { errorMessageMap, normalizeImageSizeForModel } from "../constants/imageGeneratorConfig";
 import { useApiStore } from "@/stores/api";
 import { DEFAULT_FREE_IMAGE_MODEL, isImageModel, pickPreferredImageModel, type SiliconFlowModel } from "@/services/siliconFlowClient";
 import { aiGateway } from "@/core/ai/gateway";
@@ -44,7 +44,11 @@ export function useImageGenerator() {
     }
 
     try {
-      const models = await aiGateway.listCloudModels({ apiUrl: apiStore.mediaApiUrl, apiKey: apiStore.mediaApiKey });
+      const models = await aiGateway.listCloudModels({
+        apiUrl: apiStore.mediaApiUrl,
+        apiKey: apiStore.mediaApiKey,
+        subType: 'text-to-image',
+      });
       imageModels.value = models.filter((model) => isImageModel(model.id));
       let preferred = pickPreferredImageModel(imageModels.value);
       if (!preferred && apiStore.mediaApiUrl.toLowerCase().includes('siliconflow')) {
@@ -65,6 +69,11 @@ export function useImageGenerator() {
   };
 
   watch(() => [apiStore.mediaApiKey, apiStore.mediaApiUrl], () => { void loadImageModels(); });
+  watch(() => formData.model, (newModel) => {
+    if (newModel) {
+      formData.image_size = normalizeImageSizeForModel(newModel, formData.image_size);
+    }
+  });
   onMounted(() => { void loadImageModels(); });
 
   // 生成状态

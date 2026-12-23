@@ -353,6 +353,22 @@
   opacity: 0.85;
 }
 
+.mf-showcase-index-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 24px;
+  margin-top: 2px;
+  border-radius: 6px;
+  background: rgba(239, 246, 255, 0.9);
+  color: #2563eb;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
 .mf-showcase-content {
   min-width: 0;
   flex: 1;

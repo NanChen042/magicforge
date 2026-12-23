@@ -48,8 +48,299 @@ const LANGUAGE_HINTS = new Set([
 
 const VISUAL_BLOCK_LANGS = new Set(['layers', 'compare', 'showcase']);
 
+export type VisualBlockLang = 'layers' | 'compare' | 'showcase';
+
+export interface VisualBlockItem {
+  title?: string;
+  subtitle?: string;
+  description?: string;
+  badge?: string;
+  image?: string;
+  tone?: string;
+  arrow?: string;
+  points?: string[];
+  isPartial?: boolean;
+}
+
+export type MessageSegment =
+  | { type: 'markdown'; key: string; html: string }
+  | {
+      type: 'visual';
+      key: string;
+      lang: VisualBlockLang;
+      title: string;
+      items: VisualBlockItem[];
+      isStreaming: boolean;
+      hasPendingItem: boolean;
+      rawFallback: string;
+    };
+
 function isSafeHttpUrl(url: unknown): url is string {
   return typeof url === 'string' && /^https?:\/\//i.test(url.trim());
+}
+
+function decodePartialJsonString(raw: string): string {
+  let out = '';
+  for (let i = 0; i < raw.length; i += 1) {
+    const ch = raw[i];
+    if (ch !== '\\') {
+      out += ch;
+      continue;
+    }
+    if (i + 1 >= raw.length) break;
+    const next = raw[i + 1];
+    if (next === '"') { out += '"'; i += 1; }
+    else if (next === '\\') { out += '\\'; i += 1; }
+    else if (next === '/') { out += '/'; i += 1; }
+    else if (next === 'b') { out += '\b'; i += 1; }
+    else if (next === 'f') { out += '\f'; i += 1; }
+    else if (next === 'n') { out += '\n'; i += 1; }
+    else if (next === 'r') { out += '\r'; i += 1; }
+    else if (next === 't') { out += '\t'; i += 1; }
+    else if (next === 'u') {
+      const hex = raw.slice(i + 2, i + 6);
+      if (/^[0-9a-fA-F]{4}$/.test(hex)) {
+        out += String.fromCharCode(parseInt(hex, 16));
+        i += 5;
+      } else {
+        break;
+      }
+    } else {
+      out += next;
+      i += 1;
+    }
+  }
+  return out;
+}
+
+function extractPartialField(chunk: string, key: string): string {
+  const re = new RegExp(`"${key}"\\s*:\\s*"`);
+  const match = re.exec(chunk);
+  if (!match) return '';
+  let i = match.index + match[0].length;
+  let escaped = false;
+  let raw = '';
+  while (i < chunk.length) {
+    const ch = chunk[i];
+    if (escaped) {
+      raw += ch;
+      escaped = false;
+    } else if (ch === '\\') {
+      raw += ch;
+      escaped = true;
+    } else if (ch === '"') {
+      break;
+    } else {
+      raw += ch;
+    }
+    i += 1;
+  }
+  return decodePartialJsonString(raw).trimStart();
+}
+
+function extractPartialStringArray(chunk: string, key: string): string[] {
+  const re = new RegExp(`"${key}"\\s*:\\s*\\[`);
+  const match = re.exec(chunk);
+  if (!match) return [];
+  const results: string[] = [];
+  let i = match.index + match[0].length;
+  while (i < chunk.length) {
+    const ch = chunk[i];
+    if (ch === ']') break;
+    if (ch === '"') {
+      i += 1;
+      let escaped = false;
+      let raw = '';
+      while (i < chunk.length) {
+        const sc = chunk[i];
+        if (escaped) {
+          raw += sc;
+          escaped = false;
+        } else if (sc === '\\') {
+          raw += sc;
+          escaped = true;
+        } else if (sc === '"') {
+          break;
+        } else {
+          raw += sc;
+        }
+        i += 1;
+      }
+      const decoded = decodePartialJsonString(raw).trim();
+      if (decoded) results.push(decoded);
+    }
+    i += 1;
+  }
+  return results;
+}
+
+function normalizeVisualItem(obj: any): VisualBlockItem {
+  return {
+    title: typeof obj?.title === 'string' ? obj.title : '',
+    subtitle: typeof obj?.subtitle === 'string' ? obj.subtitle : undefined,
+    description: typeof obj?.description === 'string' ? obj.description : undefined,
+    badge: typeof obj?.badge === 'string' ? obj.badge : undefined,
+    image: typeof obj?.image === 'string' ? obj.image : undefined,
+    tone: typeof obj?.tone === 'string' ? obj.tone : undefined,
+    arrow: typeof obj?.arrow === 'string' ? obj.arrow : undefined,
+    points: Array.isArray(obj?.points) ? obj.points.map((pt: any) => String(pt)) : undefined,
+  };
+}
+
+function parseStreamingVisualBlock(
+  lang: VisualBlockLang,
+  rawCode: string,
+  isStreaming: boolean,
+): { title: string; items: VisualBlockItem[]; isStreaming: boolean; hasPendingItem: boolean } {
+  const trimmed = rawCode.trim();
+  if (!trimmed) {
+    return { title: '', items: [], isStreaming, hasPendingItem: isStreaming };
+  }
+
+  const listKey = lang === 'layers' ? 'layers' : lang === 'compare' ? 'columns' : 'items';
+
+  // Tier 1: strict JSON.parse
+  try {
+    const parsed = JSON.parse(trimmed);
+    const list = Array.isArray(parsed)
+      ? parsed
+      : (Array.isArray(parsed?.[listKey]) ? parsed[listKey] : []);
+    if (list.length > 0) {
+      return {
+        title: typeof parsed?.title === 'string' ? parsed.title.trim() : '',
+        items: list.map(normalizeVisualItem),
+        isStreaming,
+        hasPendingItem: false,
+      };
+    }
+  } catch {
+    // continue to Tier 2
+  }
+
+  // Tier 2: auto-repaired JSON.parse
+  try {
+    const repaired = repairJsonText(trimmed);
+    const parsed = JSON.parse(repaired);
+    const list = Array.isArray(parsed)
+      ? parsed
+      : (Array.isArray(parsed?.[listKey]) ? parsed[listKey] : []);
+    if (list.length > 0) {
+      return {
+        title: typeof parsed?.title === 'string' ? parsed.title.trim() : '',
+        items: list.map(normalizeVisualItem),
+        isStreaming,
+        hasPendingItem: false,
+      };
+    }
+  } catch {
+    // continue to Tier 3
+  }
+
+  // Tier 3: streaming / partial object scanner
+  let title = '';
+  if (lang === 'layers') {
+    const titleVal = extractPartialField(trimmed, 'title').trim();
+    if (titleVal && trimmed.indexOf(`"${listKey}"`) > trimmed.indexOf('"title"')) {
+      title = titleVal;
+    } else if (trimmed.indexOf(`"${listKey}"`) < 0 && titleVal) {
+      title = titleVal;
+    }
+  }
+
+  const keyIdx = trimmed.indexOf(`"${listKey}"`);
+  let arrStart = -1;
+  if (keyIdx >= 0) {
+    arrStart = trimmed.indexOf('[', keyIdx);
+  } else if (trimmed.startsWith('[')) {
+    arrStart = 0;
+  } else {
+    arrStart = trimmed.indexOf('[');
+  }
+  if (arrStart < 0) {
+    return { title, items: [], isStreaming, hasPendingItem: isStreaming };
+  }
+
+  const items: VisualBlockItem[] = [];
+  let inString = false;
+  let escaped = false;
+  let depth = 0;
+  let objStart = -1;
+  let lastCompletedObjEnd = -1;
+  let sawClosingBracket = false;
+
+  for (let i = arrStart + 1; i < trimmed.length; i += 1) {
+    const ch = trimmed[i];
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (ch === '\\') {
+        escaped = true;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+
+    if (ch === '"') {
+      inString = true;
+    } else if (ch === '{') {
+      if (depth === 0) objStart = i;
+      depth += 1;
+    } else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0 && objStart >= 0) {
+        const chunk = trimmed.slice(objStart, i + 1);
+        try {
+          const obj = JSON.parse(repairJsonText(chunk));
+          if (obj && typeof obj === 'object') {
+            items.push(normalizeVisualItem(obj));
+          }
+        } catch {
+          // ignore malformed partial item
+        }
+        lastCompletedObjEnd = i;
+        objStart = -1;
+      } else if (depth < 0) {
+        depth = 0;
+      }
+    } else if (ch === ']' && depth === 0) {
+      sawClosingBracket = true;
+      break;
+    }
+  }
+
+  let hasPartial = false;
+  if (isStreaming && !sawClosingBracket && depth > 0 && objStart >= 0) {
+    const partialChunk = trimmed.slice(objStart);
+    const partialItem: VisualBlockItem = {
+      title: extractPartialField(partialChunk, 'title'),
+      subtitle: extractPartialField(partialChunk, 'subtitle') || undefined,
+      description: extractPartialField(partialChunk, 'description') || undefined,
+      badge: extractPartialField(partialChunk, 'badge').trim() || undefined,
+      tone: extractPartialField(partialChunk, 'tone').trim() || undefined,
+      arrow: extractPartialField(partialChunk, 'arrow').trim() || undefined,
+      image: extractPartialField(partialChunk, 'image').trim() || undefined,
+      points: lang === 'compare' ? extractPartialStringArray(partialChunk, 'points') : undefined,
+      isPartial: true,
+    };
+    const hasVisibleField = Boolean(
+      (partialItem.title && partialItem.title.trim()) ||
+      (partialItem.subtitle && partialItem.subtitle.trim()) ||
+      (partialItem.description && partialItem.description.trim()) ||
+      (partialItem.points && partialItem.points.length > 0),
+    );
+    if (hasVisibleField) {
+      items.push(partialItem);
+      hasPartial = true;
+    }
+  }
+
+  const tailAfterLast = lastCompletedObjEnd >= 0 ? trimmed.slice(lastCompletedObjEnd + 1) : trimmed.slice(arrStart + 1);
+  const hasPendingItem = isStreaming && !hasPartial && (
+    items.length === 0 || (!sawClosingBracket && /[,{]/.test(tailAfterLast))
+  );
+
+  return { title, items, isStreaming, hasPendingItem };
 }
 
 const LAYER_TONES = new Set(['blue', 'indigo', 'emerald', 'amber', 'violet', 'slate']);
@@ -324,20 +615,20 @@ function renderVisualBlock(language: string, code: string, isClosedFence: boolea
     return `<div class="mf-showcase-list">${rowsHtml}</div>\n`;
   }
 
-  // Clean 2-column editorial card grid when no real images are returned (no oversized pastel number squares)
-  const cardsHtml = items
+  // Clean unified editorial list when no real images are returned (balanced for any item count)
+  const rowsHtml = items
     .map((item: any, idx: number) => {
       const badgeText = escapeHtml(String(item?.badge || String(idx + 1).padStart(2, '0')));
-      return `<div class="mf-showcase-card">
-          <div class="mf-showcase-card-head">
-            <span class="mf-showcase-index">${badgeText}</span>
-            <span class="mf-showcase-title">${escapeHtml(String(item?.title || ''))}</span>
+      return `<div class="mf-showcase-item">
+          <span class="mf-showcase-index-badge">${badgeText}</span>
+          <div class="mf-showcase-content">
+            <div class="mf-showcase-title">${escapeHtml(String(item?.title || ''))}</div>
+            <p class="mf-showcase-desc">${escapeHtml(String(item?.description || ''))}</p>
           </div>
-          <p class="mf-showcase-desc">${escapeHtml(String(item?.description || ''))}</p>
         </div>`;
     })
     .join('');
-  return `<div class="mf-showcase-grid">${cardsHtml}</div>\n`;
+  return `<div class="mf-showcase-list">${rowsHtml}</div>\n`;
 }
 
 function escapeHtml(value: string): string {
@@ -639,6 +930,208 @@ export function formatMarkdown(text: string, options?: { streaming?: boolean }):
   });
 
   return html;
+}
+
+/**
+ * Split message text into alternating markdown HTML segments and reactive visual block segments
+ * (`layers` / `compare` / `showcase`) so visual blocks stream live without v-html remount flicker.
+ */
+export function parseMessageSegments(text: string, options?: { streaming?: boolean }): MessageSegment[] {
+  if (!text) return [];
+  const source = options?.streaming ? stabilizeStreamingMarkdown(text) : text;
+  const unwrapped = unwrapJsonEnvelope(source);
+  const lines = unwrapped.split(/\r?\n/);
+
+  const segments: MessageSegment[] = [];
+  let mdBuffer: string[] = [];
+  let mdIdx = 0;
+  let visIdx = 0;
+
+  const flushMarkdown = (isTrailing: boolean) => {
+    const chunk = mdBuffer.join('\n');
+    mdBuffer = [];
+    if (!chunk.trim()) return;
+    segments.push({
+      type: 'markdown',
+      key: `md-${mdIdx++}`,
+      html: formatMarkdown(chunk, { streaming: Boolean(options?.streaming && isTrailing) }),
+    });
+  };
+
+  let inOtherFence = false;
+  let otherFenceChar = '';
+  let otherFenceLen = 0;
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+
+    if (inOtherFence) {
+      mdBuffer.push(line);
+      const closeRe = new RegExp(`^[ \\t]{0,3}${otherFenceChar === '`' ? '`' : '~'}{${otherFenceLen},}[ \\t]*$`);
+      if (closeRe.test(line)) {
+        inOtherFence = false;
+        otherFenceChar = '';
+        otherFenceLen = 0;
+      }
+      continue;
+    }
+
+    const openMatch = line.match(/^([ \t]{0,3})(`{3,}|~{3,})([^\r\n]*)$/);
+    if (openMatch) {
+      const marker = openMatch[2];
+      const fenceChar = marker[0];
+      const fenceLen = marker.length;
+      const lang = (openMatch[3] || '').trim().split(/\s+/)[0]?.toLowerCase() || '';
+
+      if (VISUAL_BLOCK_LANGS.has(lang)) {
+        flushMarkdown(false);
+        const innerLines: string[] = [];
+        let isClosed = false;
+        const closeRe = new RegExp(`^[ \\t]{0,3}${fenceChar === '`' ? '`' : '~'}{${fenceLen},}[ \\t]*$`);
+
+        for (let j = i + 1; j < lines.length; j += 1) {
+          if (closeRe.test(lines[j])) {
+            isClosed = true;
+            i = j;
+            break;
+          }
+          innerLines.push(lines[j]);
+          if (j === lines.length - 1) {
+            i = j;
+          }
+        }
+
+        const innerCode = innerLines.join('\n');
+        const visLang = lang as VisualBlockLang;
+        const parsed = parseStreamingVisualBlock(visLang, innerCode, Boolean(options?.streaming && !isClosed));
+        segments.push({
+          type: 'visual',
+          key: `vis-${visIdx++}`,
+          lang: visLang,
+          ...parsed,
+          rawFallback: innerCode.trim(),
+        });
+        continue;
+      }
+
+      inOtherFence = true;
+      otherFenceChar = fenceChar;
+      otherFenceLen = fenceLen;
+      mdBuffer.push(line);
+      continue;
+    }
+
+    mdBuffer.push(line);
+  }
+
+  flushMarkdown(true);
+  return segments;
+}
+
+/**
+ * Convert internal visual JSON fences (`showcase`, `layers`, `compare`) into clean,
+ * readable Markdown for clipboard copy, Markdown/text export, and TTS speech.
+ * Regular code fences (e.g. ```python, ```json) are preserved untouched.
+ */
+export function formatMessageForCopy(text: string): string {
+  if (!text) return '';
+  const unwrapped = unwrapJsonEnvelope(text);
+  const lines = unwrapped.split(/\r?\n/);
+  const out: string[] = [];
+
+  let inOtherFence = false;
+  let otherFenceChar = '';
+  let otherFenceLen = 0;
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+
+    if (inOtherFence) {
+      out.push(line);
+      const closeRe = new RegExp(`^[ \\t]{0,3}${otherFenceChar === '`' ? '`' : '~'}{${otherFenceLen},}[ \\t]*$`);
+      if (closeRe.test(line)) {
+        inOtherFence = false;
+        otherFenceChar = '';
+        otherFenceLen = 0;
+      }
+      continue;
+    }
+
+    const openMatch = line.match(/^([ \t]{0,3})(`{3,}|~{3,})([^\r\n]*)$/);
+    if (openMatch) {
+      const marker = openMatch[2];
+      const fenceChar = marker[0];
+      const fenceLen = marker.length;
+      const lang = (openMatch[3] || '').trim().split(/\s+/)[0]?.toLowerCase() || '';
+
+      if (VISUAL_BLOCK_LANGS.has(lang)) {
+        const innerLines: string[] = [];
+        const closeRe = new RegExp(`^[ \\t]{0,3}${fenceChar === '`' ? '`' : '~'}{${fenceLen},}[ \\t]*$`);
+        let endIdx = lines.length - 1;
+        for (let j = i + 1; j < lines.length; j += 1) {
+          if (closeRe.test(lines[j])) {
+            endIdx = j;
+            break;
+          }
+          innerLines.push(lines[j]);
+        }
+        const rawBlockLines = lines.slice(i, endIdx + 1).join('\n');
+        i = endIdx;
+
+        const innerCode = innerLines.join('\n');
+        const visLang = lang as VisualBlockLang;
+        const parsed = parseStreamingVisualBlock(visLang, innerCode, false);
+
+        if (parsed.items.length === 0) {
+          out.push(innerCode.trim() || rawBlockLines);
+          continue;
+        }
+
+        if (visLang === 'showcase') {
+          const formatted = parsed.items
+            .map((item, idx) => {
+              const title = (item.title || '').trim();
+              const desc = (item.description || '').trim();
+              return `${idx + 1}. **${title}**${desc ? `：${desc}` : ''}`;
+            })
+            .join('\n');
+          out.push(formatted);
+        } else if (visLang === 'layers') {
+          const header = parsed.title ? `### ${parsed.title}\n\n` : '';
+          const body = parsed.items
+            .map((item, idx) => {
+              const title = (item.title || '').trim();
+              const subtitle = (item.subtitle || '').trim();
+              return `${idx + 1}. **${title}**${subtitle ? ` — ${subtitle}` : ''}`;
+            })
+            .join('\n');
+          out.push(`${header}${body}`);
+        } else {
+          const formatted = parsed.items
+            .map((col) => {
+              const title = (col.title || '').trim();
+              const badge = (col.badge || '').trim();
+              const heading = `#### ${title}${badge ? `（${badge}）` : ''}`;
+              const points = (col.points || []).map((p) => `- ${p}`).join('\n');
+              return points ? `${heading}\n${points}` : heading;
+            })
+            .join('\n\n');
+          out.push(formatted);
+        }
+        continue;
+      }
+
+      inOtherFence = true;
+      otherFenceChar = fenceChar;
+      otherFenceLen = fenceLen;
+      out.push(line);
+      continue;
+    }
+
+    out.push(line);
+  }
+
+  return out.join('\n').trim();
 }
 
 /**

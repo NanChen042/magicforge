@@ -346,6 +346,49 @@ export const MODEL_CONFIGS: ModelConfig[] = [
 ];
 
 /**
+ * SiliconFlow 官方限速免费 LLM 白名单（小写精确匹配，不含 Pro/、LoRA/ 等付费前缀）
+ */
+const SILICONFLOW_FREE_MODEL_IDS = new Set<string>([
+  'qwen/qwen3-8b',
+  'qwen/qwen2.5-7b-instruct',
+  'qwen/qwen2.5-coder-7b-instruct',
+  'qwen/qwen2-7b-instruct',
+  'qwen/qwen2-1.5b-instruct',
+  'qwen/qwen1.5-7b-chat',
+  'deepseek-ai/deepseek-r1-distill-qwen-7b',
+  'deepseek-ai/deepseek-r1-distill-qwen-1.5b',
+  'thudm/glm-4-9b-chat',
+  'thudm/glm-4-9b-0414',
+  'thudm/glm-z1-9b-0414',
+  'thudm/glm-4.1v-9b-thinking',
+  'thudm/chatglm3-6b',
+  'zai-org/glm-4-9b-chat',
+  'internlm/internlm2_5-7b-chat',
+  'meta-llama/meta-llama-3.1-8b-instruct',
+  '01-ai/yi-1.5-9b-chat-16k',
+  '01-ai/yi-1.5-6b-chat',
+  'mistralai/mistral-7b-instruct-v0.2',
+]);
+
+/**
+ * 严格判定云端模型是否属于免费档位，避免 "27B".includes("7b") 或 Pro/、LoRA/ 误判
+ */
+export function isCloudModelFree(modelId: string, providerId?: CloudProviderId): boolean {
+  const lower = (modelId || '').trim().toLowerCase();
+  if (!lower) return false;
+  if (lower.startsWith('pro/') || lower.startsWith('lora/') || lower.startsWith('vendor/')) {
+    return false;
+  }
+  if (lower.endsWith(':free')) {
+    return true;
+  }
+  if (providerId && providerId !== 'siliconflow') {
+    return false;
+  }
+  return SILICONFLOW_FREE_MODEL_IDS.has(lower);
+}
+
+/**
  * 过滤非聊天/文本生成的模型（如向量嵌入、重排序、图片生成、音频模型等）
  */
 export function isChatOrLLMModel(modelId: string): boolean {

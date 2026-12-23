@@ -1,3 +1,20 @@
+export type SiliconFlowModelSubType =
+  | 'chat'
+  | 'text-to-image'
+  | 'image-to-image'
+  | 'speech-to-text'
+  | 'text-to-video';
+
+export interface SiliconFlowUserInfo {
+  id?: string;
+  name?: string;
+  email?: string;
+  balance: string;
+  chargeBalance: string;
+  totalBalance: string;
+  status?: string;
+}
+
 export interface SiliconFlowModel {
   id: string;
   name?: string;
@@ -110,10 +127,41 @@ export class SiliconFlowClient {
     return response;
   }
 
-  async listModels(): Promise<SiliconFlowModel[]> {
+  async listModels(subType?: SiliconFlowModelSubType): Promise<SiliconFlowModel[]> {
+    const isSiliconFlow = normalizeBaseUrl(this.connection.apiUrl).toLowerCase().includes('siliconflow');
+    if (subType && isSiliconFlow) {
+      try {
+        const filtered = await this.request(`/models?sub_type=${encodeURIComponent(subType)}`);
+        const payload = await filtered.json() as { data?: SiliconFlowModel[] };
+        if (Array.isArray(payload.data) && payload.data.length > 0) {
+          return payload.data;
+        }
+      } catch {
+        // fallback to plain /models
+      }
+    }
     const response = await this.request('/models');
     const payload = await response.json() as { data?: SiliconFlowModel[] };
     return Array.isArray(payload.data) ? payload.data : [];
+  }
+
+  async getUserInfo(): Promise<SiliconFlowUserInfo> {
+    const response = await this.request('/user/info');
+    const payload = await response.json() as { data?: Record<string, any> } & Record<string, any>;
+    const d = payload?.data ?? payload ?? {};
+    const fmt = (val: unknown) => {
+      const n = Number(val);
+      return Number.isFinite(n) ? n.toFixed(2) : String(val ?? '0.00');
+    };
+    return {
+      id: d.id ? String(d.id) : undefined,
+      name: d.name ? String(d.name) : undefined,
+      email: d.email ? String(d.email) : undefined,
+      balance: fmt(d.balance),
+      chargeBalance: fmt(d.chargeBalance),
+      totalBalance: fmt(d.totalBalance),
+      status: d.status ? String(d.status) : undefined,
+    };
   }
 
   async generateImage<T>(body: unknown, signal?: AbortSignal): Promise<T> {
@@ -127,13 +175,25 @@ export class SiliconFlowClient {
   }
 
   async createSpeech(body: SpeechRequest): Promise<Blob> {
+    const format = (body.response_format || 'mp3').toLowerCase();
+    let sampleRate = body.sample_rate;
+    if (format === 'opus') {
+      sampleRate = 48000;
+    } else if (format === 'mp3') {
+      sampleRate = sampleRate === 44100 ? 44100 : 32000;
+    } else {
+      const allowedWav = [8000, 16000, 24000, 32000, 44100];
+      sampleRate = typeof sampleRate === 'number' && allowedWav.includes(sampleRate) ? sampleRate : 44100;
+    }
+
     const payload: SpeechRequest = {
       model: body.model,
       input: body.input,
       voice: formatSiliconFlowVoice(body.model, body.voice),
-      response_format: body.response_format || 'mp3',
+      response_format: format,
       speed: typeof body.speed === 'number' ? body.speed : 1,
-      sample_rate: body.sample_rate || 32000
+      sample_rate: sampleRate,
+      ...(typeof body.gain === 'number' ? { gain: Math.max(-10, Math.min(10, body.gain)) } : {}),
     };
 
     const response = await this.request('/audio/speech', {

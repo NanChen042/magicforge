@@ -21,6 +21,7 @@ declare module 'vue' {
     ChatImageGallery: typeof import('./src/components/deepseek/chat/ChatImageGallery.vue')['default']
     ChatPanel: typeof import('./src/components/deepseek/ChatPanel.vue')['default']
     ChatToolCalls: typeof import('./src/components/deepseek/chat/ChatToolCalls.vue')['default']
+    ChatVisualBlock: typeof import('./src/components/deepseek/chat/ChatVisualBlock.vue')['default']
     ConfigPanel: typeof import('./src/components/deepseek/ConfigPanel.vue')['default']
     DeepseekDemo: typeof import('./src/components/DeepseekDemo.vue')['default']
     DiffusionLoader: typeof import('./src/components/image-generator/DiffusionLoader.vue')['default']

@@ -154,6 +154,8 @@ export async function syncWorkspaceWithCloud(
           title: String(r.title || '新对话'),
           modelName: r.model_name ? String(r.model_name) : undefined,
           messages: deps.sanitizeMessages(Array.isArray(r.messages) ? r.messages : []),
+          pinned: local?.pinned,
+          titleSource: local?.titleSource,
           createdAt: fromIso(r.created_at, rUpdated || Date.now()),
           updatedAt: rUpdated || Date.now(),
         });

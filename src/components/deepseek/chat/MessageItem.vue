@@ -264,18 +264,33 @@
           </div>
         </div>
 
-        <!-- 2. 正常内容区域（与出图/文档卡片解耦；流式光标通过 ::after 紧贴最后字符） -->
-        <template v-if="!message.isError && formattedContent">
-          <div
-            ref="contentContainerRef"
-            class="message-content"
-            :class="{
-              'user-message-content': message.role === 'user',
-              'streaming-message-content': isStreamingNow,
-            }"
-            v-html="formattedContent"
-          ></div>
-        </template>
+        <!-- 2. 正常内容区域（与出图/文档卡片解耦；可视化块走响应式组件平滑流式渲染，避免 v-html 整块重绘闪烁） -->
+        <div
+          v-if="!message.isError && hasDisplayContent"
+          ref="contentContainerRef"
+          class="message-content-stack"
+        >
+          <template v-for="(seg, segIdx) in contentSegments" :key="seg.key">
+            <div
+              v-if="seg.type === 'markdown'"
+              class="message-content"
+              :class="{
+                'user-message-content': message.role === 'user',
+                'streaming-message-content': isStreamingNow && segIdx === contentSegments.length - 1,
+              }"
+              v-html="seg.html"
+            ></div>
+            <ChatVisualBlock
+              v-else
+              :lang="seg.lang"
+              :title="seg.title"
+              :items="seg.items"
+              :is-streaming="seg.isStreaming"
+              :has-pending-item="seg.hasPendingItem"
+              :raw-fallback="seg.rawFallback"
+            />
+          </template>
+        </div>
         
         <!-- 3. 仅在既未思考也未执行工具、且尚无正文时显示 3×3 网格脉冲进度 -->
         <div
@@ -286,7 +301,7 @@
         </div>
         
         <!-- 4. 空响应兜底提示 (仅当既没有正文内容，也没有任何思考过程/工具调用/图像/文档时才显示) -->
-        <div v-else-if="!message.isError && !message.isGeneratingImage && resolvedGeneratedImages.length === 0 && !(message.generatedDocuments && message.generatedDocuments.length > 0) && !(message.toolCalls && message.toolCalls.length > 0) && message.role === 'assistant' && !isProcessing && !formattedContent && !effectiveReasoning" class="text-zinc-400 italic text-xs py-1 flex items-center gap-2">
+        <div v-else-if="!message.isError && !message.isGeneratingImage && resolvedGeneratedImages.length === 0 && !(message.generatedDocuments && message.generatedDocuments.length > 0) && !(message.toolCalls && message.toolCalls.length > 0) && message.role === 'assistant' && !isProcessing && !hasDisplayContent && !effectiveReasoning" class="text-zinc-400 italic text-xs py-1 flex items-center gap-2">
           <span>[无响应文本]</span>
           <button 
             @click="$emit('regenerate')" 
@@ -446,7 +461,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch, nextTick, onMounted, onUnmounted } from 'vue';
-import { formatMarkdown, renderMermaidCharts } from '@/utils/markdown';
+import { formatMarkdown, formatMessageForCopy, parseMessageSegments, renderMermaidCharts, type MessageSegment } from '@/utils/markdown';
 import { copyToClipboard } from '@/utils/clipboard';
 import ApiErrorBanner from '../../common/ApiErrorBanner.vue';
 import AgentProgress from '@/components/ui/AgentProgress.vue';
@@ -454,6 +469,7 @@ import AgentVisualizer from '@/components/ui/AgentVisualizer.vue';
 import DiffusionLoader from '@/components/image-generator/DiffusionLoader.vue';
 import ChatToolCalls from './ChatToolCalls.vue';
 import ChatImageGallery from './ChatImageGallery.vue';
+import ChatVisualBlock from './ChatVisualBlock.vue';
 import SourcePopover from './SourcePopover.vue';
 import { formatFileSize, type DocumentAttachmentMeta } from '@/utils/documentParser';
 import {
@@ -656,12 +672,21 @@ const formattedReasoning = computed(() => {
   return formatMarkdown(effectiveReasoning.value);
 });
 
-const formattedContent = computed(() => {
-  if (!props.message.content) return '';
-  return formatMarkdown(props.message.content, {
-    streaming: Boolean(props.isProcessing && props.isLast && props.message.role === 'assistant')
+const contentSegments = computed<MessageSegment[]>(() => {
+  if (!props.message.content) return [];
+  if (props.message.role === 'user') {
+    return [{
+      type: 'markdown',
+      key: 'user-md',
+      html: formatMarkdown(props.message.content, { streaming: false }),
+    }];
+  }
+  return parseMessageSegments(props.message.content, {
+    streaming: isStreamingNow.value,
   });
 });
+
+const hasDisplayContent = computed(() => contentSegments.value.length > 0);
 
 const renderCharts = () => {
   if (props.isProcessing && props.isLast) return;
@@ -692,7 +717,7 @@ const wrapperClasses = computed(() => {
 
 const handleCopy = async () => {
   try {
-    const ok = await copyToClipboard(props.message.content);
+    const ok = await copyToClipboard(formatMessageForCopy(props.message.content));
     if (ok) {
       copySuccess.value = true;
       setTimeout(() => {

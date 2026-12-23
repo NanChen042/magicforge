@@ -14,6 +14,7 @@ export class DeepseekClient {
   private presencePenalty?: number;
   private reasoningEffort?: 'low' | 'medium' | 'high';
   private enableThinking?: boolean;
+  private thinkingBudget?: number;
 
   constructor(options: {
     apiKey?: string;
@@ -27,6 +28,7 @@ export class DeepseekClient {
     presencePenalty?: number;
     reasoningEffort?: 'low' | 'medium' | 'high';
     enableThinking?: boolean;
+    thinkingBudget?: number;
   }) {
     this.apiKey = options.apiKey || '';
     this.baseURL = options.baseURL;
@@ -39,6 +41,7 @@ export class DeepseekClient {
     this.presencePenalty = options.presencePenalty;
     this.reasoningEffort = options.reasoningEffort;
     this.enableThinking = options.enableThinking;
+    this.thinkingBudget = options.thinkingBudget;
   }
 
   private ensureCorrectApiUrl(url: string): string {
@@ -89,6 +92,9 @@ export class DeepseekClient {
       if (this.enableThinking !== undefined) {
         requestBody.enable_thinking = this.enableThinking;
       }
+      if (this.thinkingBudget !== undefined && this.enableThinking !== false) {
+        requestBody.thinking_budget = Math.round(this.thinkingBudget);
+      }
       if (this.reasoningEffort !== undefined && this.enableThinking !== false) {
         requestBody.reasoning_effort = this.reasoningEffort;
       }
@@ -115,20 +121,22 @@ export class DeepseekClient {
 
       if (!response.ok) {
         let errorData = await response.json().catch(() => null);
-        // 部分第三方 OpenAI 兼容网关不接受 enable_thinking 字段，自动去掉并重试一次
+        // 部分第三方 OpenAI 兼容网关不接受 enable_thinking / thinking_budget 字段，自动去掉并重试一次
         if (
-          requestBody.enable_thinking !== undefined &&
+          (requestBody.enable_thinking !== undefined || requestBody.thinking_budget !== undefined) &&
           (response.status === 400 || response.status === 422)
         ) {
           const errText = JSON.stringify(errorData || '').toLowerCase();
           if (
             errText.includes('enable_thinking') ||
+            errText.includes('thinking_budget') ||
             errText.includes('unknown') ||
             errText.includes('extra') ||
             errText.includes('unrecognized') ||
             errText.includes('invalid')
           ) {
             delete requestBody.enable_thinking;
+            delete requestBody.thinking_budget;
             response = await fetch(apiURL, {
               method: 'POST',
               headers,

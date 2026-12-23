@@ -13,8 +13,10 @@
           @create-new="handleCreateNewSession"
           @select-session="handleSelectSession"
           @delete-session="handleDeleteSession"
+          @rename-session="handleRenameSession"
+          @toggle-pin="handleTogglePinSession"
           @clear-all="handleClearAllSessions"
-          @toggle-collapse="showSidebar = false"
+          @toggle-collapse="handleCollapseSidebar"
         />
       </div>
     </div>
@@ -30,6 +32,8 @@
             @create-new="handleCreateNewSession(); mobileSidebarOpen = false"
             @select-session="(id) => { handleSelectSession(id); mobileSidebarOpen = false }"
             @delete-session="handleDeleteSession"
+            @rename-session="handleRenameSession"
+            @toggle-pin="handleTogglePinSession"
             @clear-all="handleClearAllSessions"
             @toggle-collapse="mobileSidebarOpen = false"
           />
@@ -197,12 +201,13 @@ import { useHotTopics } from '@/composables/useHotTopics';
 import { useScroll } from '@/composables/useScroll';
 import { useTransform } from '@/composables/useTransform';
 import { useFollowUpSuggestions } from '@/composables/useFollowUpSuggestions';
-import { isHybridThinkingModel, isReasoningModel, getModelConfig, isChatOrLLMModel, inferLocalModelType, supportsVision as checkSupportsVision, type ChatProvider, type ReasoningEffort } from '@/constants/modelConfig';
+import { isHybridThinkingModel, isReasoningModel, isCloudModelFree, getModelConfig, isChatOrLLMModel, inferLocalModelType, supportsVision as checkSupportsVision, type ChatProvider, type ReasoningEffort } from '@/constants/modelConfig';
 import { useLocalModels } from '@/services/localModelService';
 import { useWebLlm } from '@/services/webLlmService';
 import { workspaceStorage } from '@/core/storage/repository';
 import { DEFAULT_PROJECT_ID } from '@/core/storage/db';
 import { parseDocumentFile, type ParsedDocumentAttachment } from '@/utils/documentParser';
+import { formatMessageForCopy } from '@/utils/markdown';
 
 // 图片上传接口
 interface UploadedImage {
@@ -220,14 +225,20 @@ const props = defineProps({
 });
 
 // 基本设置
-const showSidebar = ref(true);
+const SIDEBAR_PREF_KEY = 'magicforge_chat_sidebar_open';
+const showSidebar = ref(false);
 const mobileSidebarOpen = ref(false);
 const handleToggleSidebar = () => {
   if (typeof window !== 'undefined' && window.innerWidth < 1280) {
     mobileSidebarOpen.value = !mobileSidebarOpen.value;
   } else {
     showSidebar.value = !showSidebar.value;
+    localStorage.setItem(SIDEBAR_PREF_KEY, showSidebar.value ? '1' : '0');
   }
+};
+const handleCollapseSidebar = () => {
+  showSidebar.value = false;
+  localStorage.setItem(SIDEBAR_PREF_KEY, '0');
 };
 const userInput = ref("");
 const streaming = ref(true);
@@ -400,12 +411,59 @@ const {
   sessions,
   currentSessionId,
   isHydrated,
-  createNewSession,
+  startNewSession,
   deleteSession,
   clearAllSessions,
+  renameSession,
+  togglePinSession,
+  generateSessionTitle,
   updateCurrentSession,
   switchSession
 } = useSessionHistory();
+
+const handleRenameSession = (sessionId: string, title: string) => {
+  renameSession(sessionId, title, 'user');
+};
+
+const handleTogglePinSession = (sessionId: string) => {
+  togglePinSession(sessionId);
+};
+
+const maybeSummarizeCurrentTitle = (userPromptText: string) => {
+  const session = sessions.value.find((s) => s.id === currentSessionId.value);
+  if (!session) return;
+  if (session.titleSource === 'ai' || session.titleSource === 'user') return;
+  const lastMessage = conversationHistory[conversationHistory.length - 1];
+  if (!lastMessage || lastMessage.role !== 'assistant' || lastMessage.isError || !lastMessage.content?.trim()) return;
+  void generateSessionTitle(session.id, {
+    userText: userPromptText,
+    assistantText: lastMessage.content,
+    model: modelName.value,
+    provider: activeProvider.value,
+    apiKey: apiKey.value,
+    apiUrl: apiUrl.value,
+  });
+};
+
+// 按有无历史记录智能控制侧栏展开/收起（不覆盖用户手动偏好）
+watch(
+  [isHydrated, () => sessions.value.length],
+  ([hydrated, len], oldVal) => {
+    if (!hydrated) return;
+    const wasHydrated = oldVal?.[0] ?? false;
+    const prevLen = oldVal?.[1] ?? 0;
+    if (len === 0) {
+      showSidebar.value = false;
+      return;
+    }
+    if (!wasHydrated || prevLen === 0) {
+      if (localStorage.getItem(SIDEBAR_PREF_KEY) !== '0') {
+        showSidebar.value = true;
+      }
+    }
+  },
+  { immediate: true }
+);
 
 // 判断当前模型是否支持思考过程
 const showReasoningTab = computed(() => isReasoningModel(modelName.value));
@@ -547,10 +605,10 @@ const handleSelectSession = (sessionId: string) => {
   }
 };
 
-// 新建对话
+// 新建对话（仅进入干净草稿态，首条消息发送后才创建历史记录）
 const handleCreateNewSession = () => {
   resetActiveTurnState();
-  createNewSession(modelName.value);
+  startNewSession();
   applySessionMessages([]);
 };
 
@@ -562,8 +620,7 @@ const handleDeleteSession = (sessionId: string) => {
   }
   deleteSession(sessionId);
   if (isDeletingCurrent) {
-    const current = sessions.value.find(s => s.id === currentSessionId.value);
-    applySessionMessages(current ? current.messages : []);
+    applySessionMessages([]);
   }
 };
 
@@ -717,6 +774,9 @@ const handleClearConversation = () => {
     .then(() => {
       // 使用 composable 提供的 clearHistory 方法
       clearHistory();
+      if (currentSessionId.value) {
+        deleteSession(currentSessionId.value);
+      }
       
       // 重置其他状态
       showTransformModal.value = false;
@@ -1078,6 +1138,7 @@ const handleSendMessage = async () => {
         },
         onComplete: () => {
           isThinking.value = false;
+          maybeSummarizeCurrentTitle(originalInput);
           // 生成后续问题推荐（仅云端有 Key 时触发）
           const lastMessage = conversationHistory[conversationHistory.length - 1];
           if (activeProvider.value === 'cloud' && apiKey.value.trim() && lastMessage && lastMessage.role === 'assistant') {
@@ -1148,7 +1209,8 @@ const handleSendMessage = async () => {
       uploadedImages.value = [];
       uploadedDocuments.value = [];
 
-      // 非流式模式也生成后续问题（仅云端有 Key 时触发）
+      // 非流式模式也生成后续问题与标题总结
+      maybeSummarizeCurrentTitle(input);
       const lastMessage = conversationHistory[conversationHistory.length - 1];
       if (activeProvider.value === 'cloud' && apiKey.value.trim() && lastMessage && lastMessage.role === 'assistant') {
         generateSuggestions(
@@ -1195,10 +1257,9 @@ const handleRegenerate = async () => {
  * 一键切换为全免费模型并重新发起推演
  */
 const handleSwitchFreeModel = async () => {
-  const freeCandidate = availableModels.value.find((m) => {
-    const cfg = getModelConfig(m.id);
-    return cfg?.free || /7b|1\.5b|free/i.test(m.id);
-  });
+  const freeCandidate = availableModels.value.find((m) =>
+    isCloudModelFree(m.id, apiStore.activeCloudProviderId),
+  );
   if (!freeCandidate) {
     ElMessage.info('当前未检测到可用的免费云端模型，请在模型选择器中手动切换其他模型或本地/离线引擎');
     return;
@@ -1316,7 +1377,7 @@ const stopSpeaking = () => {
 };
 
 const stripMarkdownForSpeech = (md: string) => {
-  return md
+  return formatMessageForCopy(md)
     .replace(/```[\s\S]*?```/g, ' 代码块已略过 ')
     .replace(/`([^`]+)`/g, '$1')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, '')

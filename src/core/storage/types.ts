@@ -50,6 +50,8 @@ export interface ThreadRecord {
   title: string;
   modelName?: string;
   messages: ThreadMessageRecord[];
+  pinned?: boolean;
+  titleSource?: 'placeholder' | 'ai' | 'user';
   createdAt: number;
   updatedAt: number;
 }

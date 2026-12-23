@@ -5,26 +5,6 @@
     :title="!reduced ? '点击切换下一句欢迎语' : undefined"
     @click="handleClick"
   >
-    <!-- Soft Brand-Blue Light Field -->
-    <div
-      aria-hidden="true"
-      class="pointer-events-none absolute inset-0"
-      style="
-        -webkit-mask-image: radial-gradient(closest-side, #000 58%, transparent 100%);
-        mask-image: radial-gradient(closest-side, #000 58%, transparent 100%);
-      "
-    >
-      <div
-        v-for="(blob, idx) in PALETTE.blobs"
-        :key="idx"
-        class="absolute rounded-full"
-        :class="blobPos[idx]"
-        :style="{
-          background: `radial-gradient(closest-side, ${rgba(blob.rgb, blob.a)}, ${rgba(blob.rgb, 0)} 100%)`,
-        }"
-      />
-    </div>
-
     <canvas
       v-if="!reduced"
       ref="canvasRef"
@@ -120,12 +100,6 @@ const PALETTE: Palette = {
     { rgb: [224, 231, 255], a: 0.48, fx: 0.28, fy: 0.26, fw: 0.48, fh: 0.68 },
   ],
 };
-
-const blobPos = [
-  'left-[6%] top-[6%] w-[56%] h-[84%]',
-  'left-[42%] top-[14%] w-[52%] h-[76%]',
-  'left-[28%] top-[26%] w-[48%] h-[68%]',
-];
 
 const rgba = (c: RGB, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 

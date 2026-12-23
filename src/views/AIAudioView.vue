@@ -951,9 +951,9 @@ const ttsModelOptions = [
     id: 'fnlp/MOSS-TTSD-v0.5',
     name: 'MOSS-TTSD (2.05B)',
     shortName: 'MOSS-TTSD',
-    badge: '开源免费',
+    badge: '双人对话',
     desc: '双语口语对话语音大模型，兼具真实口语表现力',
-    free: true,
+    free: false,
   },
 ];
 
@@ -974,16 +974,16 @@ const asrModelOptions = [
   {
     id: 'FunAudioLLM/SenseVoiceSmall',
     name: 'SenseVoice Small',
-    badge: '极速低延迟',
+    badge: '免费 · 低延迟',
     desc: '支持中/英/粤/日/韩，兼具情感与声音事件精准识别',
-    free: false,
+    free: true,
   },
   {
     id: 'TeleAI/TeleSpeechASR',
     name: 'TeleSpeech ASR',
-    badge: '开源免费',
+    badge: '多方言抗噪',
     desc: '支持中英文及 60+ 方言自由混说，嘈杂环境抗噪识别',
-    free: true,
+    free: false,
   },
 ];
 

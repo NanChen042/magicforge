@@ -71,7 +71,7 @@
       <span v-else-if="!compact && activeProvider === 'webllm'" class="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-200/80 rounded">
         WebGPU
       </span>
-      <span v-else-if="!compact && activeConfig?.free" class="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/80 rounded">
+      <span v-else-if="!compact && activeIsFree" class="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/80 rounded">
         免费
       </span>
       <span v-else-if="!compact && activeType === 'reasoning'" class="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium bg-purple-50 text-purple-700 border border-purple-200/80 rounded">
@@ -107,6 +107,7 @@
         <div
           v-if="isOpen && compact && !expandedMode"
           ref="popoverRef"
+          data-model-selector-popover
           :style="popoverStyle"
           class="bg-white rounded-[14px] border border-slate-200/85 shadow-[0_14px_36px_-10px_rgba(15,23,42,0.16),0_2px_6px_-1px_rgba(15,23,42,0.05)] p-1.5 flex flex-col overflow-hidden text-slate-800"
         >
@@ -265,6 +266,7 @@
       <div
         v-else-if="isOpen"
         ref="popoverRef"
+        data-model-selector-popover
         :style="popoverStyle"
         class="bg-white rounded-2xl border border-slate-200/85 shadow-[0_18px_44px_-12px_rgba(15,23,42,0.18),0_2px_8px_-2px_rgba(15,23,42,0.05)] overflow-hidden flex flex-col text-slate-800"
       >
@@ -444,16 +446,32 @@
               </button>
             </div>
 
-            <div
-              v-else
-              v-for="item in filteredCloudModels"
-              :key="item.id"
-              @click="selectModel(item.id, 'cloud')"
-              class="group w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl transition-colors cursor-pointer select-none text-left"
-              :class="activeProvider === 'cloud' && item.id === modelValue
-                ? 'bg-blue-50/75 text-slate-900'
-                : 'hover:bg-slate-50 text-slate-700'"
-            >
+            <template v-else>
+              <div
+                v-if="activeTab === 'free'"
+                class="mx-1 mb-1 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-between gap-2 text-[10.5px] text-slate-500"
+              >
+                <span class="truncate">限速免费名单以厂商官网实时定价为准</span>
+                <a
+                  v-if="freePricingUrl"
+                  :href="freePricingUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="text-blue-600 hover:underline whitespace-nowrap shrink-0 font-medium"
+                  @click.stop
+                >
+                  查看官网定价 ↗
+                </a>
+              </div>
+              <div
+                v-for="item in filteredCloudModels"
+                :key="item.id"
+                @click="selectModel(item.id, 'cloud')"
+                class="group w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl transition-colors cursor-pointer select-none text-left"
+                :class="activeProvider === 'cloud' && item.id === modelValue
+                  ? 'bg-blue-50/75 text-slate-900'
+                  : 'hover:bg-slate-50 text-slate-700'"
+              >
               <ModelBrandIcon :model-id="item.id" provider="cloud" :size="18" class="shrink-0" />
 
               <div class="min-w-0 flex-1">
@@ -503,6 +521,7 @@
                 </svg>
               </div>
             </div>
+            </template>
           </div>
         </template>
 
@@ -780,6 +799,7 @@ import {
   RECOMMENDED_OLLAMA_MODELS,
   getModelConfig,
   isChatOrLLMModel,
+  isCloudModelFree,
   getModelDisplayName,
   inferLocalModelType,
   resolveModelProfile,
@@ -849,6 +869,7 @@ const emit = defineEmits<{
   'check-webllm-cache': [];
   'load-webllm': [modelId: string];
   'delete-webllm-cache': [modelId: string];
+  'open-change': [open: boolean];
 }>();
 
 const apiStore = useApiStore();
@@ -931,6 +952,7 @@ const filterTabs = computed(() => {
 });
 
 watch([isOpen, expandedMode], ([open]) => {
+  emit('open-change', open);
   if (!open) {
     expandedMode.value = false;
     return;
@@ -984,6 +1006,17 @@ onUnmounted(() => {
 });
 
 const activeConfig = computed(() => props.activeProvider === 'cloud' ? getModelConfig(props.modelValue) : undefined);
+
+const activeIsFree = computed(() =>
+  props.activeProvider === 'cloud' && isCloudModelFree(props.modelValue, apiStore.activeCloudProviderId),
+);
+
+const freePricingUrl = computed(() => {
+  if (apiStore.activeCloudProviderId === 'openrouter') return 'https://openrouter.ai/models?max_price=0';
+  if (apiStore.activeCloudProviderId === 'deepseek') return 'https://api-docs.deepseek.com/quick_start/pricing';
+  if (apiStore.activeCloudProviderId === 'siliconflow') return 'https://cloud.siliconflow.cn/models';
+  return '';
+});
 
 const currentDisplayName = computed(() => {
   if (props.activeProvider === 'webllm') {
@@ -1042,15 +1075,13 @@ const allProcessedModels = computed<EnhancedModelItem[]>(() => {
 
       const config = getModelConfig(m.id);
       const profile = resolveModelProfile(m.id, 'cloud');
-      const lower = m.id.toLowerCase();
-      const isFree = lower.includes('7b') || lower.includes('1.5b') || lower.includes('free');
 
       modelMap.set(m.id, {
         id: m.id,
         displayName: config?.name || getModelDisplayName(m.id),
         type: profile.type,
         description: config?.description || `${profile.paramProfileLabel} · ${m.id}`,
-        free: config?.free ?? isFree,
+        free: isCloudModelFree(m.id, apiStore.activeCloudProviderId),
         provider: config?.provider || m.id.split('/')[0] || 'AI',
         isCurated: Boolean(config),
       });

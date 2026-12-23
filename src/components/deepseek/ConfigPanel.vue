@@ -204,7 +204,7 @@
           <div class="flex items-center justify-between">
             <div>
               <span class="text-xs font-semibold text-zinc-700 block">思考力度 (Reasoning Effort)</span>
-              <p class="text-[10px] text-zinc-400">控制推理模型在作答前的思维链投入深度</p>
+              <p class="text-[10px] text-zinc-400">控制推理深度 · SiliconFlow 自动映射预算（低 1K / 中 4K / 高 12K）</p>
             </div>
           </div>
           <div class="grid grid-cols-3 gap-1 p-1 rounded-lg bg-zinc-100">

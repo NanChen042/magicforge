@@ -1,5 +1,5 @@
 import DeepseekClient from '@/services/DeepseekClient';
-import { SiliconFlowClient, type SiliconFlowModel, type SpeechRequest } from '@/services/siliconFlowClient';
+import { SiliconFlowClient, type SiliconFlowModel, type SiliconFlowModelSubType, type SpeechRequest } from '@/services/siliconFlowClient';
 import { API_CONFIG } from '@/services/deepseekService';
 import { useApiStore } from '@/stores/api';
 import { isHybridThinkingModel, resolveModelProfile, type ChatProvider, type ReasoningEffort } from '@/constants/modelConfig';
@@ -64,7 +64,7 @@ export interface GatewayImageRequest {
   image_size: string;
   batch_size: number;
   num_inference_steps: number;
-  guidance_scale: number;
+  guidance_scale?: number;
   negative_prompt?: string;
   seed?: number;
   image?: string;
@@ -74,6 +74,7 @@ export interface GatewayImageRequest {
 export interface GatewayConnectionOverride {
   apiUrl?: string;
   apiKey?: string;
+  subType?: SiliconFlowModelSubType;
 }
 
 export interface AiTransportAdapter {
@@ -198,6 +199,21 @@ class DirectBrowserTransport implements AiTransportAdapter {
     const baseURL = this.resolveChatEndpoint(provider, ctx, req.baseUrl);
     const apiKey = provider === 'cloud' ? (req.apiKey ?? ctx.apiKey) : '';
     const hybridThinking = provider === 'cloud' && isHybridThinkingModel(model);
+    const isSiliconFlow = provider === 'cloud' && baseURL.toLowerCase().includes('siliconflow');
+    const stream = Boolean(req.stream);
+    const includeUsage = stream && provider === 'cloud' && req.includeUsage !== false;
+    const enableTools = provider === 'cloud' && profile.supportsTools && Boolean(req.tools && req.tools.length > 0);
+
+    // SiliconFlow docs: DeepSeek-V3.1 must disable thinking when invoking Function Calling
+    let effectiveEnableThinking = hybridThinking ? req.enableThinking : undefined;
+    if (isSiliconFlow && enableTools && /deepseek-v3\.1/i.test(model)) {
+      effectiveEnableThinking = false;
+    }
+
+    const thinkingBudget =
+      isSiliconFlow && (hybridThinking || profile.supportsReasoning) && effectiveEnableThinking !== false
+        ? (req.reasoningEffort === 'low' ? 1024 : req.reasoningEffort === 'high' ? 12288 : 4096)
+        : undefined;
 
     const client = new DeepseekClient({
       apiKey,
@@ -209,16 +225,13 @@ class DirectBrowserTransport implements AiTransportAdapter {
       topK: provider === 'cloud' && caps.topK ? req.topK : undefined,
       frequencyPenalty: provider === 'cloud' && caps.frequencyPenalty ? req.frequencyPenalty : undefined,
       presencePenalty: provider === 'cloud' && caps.presencePenalty ? req.presencePenalty : undefined,
-      enableThinking: hybridThinking ? req.enableThinking : undefined,
+      enableThinking: effectiveEnableThinking,
+      thinkingBudget,
       reasoningEffort:
-        provider === 'cloud' && caps.reasoningEffort && !(hybridThinking && req.enableThinking === false)
+        provider === 'cloud' && caps.reasoningEffort && effectiveEnableThinking !== false
           ? req.reasoningEffort
           : undefined,
     });
-
-    const stream = Boolean(req.stream);
-    const includeUsage = stream && provider === 'cloud' && req.includeUsage !== false;
-    const enableTools = provider === 'cloud' && profile.supportsTools && Boolean(req.tools && req.tools.length > 0);
 
     return client.chat.completions.create({
       messages: req.messages,
@@ -246,7 +259,7 @@ class DirectBrowserTransport implements AiTransportAdapter {
   }
 
   async listCloudModels(override?: GatewayConnectionOverride): Promise<SiliconFlowModel[]> {
-    return this.getCloudClient(override).listModels();
+    return this.getCloudClient(override).listModels(override?.subType);
   }
 
   interrupt(): void {

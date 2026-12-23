@@ -4,12 +4,12 @@
     class="relative w-full max-w-[1060px] mx-auto mb-6 sm:mb-20 py-4 sm:py-12 px-2 sm:px-4 font-sans antialiased"
   >
     <!-- Beat 1: Centered Editorial Header (Open on flowing backdrop, zero muddy box) -->
-    <header class="mx-auto flex max-w-[680px] flex-col items-center text-center relative z-10">
+    <header class="mx-auto flex max-w-[780px] flex-col items-center text-center relative z-10">
       <h2
         id="showcase-heading"
         class="text-[26px] sm:text-[36px] lg:text-[40px] font-semibold leading-[1.18] tracking-[-0.03em] text-slate-900"
       >
-        统一路由云端与本地模型，<span class="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-sky-500">按需调度算力</span>
+        统一路由云端与本地模型，<span class="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-sky-500 whitespace-nowrap">按需调度算力</span>
       </h2>
       <p class="mt-3.5 max-w-[520px] text-[13.5px] sm:text-[14.5px] leading-[1.6] text-slate-500">
         基于统一 AI Gateway 接入 OpenAI 兼容云端接口、本机 Ollama / LM Studio 与浏览器 WebGPU，按需自由切换算力引擎。
@@ -35,8 +35,8 @@
         />
         <path
           d="M 192 109 L 254 109 Q 268 109 268 95 L 268 68"
-          :stroke="isEngineActive('deepseek') ? '#2563EB' : '#CBD5E1'"
-          :stroke-width="isEngineActive('deepseek') ? 1.7 : 1.15"
+          :stroke="isEngineActive('global-cloud') ? '#2563EB' : '#CBD5E1'"
+          :stroke-width="isEngineActive('global-cloud') ? 1.7 : 1.15"
           class="transition-colors duration-200"
         />
         <path
@@ -179,12 +179,8 @@
             class="engine-card"
             :class="selectedEngine === 'siliconflow' ? 'engine-card-active' : ''"
           >
-            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 border border-blue-100">
-              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 2 2 7l10 5 10-5-10-5Z" />
-                <path d="m2 17 10 5 10-5" />
-                <path d="m2 12 10 5 10-5" />
-              </svg>
+            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-violet-50/70 border border-violet-100/90">
+              <img :src="siliconcloudColor" alt="" class="w-[18px] h-[18px] object-contain" />
             </span>
             <span class="min-w-0 text-left">
               <span class="block text-[13px] font-semibold leading-tight text-slate-900 truncate">SiliconFlow</span>
@@ -194,21 +190,20 @@
 
           <button
             type="button"
-            :aria-pressed="selectedEngine === 'deepseek'"
-            @click="toggleEngine('deepseek')"
-            @mouseenter="hoveredEngine = 'deepseek'"
+            :aria-pressed="selectedEngine === 'global-cloud'"
+            @click="toggleEngine('global-cloud')"
+            @mouseenter="hoveredEngine = 'global-cloud'"
             @mouseleave="hoveredEngine = null"
             class="engine-card"
-            :class="selectedEngine === 'deepseek' ? 'engine-card-active' : ''"
+            :class="selectedEngine === 'global-cloud' ? 'engine-card-active' : ''"
+            title="兼容 OpenAI / Claude / Gemini / DeepSeek / OpenRouter 等接口"
           >
-            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-600 border border-sky-100">
-              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 3 9.5 9.5 3 12l6.5 2.5L12 21l2.5-6.5L21 12l-6.5-2.5L12 3Z" />
-              </svg>
+            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-50 border border-slate-200/80">
+              <img :src="openaiIcon" alt="" class="w-[17px] h-[17px] object-contain" />
             </span>
             <span class="min-w-0 text-left">
-              <span class="block text-[13px] font-semibold leading-tight text-slate-900 truncate">DeepSeek</span>
-              <span class="block text-[10px] leading-tight text-slate-400 mt-0.5 truncate">OpenAI 兼容协议</span>
+              <span class="block text-[13px] font-semibold leading-tight text-slate-900 truncate">OpenAI 兼容</span>
+              <span class="block text-[10px] leading-tight text-slate-400 mt-0.5 truncate">GPT · Claude · Gemini</span>
             </span>
           </button>
         </div>
@@ -247,13 +242,8 @@
             class="engine-card"
             :class="selectedEngine === 'ollama' ? 'engine-card-active' : ''"
           >
-            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-600 border border-teal-100">
-              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="2" y="3" width="20" height="8" rx="2" />
-                <rect x="2" y="13" width="20" height="8" rx="2" />
-                <circle cx="6" cy="7" r="1" fill="currentColor" />
-                <circle cx="6" cy="17" r="1" fill="currentColor" />
-              </svg>
+            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-50 border border-slate-200/80">
+              <img :src="ollamaIcon" alt="" class="w-[17px] h-[17px] object-contain" />
             </span>
             <span class="min-w-0 text-left">
               <span class="block text-[13px] font-semibold leading-tight text-slate-900 truncate">Ollama / LM</span>
@@ -406,11 +396,14 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue';
+import siliconcloudColor from '@lobehub/icons-static-svg/icons/siliconcloud-color.svg';
+import openaiIcon from '@lobehub/icons-static-svg/icons/openai.svg';
+import ollamaIcon from '@lobehub/icons-static-svg/icons/ollama.svg';
 import chatArt from '@/assets/showcase/showcase-chat.jpg';
 import canvasArt from '@/assets/showcase/showcase-canvas.jpg';
 import audioArt from '@/assets/showcase/showcase-audio.jpg';
 
-type EngineId = 'siliconflow' | 'deepseek' | 'ollama' | 'webgpu';
+type EngineId = 'siliconflow' | 'global-cloud' | 'ollama' | 'webgpu';
 type CardId = 'chat' | 'image' | 'audio';
 
 const selectedEngine = ref<EngineId | null>(null);
@@ -426,7 +419,7 @@ const toggleEngine = (id: EngineId) => {
 const isEngineActive = (id: EngineId) => activeEngine.value === id;
 
 const isLeftGroupActive = computed(
-  () => activeEngine.value === 'siliconflow' || activeEngine.value === 'deepseek',
+  () => activeEngine.value === 'siliconflow' || activeEngine.value === 'global-cloud',
 );
 
 const isRightGroupActive = computed(

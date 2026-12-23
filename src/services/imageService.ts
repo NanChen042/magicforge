@@ -1,4 +1,6 @@
 import { aiGateway } from '@/core/ai/gateway'
+import { normalizeImageSizeForModel } from '@/constants/imageGeneratorConfig'
+import { persistGeneratedImageUrl } from '@/utils/imagePersistence'
 
 export enum ImageSize {
   Square = '1024x1024',
@@ -17,7 +19,7 @@ export interface ImageGenerationParams {
   image_size: ImageSize | string;
   batch_size: number;
   num_inference_steps: number;
-  guidance_scale: number;
+  guidance_scale?: number;
   seed?: number;
   image?: string;
 }
@@ -34,7 +36,7 @@ export interface ImageGenerationRequest {
   image_size: string;
   batch_size: number;
   num_inference_steps: number;
-  guidance_scale: number;
+  guidance_scale?: number;
   negative_prompt?: string;
   seed?: number;
   image?: string;
@@ -42,19 +44,29 @@ export interface ImageGenerationRequest {
 
 class ImageGenerationService {
   async generateImage(params: ImageGenerationParams): Promise<ImageGenerationResponse> {
+    const normalizedSize = normalizeImageSizeForModel(params.model, params.image_size);
     const requestBody: ImageGenerationRequest = {
       model: params.model,
       prompt: params.prompt,
-      image_size: params.image_size,
+      image_size: normalizedSize,
       batch_size: params.batch_size,
       num_inference_steps: params.num_inference_steps,
-      guidance_scale: params.guidance_scale,
       ...(params.negative_prompt ? { negative_prompt: params.negative_prompt } : {}),
       ...(params.seed !== undefined ? { seed: params.seed } : {}),
       ...(params.image ? { image: params.image } : {})
     };
 
-    return aiGateway.generateImage<ImageGenerationResponse>(requestBody);
+    const res = await aiGateway.generateImage<ImageGenerationResponse>(requestBody);
+    if (Array.isArray(res?.images) && res.images.length > 0) {
+      const persisted = await Promise.all(
+        res.images.map(async (img) => ({
+          ...img,
+          url: await persistGeneratedImageUrl(img.url),
+        })),
+      );
+      return { ...res, images: persisted };
+    }
+    return res;
   }
 
   async fileToBase64(file: File): Promise<string> {

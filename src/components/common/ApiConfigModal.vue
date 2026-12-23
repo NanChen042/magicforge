@@ -272,6 +272,30 @@
               </div>
             </div>
 
+            <!-- SiliconFlow Live Balance Strip -->
+            <div
+              v-if="selectedProviderId === 'siliconflow' && (sfBalanceLoading || sfUserInfo)"
+              class="mt-3.5 px-3.5 py-2.5 rounded-xl bg-slate-50/90 border border-slate-200/75 flex flex-wrap items-center justify-between gap-2 text-[11.5px]"
+            >
+              <div v-if="sfBalanceLoading && !sfUserInfo" class="flex items-center gap-2 text-slate-400">
+                <span class="w-3 h-3 border-2 border-slate-300 border-t-blue-500 rounded-full animate-spin" />
+                <span>正在查询账户余额…</span>
+              </div>
+              <div v-else-if="sfUserInfo" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-600 font-mono tabular-nums">
+                <span class="text-slate-900 font-semibold">总余额 ¥{{ sfUserInfo.totalBalance }}</span>
+                <span class="text-slate-400">赠送 ¥{{ sfUserInfo.balance }}</span>
+                <span class="text-slate-400">充值 ¥{{ sfUserInfo.chargeBalance }}</span>
+              </div>
+              <button
+                type="button"
+                :disabled="sfBalanceLoading"
+                @click="fetchSiliconFlowBalance"
+                class="text-[11px] font-medium text-blue-600 hover:text-blue-700 disabled:opacity-45 cursor-pointer shrink-0"
+              >
+                {{ sfBalanceLoading ? '刷新中…' : '刷新余额' }}
+              </button>
+            </div>
+
             <!-- Test Result Banner -->
             <div
               v-if="testStatus !== 'idle'"
@@ -293,13 +317,14 @@
 
               <!-- Media Provider Row -->
               <div class="flex items-center justify-between gap-4">
-                <div class="min-w-0">
+                <div class="flex-1 min-w-0">
                   <div class="text-[13px] font-medium text-slate-800">图像 / 语音媒体厂商</div>
                   <div class="text-[11.5px] text-slate-400 mt-0.5">切换对话厂商时，画板与语音可保持独立接口</div>
                 </div>
                 <el-select
                   v-model="draftMediaCloudId"
-                  class="mf-select w-36 shrink-0"
+                  class="mf-select shrink-0"
+                  style="width: 148px"
                   popper-class="mf-select-popper"
                   :teleported="true"
                 >
@@ -440,7 +465,8 @@
               <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
                 <el-select
                   v-model="selectedProviderId"
-                  class="mf-select w-32 shrink-0"
+                  class="mf-select shrink-0"
+                  style="width: 132px"
                   popper-class="mf-select-popper"
                   :teleported="true"
                 >
@@ -714,11 +740,12 @@ import {
   getModelConfig,
   getModelDisplayName,
   isChatOrLLMModel,
+  isCloudModelFree,
   resolveModelProfile,
   type CloudProviderId,
   type CloudProviderPreset,
 } from '@/constants/modelConfig'
-import { SiliconFlowClient } from '@/services/siliconFlowClient'
+import { SiliconFlowClient, type SiliconFlowUserInfo } from '@/services/siliconFlowClient'
 import { useLocalModels } from '@/services/localModelService'
 
 const apiStore = useApiStore()
@@ -758,6 +785,29 @@ const testMessage = ref('')
 const managerSearch = ref('')
 const managerLoading = ref(false)
 const managerError = ref('')
+
+const sfUserInfo = ref<SiliconFlowUserInfo | null>(null)
+const sfBalanceLoading = ref(false)
+
+const fetchSiliconFlowBalance = async () => {
+  const key = draftProviders.siliconflow.apiKey.trim()
+  if (!key) {
+    sfUserInfo.value = null
+    return
+  }
+  sfBalanceLoading.value = true
+  try {
+    const client = new SiliconFlowClient({
+      apiUrl: draftProviders.siliconflow.baseUrl || 'https://api.siliconflow.cn/v1',
+      apiKey: key,
+    })
+    sfUserInfo.value = await client.getUserInfo()
+  } catch {
+    sfUserInfo.value = null
+  } finally {
+    sfBalanceLoading.value = false
+  }
+}
 
 const winCorsCmd = '[Environment]::SetEnvironmentVariable("OLLAMA_ORIGINS", "*", "User")'
 const macCorsCmd = 'launchctl setenv OLLAMA_ORIGINS "*"'
@@ -810,11 +860,10 @@ const managerModels = computed(() => {
     .filter((m) => isChatOrLLMModel(m.id))
     .map((m) => {
       const config = getModelConfig(m.id)
-      const lower = m.id.toLowerCase()
       return {
         id: m.id,
         displayName: config?.name || getModelDisplayName(m.id),
-        free: config?.free ?? (lower.includes('7b') || lower.includes('1.5b') || lower.includes('free')),
+        free: isCloudModelFree(m.id, selectedProviderId.value),
         profile: resolveModelProfile(m.id, 'cloud'),
       }
     })
@@ -850,6 +899,9 @@ const selectProviderTab = (id: CloudProviderId) => {
   testStatus.value = 'idle'
   testMessage.value = ''
   managerError.value = ''
+  if (id === 'siliconflow' && draftProviders.siliconflow.apiKey.trim()) {
+    void fetchSiliconFlowBalance()
+  }
 }
 
 watch(
@@ -873,6 +925,10 @@ watch(
       testMessage.value = ''
       managerSearch.value = ''
       managerError.value = ''
+      sfUserInfo.value = null
+      if (selectedProviderId.value === 'siliconflow' && draftProviders.siliconflow.apiKey.trim()) {
+        void fetchSiliconFlowBalance()
+      }
     }
   },
 )
@@ -895,8 +951,18 @@ const handleTestConnection = async () => {
     })
     const models = await client.listModels()
     apiStore.setCloudModelCache(targetId, models)
+    let balanceSuffix = ''
+    if (targetId === 'siliconflow') {
+      try {
+        const info = await client.getUserInfo()
+        sfUserInfo.value = info
+        balanceSuffix = ` · 总余额 ¥${info.totalBalance}`
+      } catch {
+        // ignore optional balance fetch failure
+      }
+    }
     testStatus.value = 'success'
-    testMessage.value = `连接成功！已检测到 ${models.length} 个可用模型，并同步至「模型管理」。`
+    testMessage.value = `连接成功！已检测到 ${models.length} 个可用模型，并同步至「模型管理」${balanceSuffix}。`
   } catch (err) {
     testStatus.value = 'error'
     testMessage.value = err instanceof Error ? `连接失败：${err.message}` : '连接失败，请检查地址与密钥'

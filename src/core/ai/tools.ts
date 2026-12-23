@@ -1,6 +1,8 @@
 import { useApiStore } from '@/stores/api';
 import { getEdgeFunctionUrl, isSupabaseConfigured, SUPABASE_PUBLISHABLE_KEY } from '@/services/supabaseClient';
 import { DEFAULT_FREE_IMAGE_MODEL, isTextToImageModel, pickPreferredImageModel } from '@/services/siliconFlowClient';
+import { normalizeImageSizeForModel } from '@/constants/imageGeneratorConfig';
+import { persistGeneratedImageUrl } from '@/utils/imagePersistence';
 import { aiGateway, type OpenAiToolDefinition } from '@/core/ai/gateway';
 import {
   buildDocumentFilename,
@@ -335,6 +337,7 @@ chatToolRegistry.register({
       const models = await aiGateway.listCloudModels({
         apiUrl: apiStore.mediaApiUrl,
         apiKey: mediaKey,
+        subType: 'text-to-image',
       });
       modelId = pickPreferredImageModel(models);
       if (!modelId && apiStore.mediaApiUrl.toLowerCase().includes('siliconflow')) {
@@ -345,10 +348,9 @@ chatToolRegistry.register({
       }
     }
 
-    const size = resolveImageSizeForModel(
+    const size = normalizeImageSizeForModel(
       modelId,
-      typeof args?.size === 'string' ? args.size : undefined,
-      ctx.defaultImageSize,
+      typeof args?.size === 'string' ? args.size : ctx.defaultImageSize,
     );
 
     const label = shortModelName(modelId);
@@ -381,7 +383,6 @@ chatToolRegistry.register({
         image_size: size,
         batch_size: batchSize,
         num_inference_steps: steps,
-        guidance_scale: 7.5,
         signal: localCtrl.signal,
       });
     } catch (err) {
@@ -397,12 +398,14 @@ chatToolRegistry.register({
       ctx.signal?.removeEventListener('abort', onExternalAbort);
     }
 
-    const validUrls = (res?.images || [])
+    const rawUrls = (res?.images || [])
       .map((item) => item?.url || '')
       .filter((u) => Boolean(u));
-    if (validUrls.length === 0) {
+    if (rawUrls.length === 0) {
       throw new Error('图像接口未返回有效图片 URL');
     }
+
+    const validUrls = await Promise.all(rawUrls.map((u) => persistGeneratedImageUrl(u)));
 
     const seed = res?.seed ?? null;
     for (const url of validUrls) {

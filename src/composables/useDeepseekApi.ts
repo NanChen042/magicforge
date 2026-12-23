@@ -55,10 +55,10 @@ function buildVisualSystemGuide(allowWebSearch: boolean): string {
     : '不要编造图片 URL';
   return `你正在 MagicForge 多模态工作台中协助用户。遵循以下简洁准则：
 1. 普通寒暄或简单问答：直接用自然中文简短回复，不要调用工具，也不要输出可视化代码块。
-${searchRule}3. 需要解释分层架构、两者对比或多项应用场景时，优先使用以下结构化可视化代码块（内含合法 JSON，${imageSourceHint}）：
+${searchRule}3. 排版原则：普通推荐清单、要点罗列或日常问答请优先使用简洁流畅的原生 Markdown，获得最快的流式阅读体验；仅在确实需要直观结构图、横向对比或精选图文展示时，才使用以下可视化代码块（内含合法 JSON，${imageSourceHint}）：
    - 分层架构图 \`\`\`layers：{"title":"可选标题","layers":[{"title":"层名","subtitle":"补充说明","tone":"blue|indigo|emerald|amber|violet|slate","arrow":"down|both"}]}
    - 对比卡片 \`\`\`compare：{"columns":[{"title":"对象名","image":"可选真实URL","badge":"可选标签","points":["要点1","要点2"]}]}
-   - 图文清单 \`\`\`showcase：{"items":[{"title":"标题","description":"说明","image":"可选真实URL","badge":"01"}]}
+   - 精选图文清单 \`\`\`showcase：{"items":[{"title":"标题","description":"说明","image":"可选真实URL","badge":"01"}]}
 4. 需要画图时调用 generate_image；需要导出/生成 Word、Markdown、TXT、CSV、HTML 或 PDF 文档时调用 create_document。`;
 }
 

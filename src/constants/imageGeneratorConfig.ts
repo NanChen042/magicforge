@@ -1,5 +1,13 @@
 import { ImageSize } from "../services/imageService";
 
+export interface ImageSizeOption {
+  value: string;
+  label: string;
+  desc: string;
+  ratio: string;
+  ratioLabel: string;
+}
+
 // 图片尺寸选项 (标准 6 种工业级宽高比)
 export const imageSizeOptions = {
   Square: {
@@ -45,6 +53,66 @@ export const imageSizeOptions = {
     ratioLabel: "4:3"
   },
 };
+
+export const KOLORS_SIZE_OPTIONS: ImageSizeOption[] = [
+  { value: "1024x1024", label: "1:1 方形", desc: "头像 / 社交卡片", ratio: "1:1", ratioLabel: "1:1" },
+  { value: "960x1280", label: "3:4 经典人像", desc: "人物写真 / 立绘", ratio: "3:4", ratioLabel: "3:4" },
+  { value: "768x1024", label: "3:4 轻量", desc: "快速竖版出图", ratio: "3:4", ratioLabel: "3:4S" },
+  { value: "720x1280", label: "9:16 竖屏", desc: "手机壁纸 / 海报", ratio: "9:16", ratioLabel: "9:16" },
+  { value: "720x1440", label: "1:2 长竖屏", desc: "全面屏海报 / 封面", ratio: "1:2", ratioLabel: "1:2" },
+];
+
+export const QWEN_IMAGE_SIZE_OPTIONS: ImageSizeOption[] = [
+  { value: "1328x1328", label: "1:1 方形", desc: "头像 / 社交卡片", ratio: "1:1", ratioLabel: "1:1" },
+  { value: "1664x928", label: "16:9 宽屏", desc: "桌面壁纸 / 宽幅横图", ratio: "16:9", ratioLabel: "16:9" },
+  { value: "928x1664", label: "9:16 竖屏", desc: "手机壁纸 / 海报", ratio: "9:16", ratioLabel: "9:16" },
+  { value: "1472x1140", label: "4:3 标准横幅", desc: "概念插画 / 场景", ratio: "4:3", ratioLabel: "4:3" },
+  { value: "1140x1472", label: "3:4 经典人像", desc: "人物写真 / 立绘", ratio: "3:4", ratioLabel: "3:4" },
+  { value: "1584x1056", label: "3:2 摄影画幅", desc: "胶片相机 / 纪实", ratio: "3:2", ratioLabel: "3:2" },
+  { value: "1056x1584", label: "2:3 竖版画幅", desc: "书籍封面 / 海报", ratio: "2:3", ratioLabel: "2:3" },
+];
+
+export const DEFAULT_IMAGE_SIZE_OPTIONS: ImageSizeOption[] = Object.values(imageSizeOptions);
+
+export function getImageSizeOptionsForModel(modelId?: string): ImageSizeOption[] {
+  const id = (modelId || "").toLowerCase();
+  if (id.includes("kolors")) return KOLORS_SIZE_OPTIONS;
+  if (id.includes("qwen-image")) return QWEN_IMAGE_SIZE_OPTIONS;
+  return DEFAULT_IMAGE_SIZE_OPTIONS;
+}
+
+function parseSizeRatio(size?: string): number | null {
+  const match = /^(\d+)\s*x\s*(\d+)$/i.exec((size || "").trim());
+  if (!match) return null;
+  const w = Number(match[1]);
+  const h = Number(match[2]);
+  if (w <= 0 || h <= 0) return null;
+  return w / h;
+}
+
+export function normalizeImageSizeForModel(modelId: string, requested?: string): string {
+  const options = getImageSizeOptionsForModel(modelId);
+  const raw = (requested || "").trim();
+  if (options.some((opt) => opt.value === raw)) {
+    return raw;
+  }
+  const targetRatio = parseSizeRatio(raw);
+  if (targetRatio === null) {
+    return options[0]?.value || ImageSize.Square;
+  }
+  let best = options[0];
+  let bestDiff = Infinity;
+  for (const opt of options) {
+    const r = parseSizeRatio(opt.value);
+    if (r === null) continue;
+    const diff = Math.abs(Math.log(targetRatio / r));
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      best = opt;
+    }
+  }
+  return best?.value || ImageSize.Square;
+}
 
 // 提示词模板
 export const promptTemplates = [
