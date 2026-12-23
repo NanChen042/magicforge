@@ -262,202 +262,186 @@
       <!-- Full 3-Track Expanded Popover (for !compact or expandedMode) -->
       <div
         v-else-if="isOpen"
-        class="absolute w-[min(calc(100vw-1.5rem),480px)] bg-white rounded-xl shadow-2xl border border-slate-200/90 z-50 overflow-hidden flex flex-col text-slate-800"
+        class="absolute w-[min(calc(100vw-1.5rem),400px)] bg-white rounded-2xl border border-slate-200/85 shadow-[0_18px_44px_-12px_rgba(15,23,42,0.18),0_2px_8px_-2px_rgba(15,23,42,0.05)] z-50 overflow-hidden flex flex-col text-slate-800"
         :class="[
           placement === 'right' ? 'right-0' : '-left-10 sm:left-0',
-          openUp ? 'bottom-full mb-2 origin-bottom-right' : 'mt-2',
+          dynamicOpenUp ? 'bottom-full mb-2 origin-bottom-right' : 'top-full mt-2 origin-top-right',
         ]"
-        style="max-height: min(520px, calc(100dvh - 10rem));"
+        :style="{ maxHeight: `${expandedMaxHeight}px` }"
       >
-        <!-- Back to compact bar (when expanded from compact menu) -->
-        <div v-if="compact && expandedMode" class="px-3 pt-2 pb-1 bg-slate-50/70 flex items-center justify-between">
+        <!-- Unified Single-Row Header: Back Icon + 3-Track Segmented Switcher -->
+        <div class="px-2.5 py-2 border-b border-slate-100 bg-[#f8fafc] flex items-center gap-1.5 shrink-0 select-none">
           <button
+            v-if="compact && expandedMode"
             type="button"
             @click.stop="expandedMode = false"
-            class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-slate-900 cursor-pointer"
+            class="w-7 h-7 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-200/60 transition-colors cursor-pointer shrink-0"
+            title="返回精简列表"
+            aria-label="返回精简列表"
           >
-            <span>← 返回精简列表</span>
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m15 18-6-6 6-6" />
+            </svg>
           </button>
-          <span class="text-[10.5px] text-slate-400">完整模型库与本地引擎</span>
-        </div>
 
-        <!-- Top 3-Track Segmented Switcher -->
-        <div class="p-2.5 border-b border-slate-100 bg-slate-50/70">
-          <div class="grid grid-cols-3 gap-1 p-1 rounded-lg bg-slate-200/60">
+          <div class="flex-1 grid grid-cols-3 gap-1 p-0.5 rounded-xl bg-slate-200/60">
             <button
               type="button"
               @click="switchTrack('cloud')"
-              class="flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-md text-xs font-medium transition-all cursor-pointer"
-              :class="activeTrack === 'cloud' ? 'bg-white text-slate-900 shadow-2xs font-semibold' : 'text-slate-600 hover:text-slate-900'"
+              class="flex items-center justify-center gap-1.5 h-7 px-2 rounded-[9px] text-[12px] transition-all cursor-pointer"
+              :class="activeTrack === 'cloud' ? 'bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.06)] font-semibold' : 'text-slate-600 hover:text-slate-900 font-medium'"
             >
-              <span>云端模型</span>
+              <span>云端</span>
             </button>
             <button
               type="button"
               @click="switchTrack('local')"
-              class="flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-md text-xs font-medium transition-all cursor-pointer"
-              :class="activeTrack === 'local' ? 'bg-white text-slate-900 shadow-2xs font-semibold' : 'text-slate-600 hover:text-slate-900'"
+              class="flex items-center justify-center gap-1.5 h-7 px-2 rounded-[9px] text-[12px] transition-all cursor-pointer"
+              :class="activeTrack === 'local' ? 'bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.06)] font-semibold' : 'text-slate-600 hover:text-slate-900 font-medium'"
             >
               <span
                 v-if="totalLocalModels > 0"
                 class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"
               />
-              <span>本地服务</span>
-              <span v-if="totalLocalModels > 0" class="text-[10px] font-mono text-emerald-700 bg-emerald-50 px-1 rounded">
-                {{ totalLocalModels }}
-              </span>
+              <span>本地</span>
             </button>
             <button
               type="button"
               @click="switchTrack('webllm')"
-              class="flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-md text-xs font-medium transition-all cursor-pointer"
-              :class="activeTrack === 'webllm' ? 'bg-white text-slate-900 shadow-2xs font-semibold' : 'text-slate-600 hover:text-slate-900'"
+              class="flex items-center justify-center gap-1.5 h-7 px-2 rounded-[9px] text-[12px] transition-all cursor-pointer"
+              :class="activeTrack === 'webllm' ? 'bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.06)] font-semibold' : 'text-slate-600 hover:text-slate-900 font-medium'"
             >
               <span
                 v-if="webLlmLoadedId"
                 class="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0"
               />
-              <span>浏览器离线</span>
+              <span>离线</span>
             </button>
           </div>
         </div>
 
         <!-- ==================== TRACK 1: 云端模型 ==================== -->
         <template v-if="activeTrack === 'cloud'">
-          <div class="p-3 border-b border-slate-100 bg-white space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-1.5 min-w-0">
-                <span class="font-semibold text-xs text-zinc-900 truncate">{{ apiStore.activeCloudPreset.name }}</span>
-                <span class="text-[10px] text-zinc-400 font-mono bg-slate-50 px-1.5 py-0.5 rounded border border-slate-200/80 shrink-0">
-                  {{ filteredCloudModels.length }} 可用
-                </span>
-              </div>
-              <div class="flex items-center gap-2 shrink-0">
+          <div class="p-2.5 border-b border-slate-100 bg-white space-y-2 shrink-0">
+            <!-- Row 1: Search + Refresh + Manage -->
+            <div class="flex items-center gap-1.5">
+              <div class="relative flex-1 min-w-0">
+                <svg class="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+                <input
+                  v-model="searchQuery"
+                  type="text"
+                  placeholder="搜索模型..."
+                  class="w-full pl-8 pr-6 py-1.5 text-[12.5px] bg-slate-50/80 border border-slate-200/80 rounded-xl outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 placeholder-slate-400 transition-all font-sans"
+                />
                 <button
+                  v-if="searchQuery"
                   type="button"
-                  @click="handleOpenModelManager"
-                  class="text-[11px] text-blue-600 hover:text-blue-700 font-medium cursor-pointer"
+                  @click="searchQuery = ''"
+                  class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-[11px] cursor-pointer"
                 >
-                  模型管理
-                </button>
-                <button
-                  type="button"
-                  @click="handleOpenCloudConfig"
-                  class="text-[11px] text-slate-500 hover:text-slate-900 font-medium cursor-pointer"
-                >
-                  厂商
-                </button>
-                <button
-                  type="button"
-                  @click="$emit('refresh-models')"
-                  class="inline-flex items-center gap-1 text-[11px] text-slate-500 hover:text-blue-600 font-medium cursor-pointer"
-                  :disabled="loading"
-                >
-                  <svg class="w-3 h-3" :class="{ 'animate-spin': loading }" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                  </svg>
-                  <span>{{ loading ? '刷新中' : '刷新' }}</span>
+                  ✕
                 </button>
               </div>
-            </div>
-
-            <!-- Search Input -->
-            <div class="relative">
-              <svg class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-              <input
-                v-model="searchQuery"
-                type="text"
-                placeholder="搜索模型名称、ID 或厂商 (如 Qwen, R1, V3...)"
-                class="w-full pl-8 pr-7 py-1.5 text-xs bg-slate-50/70 border border-slate-200 rounded-lg outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 placeholder-zinc-400 transition-all font-sans"
-              />
               <button
-                v-if="searchQuery"
-                @click="searchQuery = ''"
-                class="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 text-xs cursor-pointer"
+                type="button"
+                @click="$emit('refresh-models')"
+                class="w-8 h-8 rounded-xl border border-slate-200/80 bg-white hover:bg-slate-50 text-slate-500 hover:text-blue-600 flex items-center justify-center transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+                :disabled="loading"
+                title="刷新模型列表"
+                aria-label="刷新模型列表"
               >
-                ✕
+                <svg class="w-3.5 h-3.5" :class="{ 'animate-spin': loading }" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                @click="handleOpenModelManager"
+                class="px-2 h-8 rounded-xl text-[11.5px] font-medium text-slate-500 hover:text-blue-600 hover:bg-slate-100/80 transition-colors cursor-pointer shrink-0"
+              >
+                管理
               </button>
             </div>
 
-            <!-- Filter Category Pills -->
-            <div class="flex items-center gap-1.5 overflow-x-auto pt-0.5 no-scrollbar">
+            <!-- Row 2: Concise Filter Pills -->
+            <div class="flex items-center gap-1 overflow-x-auto no-scrollbar">
               <button
                 v-for="tab in filterTabs"
                 :key="tab.id"
                 type="button"
                 @click="activeTab = tab.id"
-                class="px-2.5 py-1 text-[11px] rounded-md font-medium whitespace-nowrap transition-colors cursor-pointer"
-                :class="activeTab === tab.id ? 'bg-blue-600 text-white shadow-2xs' : 'bg-white hover:bg-slate-100 text-zinc-600 border border-slate-200/80'"
+                class="px-2.5 py-1 text-[11.5px] rounded-lg font-medium whitespace-nowrap transition-colors cursor-pointer"
+                :class="activeTab === tab.id ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100/80'"
               >
                 {{ tab.name }}
               </button>
             </div>
           </div>
 
-          <div class="flex-1 overflow-y-auto p-2 space-y-1 custom-scrollbar min-h-[220px]">
-            <div v-if="loading" class="py-12 text-center text-xs text-zinc-400 space-y-2">
-              <div class="inline-block w-5 h-5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-              <div>正在加载最新可用模型...</div>
+          <div class="flex-1 min-h-0 overflow-y-auto p-1.5 space-y-0.5 custom-scrollbar">
+            <div v-if="loading" class="py-10 text-center text-[12px] text-slate-400 space-y-2">
+              <div class="inline-block w-4 h-4 border-2 border-slate-300 border-t-blue-600 rounded-full animate-spin"></div>
+              <div>正在加载模型...</div>
             </div>
 
             <div v-else-if="error" class="p-4 text-center space-y-2">
-              <div class="text-xs text-slate-600 leading-relaxed">{{ error }}</div>
+              <div class="text-[12px] text-slate-600 leading-relaxed">{{ error }}</div>
               <div class="flex items-center justify-center gap-3">
                 <button
                   type="button"
                   @click="handleOpenCloudConfig"
-                  class="text-xs font-semibold text-blue-600 hover:underline cursor-pointer"
+                  class="text-[12px] font-medium text-blue-600 hover:underline cursor-pointer"
                 >
                   配置 API Key
                 </button>
                 <button
                   type="button"
                   @click="switchTrack('webllm')"
-                  class="text-xs font-semibold text-indigo-600 hover:underline cursor-pointer"
+                  class="text-[12px] font-medium text-slate-600 hover:underline cursor-pointer"
                 >
-                  或试试浏览器离线模型
+                  离线模型
                 </button>
               </div>
             </div>
 
-            <div v-else-if="allProcessedModels.length === 0" class="py-10 px-4 text-center space-y-2.5">
-              <div class="text-xs text-slate-600 leading-relaxed">暂无可用云端模型，请先配置 API Key 或点击刷新获取模型列表</div>
+            <div v-else-if="allProcessedModels.length === 0" class="py-9 px-4 text-center space-y-2.5">
+              <div class="text-[12px] text-slate-500">暂无可用云端模型</div>
               <div class="flex items-center justify-center gap-3">
                 <button
                   type="button"
                   @click="handleOpenCloudConfig"
-                  class="text-xs font-semibold text-blue-600 hover:underline cursor-pointer"
+                  class="text-[12px] font-medium text-blue-600 hover:underline cursor-pointer"
                 >
                   配置 API Key
                 </button>
                 <button
                   type="button"
                   @click="switchTrack('local')"
-                  class="text-xs font-semibold text-emerald-600 hover:underline cursor-pointer"
+                  class="text-[12px] font-medium text-slate-600 hover:underline cursor-pointer"
                 >
-                  使用本地服务
+                  本地服务
                 </button>
                 <button
                   type="button"
                   @click="switchTrack('webllm')"
-                  class="text-xs font-semibold text-indigo-600 hover:underline cursor-pointer"
+                  class="text-[12px] font-medium text-slate-600 hover:underline cursor-pointer"
                 >
-                  浏览器离线模型
+                  离线模型
                 </button>
               </div>
             </div>
 
-            <div v-else-if="filteredCloudModels.length === 0" class="py-12 text-center text-xs text-zinc-400 space-y-2">
-              <p>未找到与 "{{ searchQuery }}" 匹配的模型</p>
+            <div v-else-if="filteredCloudModels.length === 0" class="py-10 text-center text-[12px] text-slate-400 space-y-1.5">
+              <p>未找到匹配模型</p>
               <button
                 v-if="searchQuery || activeTab !== 'all'"
                 type="button"
                 @click="resetFilter"
-                class="text-blue-600 font-medium hover:underline text-xs cursor-pointer"
+                class="text-blue-600 font-medium hover:underline text-[12px] cursor-pointer"
               >
-                清除筛选条件
+                清除筛选
               </button>
             </div>
 
@@ -466,111 +450,75 @@
               v-for="item in filteredCloudModels"
               :key="item.id"
               @click="selectModel(item.id, 'cloud')"
-              class="group w-full flex items-start gap-3 p-2.5 rounded-lg border transition-all cursor-pointer select-none text-left"
+              class="group w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl transition-colors cursor-pointer select-none text-left"
               :class="activeProvider === 'cloud' && item.id === modelValue
-                ? 'bg-blue-50/80 border-blue-200 text-blue-900 shadow-2xs'
-                : 'bg-white hover:bg-slate-50/80 border-transparent hover:border-slate-200/90 text-zinc-700'"
+                ? 'bg-blue-50/75 text-slate-900'
+                : 'hover:bg-slate-50 text-slate-700'"
             >
-              <div
-                class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border transition-colors mt-0.5 bg-white"
-                :class="activeProvider === 'cloud' && item.id === modelValue ? 'border-blue-300 shadow-2xs' : 'border-slate-200/80'"
-              >
-                <ModelBrandIcon :model-id="item.id" provider="cloud" :size="18" />
-              </div>
+              <ModelBrandIcon :model-id="item.id" provider="cloud" :size="18" class="shrink-0" />
 
               <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  <span class="text-xs font-semibold leading-none" :class="activeProvider === 'cloud' && item.id === modelValue ? 'text-blue-900 font-bold' : 'text-zinc-800'">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span
+                    class="text-[13px] truncate"
+                    :class="activeProvider === 'cloud' && item.id === modelValue ? 'text-slate-900 font-semibold' : 'text-slate-800 font-medium'"
+                  >
                     {{ item.displayName }}
                   </span>
-                  <span v-if="item.free" class="px-1.5 py-0.5 text-[9px] font-bold bg-emerald-100 text-emerald-800 rounded">
+                  <span v-if="item.type === 'reasoning'" class="px-1.5 py-0 text-[10px] font-medium bg-purple-50 text-purple-600 rounded shrink-0">
+                    思考
+                  </span>
+                  <span v-else-if="item.type === 'multimodal'" class="px-1.5 py-0 text-[10px] font-medium bg-teal-50 text-teal-600 rounded shrink-0">
+                    视觉
+                  </span>
+                  <span v-if="item.free" class="px-1.5 py-0 text-[10px] font-medium bg-emerald-50 text-emerald-700 rounded shrink-0">
                     免费
                   </span>
-                  <span v-if="item.type === 'reasoning'" class="px-1.5 py-0.5 text-[9px] font-medium bg-purple-100 text-purple-800 rounded">
-                    深度思考
-                  </span>
-                  <span v-else-if="item.type === 'multimodal'" class="px-1.5 py-0.5 text-[9px] font-medium bg-teal-100 text-teal-800 rounded">
-                    视觉多模态
-                  </span>
-                  <span v-else-if="item.type === 'coder'" class="px-1.5 py-0.5 text-[9px] font-medium bg-pink-100 text-pink-800 rounded">
-                    代码专精
-                  </span>
-                  <span v-if="item.isCurated" class="px-1.5 py-0.5 text-[9px] font-medium bg-blue-100 text-blue-800 rounded">
-                    精选
-                  </span>
-                  <span v-if="apiStore.defaultSlots.chat === item.id" class="px-1.5 py-0.5 text-[9px] font-medium bg-slate-100 text-slate-700 rounded">
-                    对话默认
-                  </span>
-                  <span v-if="apiStore.defaultSlots.reasoning === item.id" class="px-1.5 py-0.5 text-[9px] font-medium bg-purple-50 text-purple-700 border border-purple-200/70 rounded">
-                    思考默认
-                  </span>
-                  <span v-if="apiStore.defaultSlots.vision === item.id" class="px-1.5 py-0.5 text-[9px] font-medium bg-teal-50 text-teal-700 border border-teal-200/70 rounded">
-                    识图默认
-                  </span>
                 </div>
-                <p class="text-[11px] text-zinc-500 line-clamp-1 mt-1 leading-normal font-sans">
-                  {{ item.description || item.id }}
-                </p>
-                <div class="text-[10px] font-mono text-zinc-400 truncate mt-0.5">
+                <div class="text-[11px] font-mono text-slate-400 truncate mt-0.5">
                   {{ item.id }}
                 </div>
               </div>
 
-              <div class="shrink-0 flex items-center gap-1.5 mt-0.5">
+              <div class="shrink-0 flex items-center gap-1">
                 <button
                   type="button"
                   @click.stop="apiStore.togglePinnedCloudModel(item.id)"
-                  class="w-6 h-6 rounded-md flex items-center justify-center text-xs transition-colors cursor-pointer"
+                  class="w-6 h-6 rounded-md flex items-center justify-center text-[13px] transition-colors cursor-pointer"
                   :class="apiStore.isModelPinned(item.id)
                     ? 'text-amber-500 hover:bg-amber-50'
-                    : 'text-slate-300 hover:text-amber-500 hover:bg-slate-100'"
-                  :title="apiStore.isModelPinned(item.id) ? '从常用精选移除' : '置顶到常用精选'"
+                    : 'text-slate-300 opacity-0 group-hover:opacity-100 hover:text-amber-500 hover:bg-slate-100'"
+                  :title="apiStore.isModelPinned(item.id) ? '取消置顶' : '置顶到常用列表'"
                 >
                   {{ apiStore.isModelPinned(item.id) ? '★' : '☆' }}
                 </button>
-                <div v-if="activeProvider === 'cloud' && item.id === modelValue" class="text-blue-600">
-                  <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-                  </svg>
-                </div>
+                <svg
+                  v-if="activeProvider === 'cloud' && item.id === modelValue"
+                  class="w-4 h-4 text-blue-600 shrink-0"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  stroke-width="2.4"
+                >
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
               </div>
             </div>
-          </div>
-
-          <div class="px-3.5 py-2 border-t border-slate-100 bg-slate-50 text-[11px] text-zinc-500 flex items-center justify-between">
-            <span class="truncate">兼容 SiliconFlow / DeepSeek / OpenRouter 等接口</span>
-            <a
-              href="https://cloud.siliconflow.cn/models"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="text-blue-600 hover:underline font-medium shrink-0 flex items-center gap-0.5"
-            >
-              <span>模型广场</span>
-              <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-              </svg>
-            </a>
           </div>
         </template>
 
         <!-- ==================== TRACK 2: 本地服务 (Ollama + LM Studio) ==================== -->
         <template v-else-if="activeTrack === 'local'">
-          <!-- Status Strip -->
-          <div class="px-3 py-2.5 border-b border-slate-100 bg-white flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2 min-w-0 flex-wrap">
-              <span
-                class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium border"
-                :class="ollamaStatus === 'connected' ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-slate-50 border-slate-200/80 text-slate-500'"
-              >
-                <span class="w-1.5 h-1.5 rounded-full" :class="ollamaStatus === 'connected' ? 'bg-emerald-500' : ollamaStatus === 'checking' ? 'bg-amber-400 animate-pulse' : 'bg-slate-300'" />
-                <span>Ollama{{ ollamaStatus === 'connected' ? ` · ${ollamaModels.length}` : '' }}</span>
+          <!-- Compact Status Strip -->
+          <div class="px-3 py-2 border-b border-slate-100 bg-white flex items-center justify-between gap-2 text-[11.5px] shrink-0">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="inline-flex items-center gap-1.5 text-slate-600">
+                <span class="w-1.5 h-1.5 rounded-full" :class="ollamaStatus === 'connected' ? 'bg-emerald-500' : ollamaStatus === 'checking' ? 'bg-blue-500 animate-pulse' : 'bg-slate-300'" />
+                <span>Ollama{{ ollamaStatus === 'connected' ? ` (${ollamaModels.length})` : '' }}</span>
               </span>
-              <span
-                class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium border"
-                :class="lmStudioStatus === 'connected' ? 'bg-teal-50 border-teal-200 text-teal-700' : 'bg-slate-50 border-slate-200/80 text-slate-500'"
-              >
-                <span class="w-1.5 h-1.5 rounded-full" :class="lmStudioStatus === 'connected' ? 'bg-teal-500' : lmStudioStatus === 'checking' ? 'bg-amber-400 animate-pulse' : 'bg-slate-300'" />
-                <span>LM Studio{{ lmStudioStatus === 'connected' ? ` · ${lmStudioModels.length}` : '' }}</span>
+              <span class="inline-flex items-center gap-1.5 text-slate-600">
+                <span class="w-1.5 h-1.5 rounded-full" :class="lmStudioStatus === 'connected' ? 'bg-teal-500' : lmStudioStatus === 'checking' ? 'bg-blue-500 animate-pulse' : 'bg-slate-300'" />
+                <span>LM Studio{{ lmStudioStatus === 'connected' ? ` (${lmStudioModels.length})` : '' }}</span>
               </span>
             </div>
 
@@ -578,118 +526,92 @@
               <button
                 type="button"
                 @click="handleOpenLocalConfig"
-                class="text-[11px] text-slate-500 hover:text-slate-900 font-medium cursor-pointer"
+                class="text-slate-500 hover:text-slate-900 font-medium cursor-pointer"
               >
-                端口设置
+                端口
               </button>
               <button
                 type="button"
                 @click="$emit('refresh-local')"
-                class="inline-flex items-center gap-1 text-[11px] text-blue-600 hover:text-blue-700 font-medium cursor-pointer"
+                class="text-blue-600 hover:text-blue-700 font-medium cursor-pointer"
                 :disabled="isCheckingLocal"
               >
-                <svg class="w-3 h-3" :class="{ 'animate-spin': isCheckingLocal }" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                </svg>
-                <span>重新探测</span>
+                探测
               </button>
             </div>
           </div>
 
-          <div class="flex-1 overflow-y-auto p-3 space-y-3 custom-scrollbar min-h-[240px]">
+          <div class="flex-1 min-h-0 overflow-y-auto p-2 space-y-2 custom-scrollbar">
             <!-- Ollama Detected Models -->
-            <div v-if="ollamaModels.length > 0" class="space-y-1.5">
-              <div class="text-[11px] font-semibold text-slate-500 px-1 flex items-center justify-between">
-                <span>Ollama 已安装模型</span>
-                <span class="font-mono text-[10px] text-slate-400">免 Key · 本地推理</span>
-              </div>
+            <div v-if="ollamaModels.length > 0" class="space-y-0.5">
+              <div class="text-[11px] font-medium text-slate-400 px-2.5 pt-1 pb-0.5">Ollama</div>
               <div
                 v-for="item in ollamaModels"
                 :key="`ollama:${item.id}`"
                 @click="selectModel(item.id, 'ollama')"
-                class="group w-full flex items-center gap-2.5 p-2.5 rounded-lg border transition-all cursor-pointer"
+                class="group w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl transition-colors cursor-pointer"
                 :class="activeProvider === 'ollama' && item.id === modelValue
-                  ? 'bg-emerald-50/70 border-emerald-200 text-emerald-950'
-                  : 'bg-white hover:bg-slate-50 border-slate-100 hover:border-slate-200 text-slate-800'"
+                  ? 'bg-blue-50/75 text-slate-900'
+                  : 'hover:bg-slate-50 text-slate-800'"
               >
-                <div class="w-7 h-7 rounded-md flex items-center justify-center shrink-0 text-[10px] font-bold border"
-                  :class="activeProvider === 'ollama' && item.id === modelValue ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-emerald-50 text-emerald-700 border-emerald-200/70'"
-                >
-                  OL
-                </div>
+                <ModelBrandIcon :model-id="item.id" provider="ollama" :size="18" class="shrink-0" />
                 <div class="min-w-0 flex-1">
-                  <div class="flex items-center gap-1.5 flex-wrap">
-                    <span class="text-xs font-semibold truncate">{{ item.name }}</span>
-                    <span v-if="item.type === 'reasoning'" class="px-1.5 py-0.5 text-[9px] font-medium bg-purple-100 text-purple-800 rounded">思考</span>
-                    <span v-else-if="item.type === 'multimodal'" class="px-1.5 py-0.5 text-[9px] font-medium bg-teal-100 text-teal-800 rounded">视觉</span>
-                    <span v-else-if="item.type === 'coder'" class="px-1.5 py-0.5 text-[9px] font-medium bg-pink-100 text-pink-800 rounded">代码</span>
-                  </div>
-                  <div class="text-[10px] font-mono text-slate-400 mt-0.5 flex items-center gap-2">
-                    <span v-if="item.sizeLabel">{{ item.sizeLabel }}</span>
-                    <span v-if="item.parameterSize">{{ item.parameterSize }}</span>
-                    <span v-if="item.quantization">{{ item.quantization }}</span>
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-[13px] font-medium truncate">{{ item.name }}</span>
+                    <span v-if="item.type === 'reasoning'" class="px-1.5 py-0 text-[10px] font-medium bg-purple-50 text-purple-600 rounded shrink-0">思考</span>
+                    <span v-else-if="item.type === 'multimodal'" class="px-1.5 py-0 text-[10px] font-medium bg-teal-50 text-teal-600 rounded shrink-0">视觉</span>
+                    <span v-if="item.sizeLabel" class="text-[11px] font-mono text-slate-400 shrink-0">{{ item.sizeLabel }}</span>
                   </div>
                 </div>
                 <button
                   type="button"
                   @click.stop="emit('delete-ollama', item.id)"
                   class="opacity-0 group-hover:opacity-100 p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-all cursor-pointer"
-                  title="从本机删除该模型"
+                  title="删除模型"
                 >
                   <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                   </svg>
                 </button>
-                <svg v-if="activeProvider === 'ollama' && item.id === modelValue" class="w-4 h-4 text-emerald-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                <svg v-if="activeProvider === 'ollama' && item.id === modelValue" class="w-4 h-4 text-blue-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
                 </svg>
               </div>
             </div>
 
             <!-- LM Studio Detected Models -->
-            <div v-if="lmStudioModels.length > 0" class="space-y-1.5">
-              <div class="text-[11px] font-semibold text-slate-500 px-1 flex items-center justify-between">
-                <span>LM Studio 已加载模型</span>
-                <span class="font-mono text-[10px] text-slate-400">OpenAI 兼容</span>
-              </div>
+            <div v-if="lmStudioModels.length > 0" class="space-y-0.5">
+              <div class="text-[11px] font-medium text-slate-400 px-2.5 pt-1 pb-0.5">LM Studio</div>
               <div
                 v-for="item in lmStudioModels"
                 :key="`lmstudio:${item.id}`"
                 @click="selectModel(item.id, 'lmstudio')"
-                class="w-full flex items-center gap-2.5 p-2.5 rounded-lg border transition-all cursor-pointer"
+                class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl transition-colors cursor-pointer"
                 :class="activeProvider === 'lmstudio' && item.id === modelValue
-                  ? 'bg-teal-50/70 border-teal-200 text-teal-950'
-                  : 'bg-white hover:bg-slate-50 border-slate-100 hover:border-slate-200 text-slate-800'"
+                  ? 'bg-blue-50/75 text-slate-900'
+                  : 'hover:bg-slate-50 text-slate-800'"
               >
-                <div class="w-7 h-7 rounded-md flex items-center justify-center shrink-0 text-[10px] font-bold border"
-                  :class="activeProvider === 'lmstudio' && item.id === modelValue ? 'bg-teal-600 text-white border-teal-600' : 'bg-teal-50 text-teal-700 border-teal-200/70'"
-                >
-                  LM
-                </div>
+                <ModelBrandIcon :model-id="item.id" provider="lmstudio" :size="18" class="shrink-0" />
                 <div class="min-w-0 flex-1">
                   <div class="flex items-center gap-1.5">
-                    <span class="text-xs font-semibold truncate">{{ item.name }}</span>
-                    <span v-if="item.type === 'reasoning'" class="px-1.5 py-0.5 text-[9px] font-medium bg-purple-100 text-purple-800 rounded">思考</span>
+                    <span class="text-[13px] font-medium truncate">{{ item.name }}</span>
+                    <span v-if="item.type === 'reasoning'" class="px-1.5 py-0 text-[10px] font-medium bg-purple-50 text-purple-600 rounded shrink-0">思考</span>
                   </div>
                 </div>
-                <svg v-if="activeProvider === 'lmstudio' && item.id === modelValue" class="w-4 h-4 text-teal-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                <svg v-if="activeProvider === 'lmstudio' && item.id === modelValue" class="w-4 h-4 text-blue-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
                 </svg>
               </div>
             </div>
 
             <!-- Ollama Pull / Download Panel -->
-            <div v-if="ollamaStatus === 'connected'" class="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3 space-y-2.5">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-slate-800">拉取新 Ollama 模型</span>
-                <span class="text-[10px] text-slate-400">下载完成自动出现在列表</span>
-              </div>
+            <div v-if="ollamaStatus === 'connected'" class="rounded-xl bg-slate-50/70 p-2.5 space-y-2">
               <div class="flex items-center gap-1.5">
                 <input
                   v-model="pullModelInput"
                   type="text"
-                  placeholder="输入模型标签，如 qwen3:8b"
-                  class="flex-1 px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10"
+                  placeholder="拉取 Ollama 模型，如 qwen3:8b"
+                  class="flex-1 px-2.5 py-1.5 text-[12px] font-mono bg-white border border-slate-200/80 rounded-lg outline-none focus:border-blue-500"
                   @keydown.enter.prevent="handlePullOllama(pullModelInput)"
                 />
                 <button
@@ -697,7 +619,7 @@
                   type="button"
                   @click="handlePullOllama(pullModelInput)"
                   :disabled="!pullModelInput.trim()"
-                  class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+                  class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[12px] font-medium transition-colors cursor-pointer disabled:opacity-40 shrink-0"
                 >
                   拉取
                 </button>
@@ -705,16 +627,15 @@
                   v-else
                   type="button"
                   @click="emit('cancel-pull-ollama')"
-                  class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
+                  class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[12px] font-medium transition-colors cursor-pointer shrink-0"
                 >
                   取消
                 </button>
               </div>
 
-              <!-- Live Pull Progress -->
-              <div v-if="pullState?.active || pullState?.error || (pullState?.status && pullState.percent === 100)" class="space-y-1.5 pt-0.5">
+              <div v-if="pullState?.active || pullState?.error || (pullState?.status && pullState.percent === 100)" class="space-y-1">
                 <div class="flex items-center justify-between text-[11px]">
-                  <span class="font-mono text-slate-700 truncate pr-2">{{ pullState.modelName }} · {{ pullState.status }}</span>
+                  <span class="font-mono text-slate-600 truncate pr-2">{{ pullState.modelName }} · {{ pullState.status }}</span>
                   <span v-if="pullState.percent !== null" class="font-mono font-semibold text-blue-600 shrink-0">{{ pullState.percent }}%</span>
                 </div>
                 <div v-if="pullState.active || pullState.percent === 100" class="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
@@ -724,130 +645,97 @@
                     :style="{ width: `${pullState.percent ?? 15}%` }"
                   />
                 </div>
-                <div v-if="pullState.error" class="text-[11px] text-rose-600 bg-rose-50 border border-rose-200/70 rounded-md px-2 py-1">
+                <div v-if="pullState.error" class="text-[11px] text-rose-600">
                   {{ pullState.error }}
                 </div>
               </div>
 
-              <!-- Recommended Quick Pull Chips -->
-              <div class="flex flex-wrap gap-1.5 pt-0.5">
+              <div class="flex flex-wrap gap-1.5">
                 <button
                   v-for="rec in recommendedOllamaModels"
                   :key="rec.id"
                   type="button"
                   :disabled="pullState?.active"
                   @click="handlePullOllama(rec.id)"
-                  class="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-medium bg-white border border-slate-200/90 hover:border-blue-300 hover:text-blue-700 text-slate-600 transition-colors cursor-pointer disabled:opacity-40"
+                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-medium bg-white border border-slate-200/80 hover:border-blue-300 hover:text-blue-700 text-slate-600 transition-colors cursor-pointer disabled:opacity-40"
                   :title="`${rec.description} (${rec.sizeLabel})`"
                 >
                   <span>+ {{ rec.name }}</span>
-                  <span class="text-slate-400 font-mono">{{ rec.sizeLabel }}</span>
                 </button>
               </div>
             </div>
 
             <!-- Empty / Disconnected Guide -->
-            <div v-if="ollamaStatus !== 'connected' && lmStudioStatus !== 'connected'" class="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-4 space-y-3">
-              <div class="text-center space-y-1">
-                <p class="text-xs font-semibold text-slate-800">未检测到本机 Ollama 或 LM Studio</p>
-                <p class="text-[11px] text-slate-500 leading-relaxed">
-                  启动本机服务后点击「重新探测」即可零 Key 对话；不想安装桌面软件？可切换到「浏览器离线」免安装体验。
-                </p>
-              </div>
-
+            <div v-if="ollamaStatus !== 'connected' && lmStudioStatus !== 'connected'" class="px-3 py-6 text-center space-y-2.5">
+              <p class="text-[12.5px] text-slate-500">未检测到本机 Ollama 或 LM Studio</p>
               <div class="flex items-center justify-center gap-2">
                 <button
                   type="button"
                   @click="switchTrack('webllm')"
-                  class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium transition-colors cursor-pointer"
+                  class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[12px] font-medium transition-colors cursor-pointer"
                 >
-                  体验浏览器离线模型
+                  切换离线模型
                 </button>
                 <button
                   type="button"
                   @click="showCorsGuide = !showCorsGuide"
-                  class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 text-xs font-medium transition-colors cursor-pointer"
+                  class="px-3 py-1.5 rounded-xl border border-slate-200/85 hover:bg-slate-50 text-slate-600 text-[12px] font-medium transition-colors cursor-pointer"
                 >
-                  {{ showCorsGuide ? '收起 CORS 指南' : 'CORS 跨域配置' }}
+                  {{ showCorsGuide ? '收起' : 'CORS 配置' }}
                 </button>
               </div>
 
-              <div v-if="showCorsGuide" class="space-y-2 pt-2 border-t border-slate-200/70 text-[11px]">
-                <p class="text-slate-500">浏览器直连 Ollama 时需允许跨域并重启 Ollama：</p>
-                <div class="flex items-center gap-1.5 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
+              <div v-if="showCorsGuide" class="space-y-1.5 pt-2 text-left text-[11px]">
+                <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 rounded-lg px-2.5 py-1.5">
                   <code class="flex-1 font-mono text-[10px] text-slate-700 truncate">{{ winCorsCmd }}</code>
-                  <button type="button" @click="copyText(winCorsCmd)" class="text-[10px] font-semibold text-blue-600 hover:underline shrink-0 cursor-pointer">复制</button>
+                  <button type="button" @click="copyText(winCorsCmd)" class="text-[10.5px] font-medium text-blue-600 hover:underline shrink-0 cursor-pointer">复制</button>
                 </div>
-                <div class="flex items-center gap-1.5 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
+                <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 rounded-lg px-2.5 py-1.5">
                   <code class="flex-1 font-mono text-[10px] text-slate-700 truncate">{{ macCorsCmd }}</code>
-                  <button type="button" @click="copyText(macCorsCmd)" class="text-[10px] font-semibold text-blue-600 hover:underline shrink-0 cursor-pointer">复制</button>
+                  <button type="button" @click="copyText(macCorsCmd)" class="text-[10.5px] font-medium text-blue-600 hover:underline shrink-0 cursor-pointer">复制</button>
                 </div>
               </div>
             </div>
-          </div>
-
-          <div class="px-3.5 py-2 border-t border-slate-100 bg-slate-50 text-[11px] text-zinc-500 flex items-center justify-between">
-            <span>本地对话免 Key · 绘图与语音仍由云端提供</span>
-            <button type="button" @click="handleOpenLocalConfig" class="text-blue-600 hover:underline font-medium cursor-pointer">
-              管理端口
-            </button>
           </div>
         </template>
 
         <!-- ==================== TRACK 3: 浏览器离线 (WebGPU / WebLLM) ==================== -->
         <template v-else>
-          <div class="px-3 py-2.5 border-b border-slate-100 bg-white flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <span class="text-xs font-semibold text-slate-900">WebGPU 浏览器离线模型</span>
-              <span class="px-1.5 py-0.5 text-[10px] font-medium rounded bg-indigo-50 text-indigo-700 border border-indigo-200/70">
-                免安装 · 零 Key
-              </span>
-            </div>
-            <span class="text-[10px] text-slate-400">权重缓存于本机浏览器</span>
-          </div>
-
-          <div class="flex-1 overflow-y-auto p-3 space-y-2 custom-scrollbar min-h-[240px]">
-            <div v-if="!webGpuSupported" class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 leading-relaxed">
-              当前浏览器未检测到 WebGPU 支持。建议使用最新版 Chrome 或 Edge 浏览器体验零安装本地推理，或切换至「本地服务」连接 Ollama / LM Studio。
+          <div class="flex-1 min-h-0 overflow-y-auto p-2 space-y-1 custom-scrollbar">
+            <div v-if="!webGpuSupported" class="p-2.5 rounded-xl bg-amber-50 border border-amber-200/80 text-[12px] text-amber-800 leading-relaxed">
+              当前浏览器不支持 WebGPU，请使用最新版 Chrome / Edge。
             </div>
 
             <div
               v-for="item in webLlmModels"
               :key="item.id"
               @click="handleSelectWebLlm(item.id)"
-              class="w-full p-2.5 rounded-lg border transition-all text-left space-y-2"
+              class="w-full px-2.5 py-2.5 rounded-xl transition-colors text-left space-y-2"
               :class="[
                 !webGpuSupported ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer',
                 activeProvider === 'webllm' && item.id === modelValue
-                  ? 'bg-indigo-50/75 border-indigo-200 text-indigo-950'
-                  : 'bg-white hover:bg-slate-50 border-slate-100 hover:border-slate-200 text-slate-800'
+                  ? 'bg-blue-50/75 text-slate-900'
+                  : 'hover:bg-slate-50 text-slate-800'
               ]"
             >
               <div class="flex items-start gap-2.5">
-                <div
-                  class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-[10px] font-bold border mt-0.5"
-                  :class="activeProvider === 'webllm' && item.id === modelValue ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-indigo-50 text-indigo-700 border-indigo-200/70'"
-                >
-                  {{ item.type === 'reasoning' ? 'R1' : 'GPU' }}
-                </div>
+                <ModelBrandIcon :model-id="item.id" provider="webllm" :size="18" class="shrink-0 mt-0.5" />
 
                 <div class="min-w-0 flex-1">
                   <div class="flex items-center gap-1.5 flex-wrap">
-                    <span class="text-xs font-semibold">{{ item.name }}</span>
-                    <span class="px-1.5 py-0.5 text-[9px] font-mono bg-slate-100 text-slate-600 rounded">{{ item.sizeLabel }}</span>
-                    <span v-if="item.type === 'reasoning'" class="px-1.5 py-0.5 text-[9px] font-medium bg-purple-100 text-purple-800 rounded">思考推理</span>
-                    <span v-if="item.recommended" class="px-1.5 py-0.5 text-[9px] font-medium bg-blue-100 text-blue-800 rounded">推荐</span>
-                    <span v-if="webLlmLoadedId === item.id" class="px-1.5 py-0.5 text-[9px] font-semibold bg-emerald-100 text-emerald-800 rounded">运行中</span>
-                    <span v-else-if="isWebLlmCached(item.id)" class="px-1.5 py-0.5 text-[9px] font-medium bg-slate-200/80 text-slate-700 rounded">已缓存</span>
+                    <span class="text-[13px] font-medium text-slate-900">{{ item.name }}</span>
+                    <span class="text-[11px] font-mono text-slate-400">{{ item.sizeLabel }}</span>
+                    <span v-if="item.type === 'reasoning'" class="px-1.5 py-0 text-[10px] font-medium bg-purple-50 text-purple-600 rounded">思考</span>
+                    <span v-if="webLlmLoadedId === item.id" class="px-1.5 py-0 text-[10px] font-medium bg-emerald-50 text-emerald-700 rounded">运行中</span>
+                    <span v-else-if="isWebLlmCached(item.id)" class="px-1.5 py-0 text-[10px] font-medium bg-slate-100 text-slate-600 rounded">已缓存</span>
                   </div>
-                  <p class="text-[11px] text-slate-500 mt-1 leading-snug">{{ item.description }}</p>
-                  <div class="flex items-center justify-between mt-1">
-                    <span class="text-[10px] font-mono text-slate-400">{{ item.vramLabel }}</span>
+                  <div class="flex items-center justify-between gap-2 mt-0.5">
+                    <p class="text-[11.5px] text-slate-500 truncate">{{ item.description }}</p>
                     <button
                       v-if="isWebLlmCached(item.id) && webLlmLoadingId !== item.id"
                       type="button"
                       @click.stop="emit('delete-webllm-cache', item.id)"
-                      class="text-[10px] text-slate-400 hover:text-rose-600 font-medium cursor-pointer"
+                      class="text-[11px] text-slate-400 hover:text-rose-600 font-medium cursor-pointer shrink-0"
                     >
                       清除缓存
                     </button>
@@ -856,28 +744,23 @@
               </div>
 
               <!-- Loading Progress Bar -->
-              <div v-if="webLlmLoadingId === item.id" class="space-y-1 pt-1">
-                <div class="flex items-center justify-between text-[10px] text-indigo-700">
-                  <span class="truncate pr-2">{{ webLlmLoadText || '正在下载并编译模型...' }}</span>
+              <div v-if="webLlmLoadingId === item.id" class="space-y-1 pl-7">
+                <div class="flex items-center justify-between text-[11px] text-blue-700">
+                  <span class="truncate pr-2">{{ webLlmLoadText || '正在下载并编译模型…' }}</span>
                   <span class="font-mono font-semibold shrink-0">{{ webLlmLoadProgress }}%</span>
                 </div>
-                <div class="w-full h-1.5 rounded-full bg-indigo-100 overflow-hidden">
+                <div class="w-full h-1.5 rounded-full bg-blue-100 overflow-hidden">
                   <div
-                    class="h-full rounded-full bg-indigo-600 transition-all duration-200"
+                    class="h-full rounded-full bg-blue-600 transition-all duration-200"
                     :style="{ width: `${webLlmLoadProgress}%` }"
                   />
                 </div>
               </div>
             </div>
 
-            <div v-if="webLlmLoadError" class="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-[11px] text-rose-700">
+            <div v-if="webLlmLoadError" class="p-2.5 rounded-xl bg-rose-50 border border-rose-200/80 text-[11.5px] text-rose-700">
               {{ webLlmLoadError }}
             </div>
-          </div>
-
-          <div class="px-3.5 py-2 border-t border-slate-100 bg-slate-50 text-[11px] text-zinc-500 flex items-center justify-between">
-            <span>首次选择会自动下载权重，之后可断网复用</span>
-            <span class="text-[10px] font-mono text-slate-400">WebLLM</span>
           </div>
         </template>
       </div>
@@ -886,7 +769,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
+import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue';
 import { ElMessage } from 'element-plus';
 import { useApiStore } from '@/stores/api';
 import ModelBrandIcon from './ModelBrandIcon.vue';
@@ -977,6 +860,26 @@ const activeTab = ref<'pinned' | 'all' | 'featured' | 'reasoning' | 'chat' | 'vi
 const selectorRef = ref<HTMLElement | null>(null);
 const pullModelInput = ref('');
 const showCorsGuide = ref(false);
+const dynamicOpenUp = ref(false);
+const expandedMaxHeight = ref(440);
+
+const updatePopoverPlacement = () => {
+  if (typeof window === 'undefined' || !selectorRef.value) return;
+  const rect = selectorRef.value.getBoundingClientRect();
+  const spaceAbove = Math.max(0, rect.top - 72);
+  const spaceBelow = Math.max(0, window.innerHeight - rect.bottom - 16);
+  const shouldOpenUp = props.openUp
+    ? !(spaceAbove < 280 && spaceBelow > spaceAbove)
+    : (spaceBelow < 380 && spaceAbove > spaceBelow) || (expandedMode.value && spaceAbove > spaceBelow);
+  dynamicOpenUp.value = shouldOpenUp;
+  expandedMaxHeight.value = Math.min(460, Math.max(240, (shouldOpenUp ? spaceAbove : spaceBelow) - 12));
+};
+
+const handleWindowResize = () => {
+  if (isOpen.value) {
+    updatePopoverPlacement();
+  }
+};
 
 const recommendedOllamaModels = RECOMMENDED_OLLAMA_MODELS;
 const winCorsCmd = '[Environment]::SetEnvironmentVariable("OLLAMA_ORIGINS", "*", "User")';
@@ -987,19 +890,17 @@ const pinnedCount = computed(() => apiStore.activePinnedModels.length);
 const filterTabs = computed(() => {
   const base: Array<{ id: 'pinned' | 'all' | 'featured' | 'reasoning' | 'chat' | 'vision' | 'free'; name: string }> = [
     { id: 'all', name: '全部' },
-    { id: 'featured', name: '推荐' },
     { id: 'reasoning', name: '思考' },
-    { id: 'chat', name: '对话' },
     { id: 'vision', name: '视觉' },
     { id: 'free', name: '免费' },
   ];
   if (pinnedCount.value > 0) {
-    return [{ id: 'pinned' as const, name: `常用精选 (${pinnedCount.value})` }, ...base];
+    return [{ id: 'pinned' as const, name: `常用` }, ...base];
   }
   return base;
 });
 
-watch(isOpen, (open) => {
+watch([isOpen, expandedMode], ([open]) => {
   if (!open) {
     expandedMode.value = false;
     return;
@@ -1007,6 +908,7 @@ watch(isOpen, (open) => {
   if (activeTrack.value === 'cloud') {
     activeTab.value = pinnedCount.value > 0 ? 'pinned' : 'all';
   }
+  void nextTick(updatePopoverPlacement);
 });
 
 const openExpandedCloud = () => {
@@ -1039,10 +941,12 @@ const handleClickOutside = (e: MouseEvent) => {
 
 onMounted(() => {
   document.addEventListener('click', handleClickOutside);
+  window.addEventListener('resize', handleWindowResize);
 });
 
 onUnmounted(() => {
   document.removeEventListener('click', handleClickOutside);
+  window.removeEventListener('resize', handleWindowResize);
 });
 
 const activeConfig = computed(() => props.activeProvider === 'cloud' ? getModelConfig(props.modelValue) : undefined);
