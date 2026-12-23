@@ -93,22 +93,24 @@
       </svg>
     </button>
 
-    <!-- Dropdown Popover -->
-    <transition
-      enter-active-class="transition duration-150 ease-out"
-      enter-from-class="transform scale-95 opacity-0"
-      enter-to-class="transform scale-100 opacity-100"
-      leave-active-class="transition duration-100 ease-in"
-      leave-from-class="transform scale-100 opacity-100"
-      leave-to-class="transform scale-95 opacity-0"
-    >
-      <!-- Minimalist Compact Popover (Claude / Cursor shortlist menu) -->
-      <div
-        v-if="isOpen && compact && !expandedMode"
-        class="absolute right-0 w-[252px] max-w-[calc(100vw-1.5rem)] bg-white rounded-[14px] border border-slate-200/85 shadow-[0_12px_32px_-8px_rgba(15,23,42,0.14),0_2px_6px_-1px_rgba(15,23,42,0.05)] p-1.5 z-50 text-slate-800"
-        :class="openUp ? 'bottom-full mb-2 origin-bottom-right' : 'top-full mt-2 origin-top-right'"
+    <!-- Dropdown Popover (teleported to body with fixed viewport clamping) -->
+    <Teleport to="body">
+      <transition
+        enter-active-class="transition duration-150 ease-out"
+        enter-from-class="transform scale-95 opacity-0"
+        enter-to-class="transform scale-100 opacity-100"
+        leave-active-class="transition duration-100 ease-in"
+        leave-from-class="transform scale-100 opacity-100"
+        leave-to-class="transform scale-95 opacity-0"
       >
-        <div class="max-h-[340px] overflow-y-auto custom-scrollbar">
+        <!-- Minimalist Compact Popover (Claude / Cursor shortlist menu) -->
+        <div
+          v-if="isOpen && compact && !expandedMode"
+          ref="popoverRef"
+          :style="popoverStyle"
+          class="bg-white rounded-[14px] border border-slate-200/85 shadow-[0_14px_36px_-10px_rgba(15,23,42,0.16),0_2px_6px_-1px_rgba(15,23,42,0.05)] p-1.5 flex flex-col overflow-hidden text-slate-800"
+        >
+          <div class="flex-1 min-h-0 overflow-y-auto custom-scrollbar">
           <div v-if="loading && allProcessedModels.length === 0" class="py-5 flex items-center justify-center gap-2 text-xs text-slate-400">
             <span class="w-3.5 h-3.5 border-2 border-slate-300 border-t-slate-600 rounded-full animate-spin" />
             <span>正在加载模型...</span>
@@ -262,12 +264,9 @@
       <!-- Full 3-Track Expanded Popover (for !compact or expandedMode) -->
       <div
         v-else-if="isOpen"
-        class="absolute w-[min(calc(100vw-1.5rem),400px)] bg-white rounded-2xl border border-slate-200/85 shadow-[0_18px_44px_-12px_rgba(15,23,42,0.18),0_2px_8px_-2px_rgba(15,23,42,0.05)] z-50 overflow-hidden flex flex-col text-slate-800"
-        :class="[
-          placement === 'right' ? 'right-0' : '-left-10 sm:left-0',
-          dynamicOpenUp ? 'bottom-full mb-2 origin-bottom-right' : 'top-full mt-2 origin-top-right',
-        ]"
-        :style="{ maxHeight: `${expandedMaxHeight}px` }"
+        ref="popoverRef"
+        :style="popoverStyle"
+        class="bg-white rounded-2xl border border-slate-200/85 shadow-[0_18px_44px_-12px_rgba(15,23,42,0.18),0_2px_8px_-2px_rgba(15,23,42,0.05)] overflow-hidden flex flex-col text-slate-800"
       >
         <!-- Unified Single-Row Header: Back Icon + 3-Track Segmented Switcher -->
         <div class="px-2.5 py-2 border-b border-slate-100 bg-[#f8fafc] flex items-center gap-1.5 shrink-0 select-none">
@@ -764,7 +763,8 @@
           </div>
         </template>
       </div>
-    </transition>
+      </transition>
+    </Teleport>
   </div>
 </template>
 
@@ -858,21 +858,50 @@ const activeTrack = ref<'cloud' | 'local' | 'webllm'>('cloud');
 const searchQuery = ref('');
 const activeTab = ref<'pinned' | 'all' | 'featured' | 'reasoning' | 'chat' | 'vision' | 'free'>('all');
 const selectorRef = ref<HTMLElement | null>(null);
+const popoverRef = ref<HTMLElement | null>(null);
 const pullModelInput = ref('');
 const showCorsGuide = ref(false);
-const dynamicOpenUp = ref(false);
-const expandedMaxHeight = ref(440);
+const popoverStyle = ref<Record<string, string>>({});
 
 const updatePopoverPlacement = () => {
   if (typeof window === 'undefined' || !selectorRef.value) return;
   const rect = selectorRef.value.getBoundingClientRect();
-  const spaceAbove = Math.max(0, rect.top - 72);
-  const spaceBelow = Math.max(0, window.innerHeight - rect.bottom - 16);
+  const topInset = 124; // 64px global navbar + 52px chat header + 8px gap
+  const bottomInset = 16;
+  const spaceAbove = Math.max(0, rect.top - topInset);
+  const spaceBelow = Math.max(0, window.innerHeight - rect.bottom - bottomInset);
+  const isCompactList = props.compact && !expandedMode.value;
+  const desiredMax = isCompactList ? 310 : 360;
+  const panelWidth = Math.min(window.innerWidth - 24, isCompactList ? 252 : 392);
+
   const shouldOpenUp = props.openUp
-    ? !(spaceAbove < 280 && spaceBelow > spaceAbove)
-    : (spaceBelow < 380 && spaceAbove > spaceBelow) || (expandedMode.value && spaceAbove > spaceBelow);
-  dynamicOpenUp.value = shouldOpenUp;
-  expandedMaxHeight.value = Math.min(460, Math.max(240, (shouldOpenUp ? spaceAbove : spaceBelow) - 12));
+    ? !(spaceAbove < 220 && spaceBelow > spaceAbove)
+    : spaceBelow >= desiredMax
+      ? false
+      : spaceAbove > spaceBelow;
+
+  const rawLeft = props.placement === 'right' || props.compact
+    ? rect.right - panelWidth
+    : rect.left;
+  const clampedLeft = Math.round(Math.max(12, Math.min(window.innerWidth - panelWidth - 12, rawLeft)));
+  const maxHeight = Math.floor(Math.min(desiredMax, Math.max(200, (shouldOpenUp ? spaceAbove : spaceBelow) - 8)));
+
+  popoverStyle.value = {
+    position: 'fixed',
+    left: `${clampedLeft}px`,
+    width: `${Math.round(panelWidth)}px`,
+    maxHeight: `${maxHeight}px`,
+    zIndex: '70',
+    ...(shouldOpenUp
+      ? {
+          bottom: `${Math.round(window.innerHeight - rect.top + 8)}px`,
+          transformOrigin: props.placement === 'right' || props.compact ? 'bottom right' : 'bottom left',
+        }
+      : {
+          top: `${Math.round(rect.bottom + 8)}px`,
+          transformOrigin: props.placement === 'right' || props.compact ? 'top right' : 'top left',
+        }),
+  };
 };
 
 const handleWindowResize = () => {
@@ -934,19 +963,23 @@ const switchTrack = (track: 'cloud' | 'local' | 'webllm') => {
 };
 
 const handleClickOutside = (e: MouseEvent) => {
-  if (selectorRef.value && !selectorRef.value.contains(e.target as Node)) {
-    isOpen.value = false;
+  const target = e.target as Node;
+  if (selectorRef.value?.contains(target) || popoverRef.value?.contains(target)) {
+    return;
   }
+  isOpen.value = false;
 };
 
 onMounted(() => {
   document.addEventListener('click', handleClickOutside);
   window.addEventListener('resize', handleWindowResize);
+  window.addEventListener('scroll', handleWindowResize, true);
 });
 
 onUnmounted(() => {
   document.removeEventListener('click', handleClickOutside);
   window.removeEventListener('resize', handleWindowResize);
+  window.removeEventListener('scroll', handleWindowResize, true);
 });
 
 const activeConfig = computed(() => props.activeProvider === 'cloud' ? getModelConfig(props.modelValue) : undefined);
