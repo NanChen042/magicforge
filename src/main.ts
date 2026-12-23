@@ -1,6 +1,6 @@
 import './assets/main.css'
 import './styles/deepseek.css'
-import 'highlight.js/styles/github-dark.css'
+import 'highlight.js/styles/github.css'
 import 'element-plus/es/components/base/style/css'
 import 'element-plus/es/components/message/style/css'
 import 'element-plus/es/components/message-box/style/css'

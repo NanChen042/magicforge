@@ -11,13 +11,16 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
+    AgentProgress: typeof import('./src/components/ui/AgentProgress.vue')['default']
     AgentVisualizer: typeof import('./src/components/ui/AgentVisualizer.vue')['default']
     AIImageGenerator: typeof import('./src/components/AIImageGenerator.vue')['default']
     AnimateIcon: typeof import('./src/components/ui/AnimateIcon.vue')['default']
     ApiConfigModal: typeof import('./src/components/common/ApiConfigModal.vue')['default']
     ApiErrorBanner: typeof import('./src/components/common/ApiErrorBanner.vue')['default']
     CapabilitiesMatrix: typeof import('./src/components/home/CapabilitiesMatrix.vue')['default']
+    ChatImageGallery: typeof import('./src/components/deepseek/chat/ChatImageGallery.vue')['default']
     ChatPanel: typeof import('./src/components/deepseek/ChatPanel.vue')['default']
+    ChatToolCalls: typeof import('./src/components/deepseek/chat/ChatToolCalls.vue')['default']
     ConfigPanel: typeof import('./src/components/deepseek/ConfigPanel.vue')['default']
     DeepseekDemo: typeof import('./src/components/DeepseekDemo.vue')['default']
     DiffusionLoader: typeof import('./src/components/image-generator/DiffusionLoader.vue')['default']
@@ -47,6 +50,7 @@ declare module 'vue' {
     LiquidGlass: typeof import('./src/components/ui/LiquidGlass.vue')['default']
     MainFooter: typeof import('./src/components/home/MainFooter.vue')['default']
     MessageItem: typeof import('./src/components/deepseek/chat/MessageItem.vue')['default']
+    ModelBrandIcon: typeof import('./src/components/deepseek/ModelBrandIcon.vue')['default']
     ModelSelector: typeof import('./src/components/deepseek/ModelSelector.vue')['default']
     ParticleAgent: typeof import('./src/components/ui/ParticleAgent.vue')['default']
     ParticleTitle: typeof import('./src/components/ui/ParticleTitle.vue')['default']
@@ -57,6 +61,7 @@ declare module 'vue' {
     ScenarioBackgroundCG: typeof import('./src/components/game/ScenarioBackgroundCG.vue')['default']
     SessionSidebar: typeof import('./src/components/deepseek/SessionSidebar.vue')['default']
     ShaderArt: typeof import('./src/components/ui/ShaderArt.vue')['default']
+    SourcePopover: typeof import('./src/components/deepseek/chat/SourcePopover.vue')['default']
     StickerSwapWordmark: typeof import('./src/components/ui/StickerSwapWordmark.vue')['default']
     TransformModal: typeof import('./src/components/deepseek/modals/TransformModal.vue')['default']
     ValueShowcase: typeof import('./src/components/home/ValueShowcase.vue')['default']

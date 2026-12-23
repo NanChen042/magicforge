@@ -1,4 +1,7 @@
 import type { WorkflowGraph } from '@/core/workflow/types';
+import type { DocumentAttachmentMeta } from '@/utils/documentParser';
+import type { GeneratedDocumentArtifact } from '@/utils/documentGenerator';
+import type { ToolCallTrace, WebSourceItem } from '@/core/ai/tools';
 
 export interface ProjectRecord {
   id: string;
@@ -12,6 +15,11 @@ export interface ThreadMessageRecord {
   role: string;
   content: string;
   images?: string[];
+  documents?: DocumentAttachmentMeta[];
+  documentContext?: string;
+  toolCalls?: ToolCallTrace[];
+  webSources?: WebSourceItem[];
+  generatedDocuments?: GeneratedDocumentArtifact[];
   reasoning?: string;
   generatedImage?: {
     url: string;
@@ -20,6 +28,13 @@ export interface ThreadMessageRecord {
     seed: number | null;
     imageSize?: string;
   };
+  generatedImages?: Array<{
+    url: string;
+    prompt: string;
+    model?: string;
+    seed: number | null;
+    imageSize?: string;
+  }>;
   isGeneratingImage?: boolean;
   usage?: {
     prompt_tokens: number;

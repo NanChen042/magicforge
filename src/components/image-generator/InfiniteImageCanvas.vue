@@ -231,7 +231,14 @@
           class="w-full overflow-hidden rounded-b-lg"
           :style="{ height: `${pendingTarget.height}px` }"
         >
-          <DiffusionLoader :progress="progress" :estimated-time="estimatedTime" compact />
+          <DiffusionLoader
+            :prompt="pendingPrompt"
+            :resolution="pendingResolution"
+            :progress="progress"
+            :estimated-time="estimatedTime"
+            compact
+            :show-meta="false"
+          />
         </div>
       </div>
     </div>
@@ -417,6 +424,8 @@ const props = defineProps<{
   progress: number;
   estimatedTime: number;
   pendingTarget?: PendingTarget | null;
+  pendingPrompt?: string;
+  pendingResolution?: string;
 }>();
 
 const emit = defineEmits<{

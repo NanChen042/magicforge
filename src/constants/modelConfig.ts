@@ -350,8 +350,8 @@ export const MODEL_CONFIGS: ModelConfig[] = [
  */
 export function isChatOrLLMModel(modelId: string): boolean {
   if (!modelId) return false;
-  // 排除 embedding, rerank, image/diffusion, tts/asr, ocr, audio 等
-  const excludePattern = /(bge|embedding|embed|rerank|reranker|bce|kolors|flux|diffusion|wanx|ernie-image|cosyvoice|whisper|sensevoice|ocr|clip|speech)/i;
+  // 排除 embedding, rerank, image/diffusion, tts/asr, ocr, audio, video 等非对话模型
+  const excludePattern = /(bge|embedding|embed|rerank|reranker|bce|kolors|flux|diffusion|wanx|z-image|playground|-image\b|image-edit|cosyvoice|whisper|sensevoice|telespeech|tts|ttsd|asr|audio|speech|ocr|clip|i2v|t2v|video)/i;
   return !excludePattern.test(modelId);
 }
 
@@ -506,10 +506,24 @@ export function getModelCapabilities(modelId: string, provider: ChatProvider = '
 }
 
 /**
+ * 判断模型是否为支持动态开关思考的混合推理模型（可通过 enable_thinking: true/false 控制，无需切换模型）
+ */
+export function isHybridThinkingModel(modelId: string): boolean {
+  if (!modelId) return false;
+  const lower = modelId.toLowerCase();
+  // 专用始终思考模型（如 DeepSeek-R1 / QwQ / o1 / o3 / -Thinking）不支持关闭思考
+  if (/(deepseek-r1|(^|\/|-)r1(-|$)|qwq|reasoner|-thinking\b|(^|\/)o[134](-|$))/i.test(lower)) {
+    return false;
+  }
+  return /(qwen3|deepseek-v3\.[1-9]|glm-4\.[5-9]|glm-5|seed-oss|hunyuan-a13b|kimi-k2)/i.test(lower);
+}
+
+/**
  * 判断模型是否支持思考过程
  */
 export function isReasoningModel(modelId: string): boolean {
   if (!modelId) return false;
+  if (isHybridThinkingModel(modelId)) return true;
   const config = getModelConfig(modelId);
   if (config) return config.type === 'reasoning';
   const lower = modelId.toLowerCase();

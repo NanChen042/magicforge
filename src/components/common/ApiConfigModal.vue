@@ -173,6 +173,9 @@
                 {{ showKey ? '隐藏' : '显示' }}
               </button>
             </div>
+            <p v-if="keyPrefixWarning" class="text-[11px] text-amber-600 leading-relaxed">
+              {{ keyPrefixWarning }}
+            </p>
           </div>
 
           <!-- API Base URL -->
@@ -218,6 +221,50 @@
           </select>
         </div>
 
+        <!-- Optional Web Search (Tavily) Key -->
+        <div class="rounded-xl border border-slate-200/75 bg-white px-3.5 py-2.5 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label for="tavily-api-key" class="text-xs font-medium text-slate-800">
+              联网搜索（Tavily Key · 可选）
+            </label>
+            <a
+              href="https://app.tavily.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-[11px] text-blue-600 hover:text-blue-700 font-medium shrink-0"
+            >
+              获取免费 Key ↗
+            </a>
+          </div>
+          <input
+            id="tavily-api-key"
+            v-model="draftTavilyKey"
+            :type="showKey ? 'text' : 'password'"
+            autocomplete="off"
+            placeholder="tvly-..."
+            class="w-full rounded-lg border border-slate-200/90 bg-slate-50/70 px-3 py-1.5 text-xs font-mono text-slate-900 placeholder-slate-400 outline-none transition-all focus:bg-white focus:border-blue-600 focus:ring-3 focus:ring-blue-600/10"
+          />
+          <p class="text-[11px] text-slate-400 leading-snug">
+            留空默认尝试内置免费维基知识检索；填入 Tavily Key（每月免费 1000 次）可升级全网实时搜索与配图
+          </p>
+        </div>
+
+        <!-- Remember Keys Locally Toggle -->
+        <div class="rounded-xl border border-slate-200/75 bg-white px-3.5 py-2.5 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-xs font-medium text-slate-800">在本机浏览器记住 API 密钥</div>
+            <div class="text-[11px] text-slate-400 leading-snug mt-0.5">
+              开启后刷新页面或更新代码后无需重填（仅存当前浏览器 localStorage，绝不上传服务端）；关闭则仅暂存内存
+            </div>
+          </div>
+          <el-switch
+            v-model="draftRememberKeys"
+            active-color="#2563eb"
+            style="--el-switch-on-color: #2563eb;"
+            class="shrink-0"
+          />
+        </div>
+
         <!-- Test Result Banner -->
         <div
           v-if="testStatus !== 'idle'"
@@ -237,7 +284,9 @@
             <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
           </svg>
           <span>
-            所有厂商密钥仅保存在当前浏览器会话内存中，绝不写入 LocalStorage；接口地址与常用置顶模型保存在本地。
+            {{ draftRememberKeys
+              ? '已开启本机记住密钥：厂商密钥仅保存在当前浏览器 localStorage，绝不上传任何第三方服务器（后续接入云同步也不会上传密钥）。'
+              : '当前为会话内存模式：所有厂商密钥仅保存在本次页面内存中，刷新或关闭页面后自动清除。' }}
           </span>
         </div>
       </template>
@@ -590,6 +639,8 @@ const draftProviders = reactive<Record<CloudProviderId, { baseUrl: string; apiKe
 
 const draftOllamaUrl = ref('http://localhost:11434')
 const draftLmStudioUrl = ref('http://localhost:1234')
+const draftTavilyKey = ref('')
+const draftRememberKeys = ref(true)
 const showKey = ref(false)
 const showCorsHelp = ref(false)
 const testStatus = ref<'idle' | 'testing' | 'success' | 'error'>('idle')
@@ -605,6 +656,15 @@ const macCorsCmd = 'launchctl setenv OLLAMA_ORIGINS "*"'
 const editingPreset = computed<CloudProviderPreset | undefined>(() =>
   CLOUD_PROVIDER_PRESETS.find((p) => p.id === selectedProviderId.value),
 )
+
+const keyPrefixWarning = computed(() => {
+  if (!['siliconflow', 'deepseek', 'openrouter'].includes(selectedProviderId.value)) {
+    return ''
+  }
+  const key = (draftProviders[selectedProviderId.value]?.apiKey || '').trim()
+  if (key.length < 3 || key.startsWith('sk-')) return ''
+  return `提示：${editingPreset.value?.name || selectedProviderId.value} 的 API Key 通常以 sk- 开头，请检查是否误输入为 pk- 或复制不完整。`
+})
 
 const configuredCount = computed(() =>
   (['siliconflow', 'deepseek', 'openrouter', 'custom'] as CloudProviderId[]).filter((id) =>
@@ -678,6 +738,8 @@ watch(
       }
       draftOllamaUrl.value = apiStore.ollamaUrl || 'http://localhost:11434'
       draftLmStudioUrl.value = apiStore.lmStudioUrl || 'http://localhost:1234'
+      draftTavilyKey.value = apiStore.tavilyApiKey || ''
+      draftRememberKeys.value = apiStore.rememberKeysLocally
       showKey.value = false
       testStatus.value = 'idle'
       testMessage.value = ''
@@ -748,6 +810,8 @@ const copyCmd = async (cmd: string) => {
 }
 
 const handleSave = () => {
+  apiStore.setRememberKeysLocally(draftRememberKeys.value)
+  apiStore.setTavilyApiKey(draftTavilyKey.value)
   for (const id of ['siliconflow', 'deepseek', 'openrouter', 'custom'] as CloudProviderId[]) {
     apiStore.setCloudProviderConfig(id, {
       baseUrl: draftProviders[id].baseUrl,

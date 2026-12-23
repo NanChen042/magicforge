@@ -20,6 +20,9 @@ export interface CloudProviderConfig {
 export type SettingsModalTab = 'cloud' | 'models' | 'local'
 
 const CLOUD_PROVIDERS_KEY = 'magicforge_cloud_providers_v1'
+const REMEMBER_KEYS_KEY = 'magicforge_remember_keys_v1'
+const CLOUD_KEYS_LOCAL_KEY = 'magicforge_cloud_keys_local_v1'
+const TAVILY_KEY_LOCAL_KEY = 'magicforge_tavily_key_local_v1'
 const ACTIVE_CLOUD_PROVIDER_KEY = 'magicforge_active_cloud_provider'
 const MEDIA_CLOUD_PROVIDER_KEY = 'magicforge_media_cloud_provider'
 const PINNED_MODELS_KEY = 'magicforge_pinned_models_v1'
@@ -45,11 +48,36 @@ function safeParseJson<T>(raw: string | null, fallback: T): T {
   }
 }
 
+const initialRememberKeys = localStorage.getItem(REMEMBER_KEYS_KEY) !== '0'
+
+function persistCloudProviderKeys(
+  providers: Record<CloudProviderId, CloudProviderConfig>,
+  remember: boolean,
+) {
+  if (!remember) {
+    localStorage.removeItem(CLOUD_KEYS_LOCAL_KEY)
+    return
+  }
+  const keys: Record<CloudProviderId, string> = {
+    siliconflow: providers.siliconflow.apiKey,
+    deepseek: providers.deepseek.apiKey,
+    openrouter: providers.openrouter.apiKey,
+    custom: providers.custom.apiKey,
+  }
+  localStorage.setItem(CLOUD_KEYS_LOCAL_KEY, JSON.stringify(keys))
+}
+
 function createInitialCloudProviders(): Record<CloudProviderId, CloudProviderConfig> {
   const savedUrls = safeParseJson<Partial<Record<CloudProviderId, string>>>(
     localStorage.getItem(CLOUD_PROVIDERS_KEY),
     {},
   )
+  const savedKeys = initialRememberKeys
+    ? safeParseJson<Partial<Record<CloudProviderId, string>>>(
+        localStorage.getItem(CLOUD_KEYS_LOCAL_KEY),
+        {},
+      )
+    : {}
   const legacyUrl = localStorage.getItem('apiUrl') || import.meta.env.VITE_DEEPSEEK_BASE_URL || ''
   const legacyProviderId = legacyUrl ? inferCloudProviderIdByUrl(legacyUrl) : 'siliconflow'
 
@@ -64,6 +92,9 @@ function createInitialCloudProviders(): Record<CloudProviderId, CloudProviderCon
     if (typeof savedUrls[id] === 'string' && savedUrls[id]?.trim()) {
       result[id].baseUrl = normalizeBaseUrl(savedUrls[id]!)
     }
+    if (typeof savedKeys[id] === 'string' && savedKeys[id]?.trim()) {
+      result[id].apiKey = savedKeys[id]!.trim()
+    }
   }
 
   // Migrate legacy single apiUrl into the matched cloud provider if not already persisted.
@@ -71,9 +102,9 @@ function createInitialCloudProviders(): Record<CloudProviderId, CloudProviderCon
     result[legacyProviderId].baseUrl = normalizeBaseUrl(legacyUrl, result[legacyProviderId].baseUrl)
   }
 
-  // Load build-time env key into memory only (never persisted to localStorage).
+  // Load build-time env key only when the provider has no locally saved key.
   const envKey = import.meta.env.VITE_DEEPSEEK_API_KEY || ''
-  if (envKey) {
+  if (envKey && !result[legacyProviderId].apiKey) {
     result[legacyProviderId].apiKey = envKey
   }
 
@@ -162,7 +193,9 @@ export const useApiStore = defineStore('api', {
     apiKey: initialApiKey,
     modelName: initialModelName,
     activeProvider: initialProvider as ChatProvider,
-    // Layer 1: Independent per-provider cloud configs (keys remain strictly in memory)
+    // Layer 1: Independent per-provider cloud configs (persisted locally only when rememberKeysLocally is enabled)
+    rememberKeysLocally: initialRememberKeys,
+    tavilyApiKey: initialRememberKeys ? (localStorage.getItem(TAVILY_KEY_LOCAL_KEY) || '') : '',
     cloudProviders: initialCloudProviders,
     activeCloudProviderId: initialActiveCloudId as CloudProviderId,
     mediaCloudProviderId: initialMediaCloudId as CloudProviderId,
@@ -226,11 +259,32 @@ export const useApiStore = defineStore('api', {
         persistCloudProviderUrls(this.cloudProviders)
       }
       if (patch.apiKey !== undefined) {
-        // Never persist API keys to localStorage.
         target.apiKey = patch.apiKey.trim()
+        persistCloudProviderKeys(this.cloudProviders, this.rememberKeysLocally)
       }
       if (providerId === this.activeCloudProviderId) {
         this.syncActiveCloudFields()
+      }
+    },
+
+    setRememberKeysLocally(remember: boolean) {
+      this.rememberKeysLocally = remember
+      localStorage.setItem(REMEMBER_KEYS_KEY, remember ? '1' : '0')
+      persistCloudProviderKeys(this.cloudProviders, remember)
+      if (!remember) {
+        localStorage.removeItem(TAVILY_KEY_LOCAL_KEY)
+      } else if (this.tavilyApiKey.trim()) {
+        localStorage.setItem(TAVILY_KEY_LOCAL_KEY, this.tavilyApiKey.trim())
+      }
+    },
+
+    setTavilyApiKey(key: string) {
+      const cleaned = (key || '').trim()
+      this.tavilyApiKey = cleaned
+      if (this.rememberKeysLocally && cleaned) {
+        localStorage.setItem(TAVILY_KEY_LOCAL_KEY, cleaned)
+      } else {
+        localStorage.removeItem(TAVILY_KEY_LOCAL_KEY)
       }
     },
 

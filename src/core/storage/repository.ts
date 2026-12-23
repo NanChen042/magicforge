@@ -1,4 +1,14 @@
 import { magicForgeDb, DEFAULT_CANVAS_ID, DEFAULT_PROJECT_ID } from './db';
+import {
+  cloudClearThreads,
+  cloudDeleteAsset,
+  cloudDeleteThread,
+  cloudDeleteWorkflow,
+  cloudUpsertAsset,
+  cloudUpsertWorkflow,
+  queueCloudCanvasUpsert,
+  queueCloudThreadUpsert,
+} from './cloudSync';
 import type {
   AssetKind,
   AssetRecord,
@@ -27,9 +37,35 @@ export function sanitizeMessagesForPersistence(messages: ThreadMessageRecord[]):
       content: m.content,
     };
     if (m.reasoning) clean.reasoning = m.reasoning;
+    if (m.documents && m.documents.length > 0) {
+      clean.documents = m.documents.map((doc) => ({ ...doc }));
+    }
+    if (m.documentContext) clean.documentContext = m.documentContext;
+    if (m.toolCalls && m.toolCalls.length > 0) {
+      const finalizedCalls = m.toolCalls
+        .filter((call) => call.status !== 'running')
+        .map((call) => ({ ...call }));
+      if (finalizedCalls.length > 0) {
+        clean.toolCalls = finalizedCalls;
+      }
+    }
+    if (m.webSources && m.webSources.length > 0) {
+      clean.webSources = m.webSources.map((src) => ({ ...src }));
+    }
+    if (m.generatedDocuments && m.generatedDocuments.length > 0) {
+      clean.generatedDocuments = m.generatedDocuments.map((doc) => ({ ...doc }));
+    }
     if (m.usage) clean.usage = { ...m.usage };
     if (m.generatedImage && m.generatedImage.url && !m.generatedImage.url.startsWith('blob:')) {
       clean.generatedImage = { ...m.generatedImage };
+    }
+    if (m.generatedImages && m.generatedImages.length > 0) {
+      const persistedImages = m.generatedImages
+        .filter((img) => img && img.url && !img.url.startsWith('blob:'))
+        .map((img) => ({ ...img }));
+      if (persistedImages.length > 0) {
+        clean.generatedImages = persistedImages;
+      }
     }
     return clean;
   });
@@ -120,21 +156,29 @@ class DexieStorageAdapter implements StorageAdapter {
   async listThreads(projectId = DEFAULT_PROJECT_ID): Promise<ThreadRecord[]> {
     await this.ensureMigrated();
     const list = await magicForgeDb.threads.where('projectId').equals(projectId).toArray();
-    return list.sort((a, b) => b.updatedAt - a.updatedAt);
+    return list
+      .map((t) => ({
+        ...t,
+        messages: sanitizeMessagesForPersistence(Array.isArray(t.messages) ? t.messages : []),
+      }))
+      .sort((a, b) => b.updatedAt - a.updatedAt);
   }
 
   async saveThread(thread: ThreadRecord): Promise<void> {
     await this.ensureMigrated();
-    await magicForgeDb.threads.put({
+    const record: ThreadRecord = {
       ...thread,
       projectId: thread.projectId || DEFAULT_PROJECT_ID,
       messages: sanitizeMessagesForPersistence(thread.messages),
-    });
+    };
+    await magicForgeDb.threads.put(record);
+    queueCloudThreadUpsert(record, sanitizeMessagesForPersistence);
   }
 
   async deleteThread(id: string): Promise<void> {
     await this.ensureMigrated();
     await magicForgeDb.threads.delete(id);
+    cloudDeleteThread(id);
   }
 
   async clearThreads(projectId = DEFAULT_PROJECT_ID): Promise<void> {
@@ -144,6 +188,7 @@ class DexieStorageAdapter implements StorageAdapter {
       localStorage.removeItem(LEGACY_SESSIONS_KEY);
       localStorage.removeItem(ACTIVE_THREAD_KEY);
     }
+    cloudClearThreads(projectId);
   }
 
   getActiveThreadId(): string {
@@ -176,6 +221,7 @@ class DexieStorageAdapter implements StorageAdapter {
       updatedAt: Date.now(),
     };
     await magicForgeDb.canvases.put(record);
+    queueCloudCanvasUpsert(record);
   }
 
   async appendCanvasNode(node: CanvasNodeRecord, canvasId = DEFAULT_CANVAS_ID): Promise<CanvasNodeRecord[]> {
@@ -195,10 +241,12 @@ class DexieStorageAdapter implements StorageAdapter {
   async saveAsset(asset: AssetRecord): Promise<void> {
     await this.ensureMigrated();
     if (asset.url && asset.url.startsWith('blob:')) return;
-    await magicForgeDb.assets.put({
+    const record: AssetRecord = {
       ...asset,
       projectId: asset.projectId || DEFAULT_PROJECT_ID,
-    });
+    };
+    await magicForgeDb.assets.put(record);
+    cloudUpsertAsset(record);
   }
 
   async listAssets(kind?: AssetKind, projectId = DEFAULT_PROJECT_ID): Promise<AssetRecord[]> {
@@ -211,6 +259,7 @@ class DexieStorageAdapter implements StorageAdapter {
   async deleteAsset(id: string): Promise<void> {
     await this.ensureMigrated();
     await magicForgeDb.assets.delete(id);
+    cloudDeleteAsset(id);
   }
 
   async listWorkflows(projectId = DEFAULT_PROJECT_ID): Promise<WorkflowRecord[]> {
@@ -221,16 +270,19 @@ class DexieStorageAdapter implements StorageAdapter {
 
   async saveWorkflow(workflow: WorkflowRecord): Promise<void> {
     await this.ensureMigrated();
-    await magicForgeDb.workflows.put({
+    const record: WorkflowRecord = {
       ...workflow,
       projectId: workflow.projectId || DEFAULT_PROJECT_ID,
       updatedAt: workflow.updatedAt || Date.now(),
-    });
+    };
+    await magicForgeDb.workflows.put(record);
+    cloudUpsertWorkflow(record);
   }
 
   async deleteWorkflow(id: string): Promise<void> {
     await this.ensureMigrated();
     await magicForgeDb.workflows.delete(id);
+    cloudDeleteWorkflow(id);
   }
 
   async exportWorkspaceJson(): Promise<MagicForgeWorkspaceBundle> {

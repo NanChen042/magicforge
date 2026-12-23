@@ -3,7 +3,7 @@ import { ElMessage } from "element-plus";
 import { imageService, ImageSize, type ImageGenerationResponse } from "../services/imageService";
 import { errorMessageMap } from "../constants/imageGeneratorConfig";
 import { useApiStore } from "@/stores/api";
-import { isImageModel, type SiliconFlowModel } from "@/services/siliconFlowClient";
+import { DEFAULT_FREE_IMAGE_MODEL, isImageModel, pickPreferredImageModel, type SiliconFlowModel } from "@/services/siliconFlowClient";
 import { aiGateway } from "@/core/ai/gateway";
 
 export interface FormData {
@@ -46,8 +46,16 @@ export function useImageGenerator() {
     try {
       const models = await aiGateway.listCloudModels({ apiUrl: apiStore.mediaApiUrl, apiKey: apiStore.mediaApiKey });
       imageModels.value = models.filter((model) => isImageModel(model.id));
+      let preferred = pickPreferredImageModel(imageModels.value);
+      if (!preferred && apiStore.mediaApiUrl.toLowerCase().includes('siliconflow')) {
+        preferred = DEFAULT_FREE_IMAGE_MODEL;
+        imageModels.value = [
+          { id: DEFAULT_FREE_IMAGE_MODEL, name: 'Kolors (免费)' },
+          ...imageModels.value,
+        ];
+      }
       if (!imageModels.value.some((model) => model.id === formData.model)) {
-        formData.model = imageModels.value[0]?.id || '';
+        formData.model = preferred;
       }
       modelLoadError.value = imageModels.value.length ? '' : '当前 API Key 没有可用的图像模型';
     } catch (error) {

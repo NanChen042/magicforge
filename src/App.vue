@@ -69,7 +69,7 @@
                   ? (headerHasWhiteBg ? 'nav-pill-active-flat' : 'nav-pill-active')
                   : 'nav-pill-idle'"
               >
-                <span>互动体验</span>
+                <span>实验室</span>
                 <svg
                   class="w-3.5 h-3.5 transition-transform duration-200 text-slate-400"
                   :class="{ 'rotate-180 text-slate-700': experienceMenuOpen, 'text-blue-500': isExperienceActive }"
@@ -161,6 +161,176 @@
                 :class="apiStore.apiKey ? 'bg-emerald-500' : 'bg-slate-400'"
                 aria-hidden="true"
               />
+            </button>
+
+            <!-- GitHub 账号登录与云端同步（API Key 始终仅留本地） -->
+            <div v-if="authStore.isAuthenticated" class="relative ml-1.5" @click.stop>
+              <button
+                type="button"
+                @click="accountMenuOpen = !accountMenuOpen"
+                class="relative w-8 h-8 rounded-full p-0 ring-1 ring-slate-200/90 hover:ring-slate-300 bg-white transition-all cursor-pointer flex items-center justify-center"
+                :title="`${authStore.displayName}（点击管理云同步）`"
+                aria-label="打开账号与云同步菜单"
+              >
+                <img
+                  v-if="authStore.avatarUrl && !avatarLoadError"
+                  :src="authStore.avatarUrl"
+                  :alt="authStore.displayName"
+                  class="w-full h-full rounded-full object-cover"
+                  @error="avatarLoadError = true"
+                />
+                <span
+                  v-else
+                  class="w-full h-full rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-white text-[12px] font-semibold flex items-center justify-center select-none"
+                >
+                  {{ authStore.displayName.slice(0, 1).toUpperCase() }}
+                </span>
+                <span
+                  class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full ring-2 ring-white"
+                  :class="authStore.isSyncing ? 'bg-blue-500 animate-pulse' : 'bg-emerald-500'"
+                  :title="authStore.isSyncing ? '正在同步' : '已连接云同步'"
+                />
+              </button>
+
+              <Transition
+                enter-active-class="transition duration-150 ease-out"
+                enter-from-class="opacity-0 -translate-y-1 scale-95"
+                enter-to-class="opacity-100 translate-y-0 scale-100"
+                leave-active-class="transition duration-100 ease-in"
+                leave-from-class="opacity-100 translate-y-0 scale-100"
+                leave-to-class="opacity-0 -translate-y-1 scale-95"
+              >
+                <div
+                  v-if="accountMenuOpen"
+                  class="absolute right-0 top-full mt-2 w-64 rounded-2xl border border-slate-200/85 bg-white shadow-[0_18px_42px_-12px_rgba(15,23,42,0.18),0_2px_8px_-2px_rgba(15,23,42,0.06)] p-1.5 z-50"
+                >
+                  <!-- User Header -->
+                  <div class="flex items-center gap-2.5 px-2.5 py-2.5">
+                    <div class="w-9 h-9 rounded-full ring-1 ring-slate-200/80 shrink-0 overflow-hidden bg-slate-100 flex items-center justify-center">
+                      <img
+                        v-if="authStore.avatarUrl && !avatarLoadError"
+                        :src="authStore.avatarUrl"
+                        :alt="authStore.displayName"
+                        class="w-full h-full object-cover"
+                        @error="avatarLoadError = true"
+                      />
+                      <span
+                        v-else
+                        class="w-full h-full bg-gradient-to-br from-blue-600 to-indigo-600 text-white text-[13px] font-semibold flex items-center justify-center select-none"
+                      >
+                        {{ authStore.displayName.slice(0, 1).toUpperCase() }}
+                      </span>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <div class="text-[13.5px] font-semibold text-slate-900 truncate leading-tight">
+                        {{ authStore.displayName }}
+                      </div>
+                      <div class="text-[11.5px] text-slate-400 truncate mt-0.5">
+                        {{ authStore.user?.email || 'GitHub 账号' }}
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Compact Sync Status Pill -->
+                  <div class="mx-1.5 mb-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-100/90 flex items-center justify-between gap-2 text-[11px]">
+                    <span class="inline-flex items-center gap-1.5 text-slate-600 font-medium min-w-0">
+                      <span
+                        class="w-1.5 h-1.5 rounded-full shrink-0"
+                        :class="authStore.isSyncing ? 'bg-blue-500 animate-pulse' : 'bg-emerald-500'"
+                      />
+                      <span class="truncate">{{ authStore.isSyncing ? '正在同步…' : '已云端同步' }}</span>
+                    </span>
+                    <span class="text-slate-400 shrink-0">Key 仅留本地</span>
+                  </div>
+
+                  <!-- Action Rows -->
+                  <div class="flex flex-col gap-0.5">
+                    <button
+                      type="button"
+                      :disabled="authStore.isSyncing"
+                      @click="authStore.syncNow(false); accountMenuOpen = false"
+                      class="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-[12.5px] font-medium text-slate-700 hover:bg-slate-100/90 disabled:opacity-50 transition-colors cursor-pointer"
+                    >
+                      <span class="inline-flex items-center gap-2 min-w-0">
+                        <svg
+                          class="w-3.5 h-3.5 text-slate-400 shrink-0"
+                          :class="authStore.isSyncing ? 'animate-spin' : ''"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                          <path d="M3 3v5h5" />
+                          <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                          <path d="M16 16h5v5" />
+                        </svg>
+                        <span>立即双向同步</span>
+                      </span>
+                      <span v-if="lastSyncTimeLabel" class="text-[11px] font-mono text-slate-400 tabular-nums shrink-0">
+                        {{ lastSyncTimeLabel }}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      @click="apiStore.openSettingsModal(); accountMenuOpen = false"
+                      class="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-left text-[12.5px] font-medium text-slate-700 hover:bg-slate-100/90 transition-colors cursor-pointer"
+                    >
+                      <svg
+                        class="w-3.5 h-3.5 text-slate-400 shrink-0"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.9"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path d="M15.75 5.25a3 3 0 0 1 3 3m3 0a6 6 0 0 1-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1 1 21.75 8.25Z" />
+                      </svg>
+                      <span>API 与模型设置</span>
+                    </button>
+
+                    <div class="mx-1.5 my-1 border-t border-slate-100" />
+
+                    <button
+                      type="button"
+                      @click="authStore.signOut(); accountMenuOpen = false"
+                      class="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-left text-[12.5px] font-medium text-slate-600 hover:text-rose-600 hover:bg-rose-50/75 transition-colors cursor-pointer"
+                    >
+                      <svg
+                        class="w-3.5 h-3.5 shrink-0"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.9"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                        <polyline points="16 17 21 12 16 7" />
+                        <line x1="21" y1="12" x2="9" y2="12" />
+                      </svg>
+                      <span>退出登录</span>
+                    </button>
+                  </div>
+                </div>
+              </Transition>
+            </div>
+            <button
+              v-else
+              type="button"
+              :disabled="authStore.isLoading"
+              @click.stop="authStore.signInWithGitHub()"
+              class="ml-1 inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-[12px] font-medium transition-colors cursor-pointer whitespace-nowrap"
+              title="使用 GitHub 登录以同步对话、画布与资产（API Key 仅留本地）"
+            >
+              <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12Z" />
+              </svg>
+              <span>登录</span>
             </button>
           </div>
 
@@ -328,7 +498,7 @@
 
           <div class="mx-2 my-1.5 border-t border-slate-900/[0.08]" />
 
-          <div class="px-2.5 pt-0.5 pb-1 text-[10.5px] font-medium tracking-wide text-slate-500">扩展实验</div>
+          <div class="px-2.5 pt-0.5 pb-1 text-[10.5px] font-medium tracking-wide text-slate-500">实验室</div>
           <router-link
             v-for="item in experienceItems"
             :key="item.path"
@@ -349,6 +519,62 @@
               <div class="text-[10.5px] text-slate-500 leading-tight mt-0.5 truncate">{{ item.description }}</div>
             </div>
           </router-link>
+
+          <div class="mx-2 my-1.5 border-t border-slate-900/[0.08]" />
+          <div class="px-1.5 pb-1">
+            <template v-if="authStore.isAuthenticated">
+              <div class="flex items-center gap-2.5 px-2 py-2">
+                <div class="w-7 h-7 rounded-full ring-1 ring-slate-200/80 overflow-hidden shrink-0 bg-slate-100 flex items-center justify-center">
+                  <img
+                    v-if="authStore.avatarUrl && !avatarLoadError"
+                    :src="authStore.avatarUrl"
+                    :alt="authStore.displayName"
+                    class="w-full h-full object-cover"
+                    @error="avatarLoadError = true"
+                  />
+                  <span
+                    v-else
+                    class="w-full h-full bg-gradient-to-br from-blue-600 to-indigo-600 text-white text-[11px] font-semibold flex items-center justify-center select-none"
+                  >
+                    {{ authStore.displayName.slice(0, 1).toUpperCase() }}
+                  </span>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="text-[12.5px] font-semibold text-slate-900 truncate">{{ authStore.displayName }}</div>
+                  <div class="text-[10.5px] text-slate-500">已云端同步 · Key 仅留本地</div>
+                </div>
+              </div>
+              <div class="flex gap-1.5 mt-0.5">
+                <button
+                  type="button"
+                  :disabled="authStore.isSyncing"
+                  @click="authStore.syncNow(false); mobileMenuOpen = false"
+                  class="flex-1 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200/80 text-[11.5px] font-medium text-slate-700 cursor-pointer"
+                >
+                  立即同步
+                </button>
+                <button
+                  type="button"
+                  @click="authStore.signOut(); mobileMenuOpen = false"
+                  class="flex-1 py-1.5 rounded-lg text-slate-600 hover:bg-rose-50 hover:text-rose-600 text-[11.5px] font-medium cursor-pointer"
+                >
+                  退出登录
+                </button>
+              </div>
+            </template>
+            <button
+              v-else
+              type="button"
+              :disabled="authStore.isLoading"
+              @click="authStore.signInWithGitHub(); mobileMenuOpen = false"
+              class="w-full py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[12.5px] font-medium flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12Z" />
+              </svg>
+              <span>GitHub 登录云同步</span>
+            </button>
+          </div>
         </LiquidGlass>
       </Transition>
     </Teleport>
@@ -445,6 +671,7 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { useRoute } from 'vue-router';
 import { useApiStore } from '@/stores/api';
+import { useAuthStore } from '@/stores/auth';
 import ApiConfigModal from '@/components/common/ApiConfigModal.vue';
 import LiquidGlass from '@/components/ui/LiquidGlass.vue';
 import { 
@@ -461,10 +688,25 @@ import {
 
 const route = useRoute();
 const apiStore = useApiStore();
+const authStore = useAuthStore();
 const mainRef = ref<HTMLElement | null>(null);
 const isScrolled = ref(false);
 const mobileMenuOpen = ref(false);
+const accountMenuOpen = ref(false);
+const avatarLoadError = ref(false);
 const experienceMenuOpen = ref(false);
+
+watch(() => authStore.avatarUrl, () => {
+  avatarLoadError.value = false;
+});
+
+const lastSyncTimeLabel = computed(() => {
+  if (!authStore.lastSyncedAt) return '';
+  const d = new Date(authStore.lastSyncedAt);
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `${hh}:${mm}`;
+});
 const mobileTabOverDark = ref(false);
 let closeGroupTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -507,6 +749,7 @@ const toggleExperienceMenu = () => {
 const closeMenus = () => {
   clearCloseTimer();
   experienceMenuOpen.value = false;
+  accountMenuOpen.value = false;
 };
 
 const handleKeydown = (e: KeyboardEvent) => {
@@ -517,6 +760,7 @@ const handleKeydown = (e: KeyboardEvent) => {
 };
 
 onMounted(() => {
+  void authStore.init();
   window.addEventListener('click', closeMenus);
   window.addEventListener('keydown', handleKeydown);
   window.addEventListener('mf:footer-overlap', handleFooterOverlap);

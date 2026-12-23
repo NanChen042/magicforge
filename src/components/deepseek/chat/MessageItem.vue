@@ -21,75 +21,111 @@
       <!-- 消息气泡容器 -->
       <div :class="wrapperClasses">
         
-        <!-- 用户消息的图片 -->
-        <div v-if="message.role === 'user' && message.images && message.images.length > 0" class="mb-3 flex flex-wrap gap-2">
-          <img 
-            v-for="(img, idx) in message.images" 
-            :key="idx"
-            :src="img" 
-            :alt="`图片 ${idx + 1}`"
-            class="max-w-[200px] max-h-[200px] object-cover rounded-xs border border-white/20 shadow-xs cursor-pointer hover:opacity-90 transition-opacity"
-            @click="openImagePreview(img)"
+        <!-- 用户消息的图片（无底栏画框 + 原地全屏灯箱） -->
+        <div v-if="message.role === 'user' && userImagesAsArtifacts.length > 0" class="mb-1">
+          <ChatImageGallery
+            :images="userImagesAsArtifacts"
+            :show-actions="false"
+            compact
           />
         </div>
-        
-        <!-- 可折叠的思考过程区域 (Claude / DeepSeek 极简左边框样式) -->
-        <div v-if="hasReasoning || showThinking" class="mb-3">
-          <button
-            @click="toggleReasoning"
-            class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-150 font-sans text-xs cursor-pointer"
-            :class="showThinking
-              ? 'bg-blue-50/60 border-blue-200/70 text-blue-700'
-              : 'bg-slate-50/80 hover:bg-slate-100 border-slate-200/70 text-slate-600'"
-          >
-            <div v-if="showThinking" class="flex items-center gap-2">
-              <AgentVisualizer variant="bar" state="thinking" size="sm" />
-              <span class="font-medium">深度思考中...</span>
-            </div>
 
-            <div v-else class="flex items-center gap-1.5">
-              <svg class="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+        <!-- 用户消息的文档附件卡片（紧凑白底胶囊，垂直堆叠于正文上方） -->
+        <div v-if="message.role === 'user' && message.documents && message.documents.length > 0" class="flex flex-wrap gap-1.5">
+          <div
+            v-for="doc in message.documents"
+            :key="doc.id"
+            class="inline-flex items-center gap-2 max-w-full px-2.5 py-1.5 rounded-xl bg-white border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] text-left"
+          >
+            <span
+              class="w-5 h-5 rounded-md flex items-center justify-center font-mono text-[8px] font-bold shrink-0 border"
+              :class="docBadgeClass(doc.ext)"
+            >
+              {{ doc.ext.slice(0, 4) }}
+            </span>
+            <span class="text-xs font-medium text-slate-800 truncate max-w-[190px]">{{ doc.name }}</span>
+            <span class="text-[10.5px] text-slate-400 font-mono shrink-0">
+              <span v-if="doc.pageCount">{{ doc.pageCount }}页 · </span>{{ formatFileSize(doc.size) }}
+            </span>
+            <span v-if="doc.truncated" class="text-[10px] text-amber-600 font-medium shrink-0">已截断</span>
+          </div>
+        </div>
+        
+        <!-- 无边框极简时间线式深度思考过程（默认折叠，点击展开查看细节） -->
+        <div v-if="hasReasoning" class="mb-2.5 w-full max-w-xl">
+          <button
+            type="button"
+            @click="toggleReasoning"
+            :aria-expanded="isReasoningExpanded"
+            class="inline-flex items-center gap-2 py-1 text-left cursor-pointer select-none group/think"
+          >
+            <AgentProgress
+              v-if="showThinking"
+              label="正在深度思考"
+              :elapsed-seconds="thinkingElapsed"
+            />
+            <template v-else>
+              <svg
+                class="w-[15px] h-[15px] shrink-0 text-slate-400 group-hover/think:text-slate-600 transition-colors"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3z" />
+                <path d="M19 16l.7 1.8L21.5 18.5l-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7L19 16z" />
               </svg>
-              <span class="font-medium">已深度思考</span>
-              <span class="text-[11px] font-mono text-slate-400">({{ reasoningWordCount }} 字)</span>
-            </div>
+              <span class="text-[13px] font-medium text-slate-600 group-hover/think:text-slate-900 transition-colors">
+                已深度思考
+              </span>
+              <span class="text-[11.5px] font-mono text-slate-400">
+                ({{ reasoningWordCount }} 字)
+              </span>
+              <span
+                v-if="thinkingElapsed > 0"
+                class="text-[11.5px] font-mono tabular-nums text-slate-400"
+              >
+                · {{ formattedThinkingElapsed }}
+              </span>
+            </template>
 
             <svg
-              class="w-3.5 h-3.5 text-slate-400 transition-transform duration-200"
-              :class="isReasoningExpanded ? 'rotate-180' : ''"
-              fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"
+              class="w-3.5 h-3.5 text-slate-400 group-hover/think:text-slate-600 transition-transform duration-200 shrink-0"
+              :class="isReasoningExpanded ? 'rotate-90' : ''"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="2"
             >
-              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="m9 6 6 6-6 6" />
             </svg>
           </button>
 
-          <Transition
-            enter-active-class="transition-all duration-300 ease-out"
-            enter-from-class="max-h-0 opacity-0"
-            enter-to-class="max-h-[500px] opacity-100"
-            leave-active-class="transition-all duration-200 ease-in"
-            leave-from-class="max-h-[500px] opacity-100"
-            leave-to-class="max-h-0 opacity-0"
+          <div
+            class="grid transition-[grid-template-rows,opacity] duration-250"
+            :style="{
+              gridTemplateRows: isReasoningExpanded ? '1fr' : '0fr',
+              opacity: isReasoningExpanded ? 1 : 0,
+              transitionTimingFunction: 'cubic-bezier(0.23, 1, 0.32, 1)',
+            }"
           >
-            <div v-show="isReasoningExpanded" class="overflow-hidden">
-              <div class="mt-2.5 pl-3.5 border-l-2 border-slate-200/90 py-0.5">
-                <div v-if="showThinking && !reasoning" class="space-y-2 py-1">
-                  <div class="h-2 bg-slate-200/80 rounded-full w-3/4 animate-pulse"></div>
-                  <div class="h-2 bg-slate-200/80 rounded-full w-full animate-pulse delay-75"></div>
-                  <div class="h-2 bg-slate-200/80 rounded-full w-5/6 animate-pulse delay-150"></div>
-                </div>
-
+            <div class="overflow-hidden">
+              <div class="ml-[7px] pl-4 border-l border-slate-200/85 mt-1.5 mb-2">
+                <p v-if="showThinking && !effectiveReasoning" class="text-[12.5px] text-slate-400 py-0.5">
+                  正在梳理思路...
+                </p>
                 <div
                   v-else
                   ref="reasoningContainerRef"
-                  class="reasoning-content text-xs text-slate-500 leading-relaxed max-h-[280px] overflow-y-auto custom-scrollbar"
+                  class="reasoning-content text-[12.5px] text-slate-500 leading-relaxed max-h-[260px] overflow-y-auto custom-scrollbar"
                   v-html="formattedReasoning"
                   @scroll="handleReasoningScroll"
                 ></div>
               </div>
             </div>
-          </Transition>
+          </div>
         </div>
 
         <!-- 1. 错误卡片 (友好错误提示与一键恢复) -->
@@ -105,73 +141,152 @@
           @switch-free="$emit('switch-free-model')"
         />
 
-        <!-- 1.5 对话内直出画作卡片（工具卡片 + 送入无限画布无缝跳转） -->
+        <!-- 可扩展工具调用过程卡片（Astryx ChatToolCalls 风格，位于内容分支之前，避免打断 v-if/v-else-if 链） -->
+        <ChatToolCalls
+          v-if="message.toolCalls && message.toolCalls.length > 0"
+          :calls="message.toolCalls"
+          :is-active="Boolean(isProcessing && isLast)"
+        />
+
+        <!-- 1.5 对话内直出画作卡片（极简点阵光晕显影 + 送入无限画布无缝跳转） -->
         <div
           v-if="message.isGeneratingImage"
-          class="w-full max-w-sm aspect-square rounded-xl overflow-hidden border border-slate-200/85 bg-white shadow-xs my-1"
+          class="w-full max-w-[260px] my-1.5"
         >
-          <DiffusionLoader :progress="62" :estimated-time="10" compact />
+          <DiffusionLoader
+            :prompt="message.pendingImagePrompt"
+            :resolution="message.pendingImageSize"
+          />
         </div>
 
-        <div
-          v-else-if="message.generatedImage"
-          class="max-w-md rounded-xl overflow-hidden border border-slate-200/85 bg-white shadow-sm my-1"
-        >
-          <div class="relative bg-slate-100 overflow-hidden group cursor-pointer" @click="openImagePreview(message.generatedImage.url)">
-            <img
-              :src="message.generatedImage.url"
-              :alt="message.generatedImage.prompt"
-              class="w-full max-h-[380px] object-cover transition-transform duration-500 group-hover:scale-[1.02]"
-            />
-          </div>
+        <ChatImageGallery
+          v-else-if="resolvedGeneratedImages.length > 0"
+          :images="resolvedGeneratedImages"
+          show-actions
+          @open-in-canvas="$emit('open-in-canvas', $event)"
+        />
 
-          <div class="px-3.5 py-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-white text-xs">
-            <div class="flex items-center gap-1.5 min-w-0 text-[11px] text-slate-500 truncate">
-              <span class="font-medium text-slate-700 truncate">
-                {{ formatShortModel(message.generatedImage.model) }}
-              </span>
-              <span v-if="message.generatedImage.seed !== null" class="font-mono text-slate-400">
-                #{{ message.generatedImage.seed }}
-              </span>
+        <!-- 可下载文档卡片（纯前端生成 Word .docx / MD / TXT / CSV / HTML + 一键导出 PDF） -->
+        <div
+          v-if="message.generatedDocuments && message.generatedDocuments.length > 0"
+          class="my-2 flex flex-col gap-2 max-w-md"
+        >
+          <div
+            v-for="doc in message.generatedDocuments"
+            :key="doc.id"
+            class="rounded-xl border border-slate-200/85 bg-white shadow-2xs p-3.5 flex items-center justify-between gap-3"
+          >
+            <div class="flex items-center gap-2.5 min-w-0 flex-1">
+              <!-- Folded-corner file type SVG icon -->
+              <svg
+                v-if="doc.format === 'docx'"
+                class="w-9 h-9 shrink-0"
+                viewBox="0 0 36 36"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path d="M9 3h13l8 8v19a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.2" />
+                <path d="M22 3v6a2 2 0 0 0 2 2h6" fill="#dbeafe" stroke="#93c5fd" stroke-width="1.2" stroke-linejoin="round" />
+                <path d="M12.2 17.2h2l1.6 6.2 1.8-6.2h1.6l1.8 6.2 1.6-6.2h2l-2.6 8.8h-1.8l-1.8-5.9-1.8 5.9h-1.8l-2.6-8.8Z" fill="#2563eb" />
+              </svg>
+              <svg
+                v-else-if="doc.format === 'csv'"
+                class="w-9 h-9 shrink-0"
+                viewBox="0 0 36 36"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path d="M9 3h13l8 8v19a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.2" />
+                <path d="M22 3v6a2 2 0 0 0 2 2h6" fill="#d1fae5" stroke="#6ee7b7" stroke-width="1.2" stroke-linejoin="round" />
+                <rect x="11.5" y="16.5" width="13" height="9.5" rx="1.2" stroke="#059669" stroke-width="1.4" />
+                <path d="M11.5 21h13M18 16.5v9.5" stroke="#059669" stroke-width="1.3" />
+              </svg>
+              <svg
+                v-else-if="doc.format === 'md'"
+                class="w-9 h-9 shrink-0"
+                viewBox="0 0 36 36"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path d="M9 3h13l8 8v19a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z" fill="#eef2ff" stroke="#a5b4fc" stroke-width="1.2" />
+                <path d="M22 3v6a2 2 0 0 0 2 2h6" fill="#e0e7ff" stroke="#a5b4fc" stroke-width="1.2" stroke-linejoin="round" />
+                <path d="M11.5 24v-6.5l2.7 3 2.7-3V24M21.5 17.5V24m0 0-2-2m2 2 2-2" stroke="#4f46e5" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <svg
+                v-else-if="doc.format === 'html'"
+                class="w-9 h-9 shrink-0"
+                viewBox="0 0 36 36"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path d="M9 3h13l8 8v19a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.2" />
+                <path d="M22 3v6a2 2 0 0 0 2 2h6" fill="#fef3c7" stroke="#fcd34d" stroke-width="1.2" stroke-linejoin="round" />
+                <path d="M14.5 18 11 21.5 14.5 25M21.5 18 25 21.5 21.5 25M19 17l-2 9" stroke="#d97706" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <svg
+                v-else
+                class="w-9 h-9 shrink-0"
+                viewBox="0 0 36 36"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path d="M9 3h13l8 8v19a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2" />
+                <path d="M22 3v6a2 2 0 0 0 2 2h6" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="1.2" stroke-linejoin="round" />
+                <path d="M12 18h12M12 22h12M12 26h8" stroke="#64748b" stroke-width="1.5" stroke-linecap="round" />
+              </svg>
+              <div class="min-w-0">
+                <div class="text-[13px] font-semibold text-slate-900 truncate" :title="doc.filename">
+                  {{ doc.filename }}
+                </div>
+                <div class="text-[11px] font-mono text-slate-400 mt-0.5">
+                  {{ doc.format.toUpperCase() }} · {{ doc.charCount }} 字
+                </div>
+              </div>
             </div>
 
             <div class="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
-                @click="downloadGenerated(message.generatedImage.url, message.generatedImage.seed)"
-                class="px-2.5 py-1 rounded-md border border-slate-200/85 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 text-[11px] font-medium transition-colors cursor-pointer"
+                @click="exportDocumentAsPdf(doc)"
+                class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 text-[11.5px] font-medium transition-colors cursor-pointer whitespace-nowrap"
               >
-                下载
+                导出 PDF
               </button>
               <button
                 type="button"
-                @click="$emit('open-in-canvas', message.generatedImage)"
-                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-blue-50 hover:bg-blue-100 border border-blue-200/70 text-blue-600 text-[11px] font-semibold transition-colors cursor-pointer"
+                :disabled="downloadingDocId === doc.id"
+                @click="handleDownloadDocument(doc)"
+                class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-[11.5px] font-medium transition-colors cursor-pointer whitespace-nowrap"
               >
-                <span>送入无限画布</span>
-                <span aria-hidden="true">↗</span>
+                {{ downloadingDocId === doc.id ? '生成中…' : '下载' }}
               </button>
             </div>
           </div>
         </div>
 
-        <!-- 2. 正常内容区域 -->
-        <div
-          v-else-if="formattedContent"
-          ref="contentContainerRef"
-          class="message-content"
-          :class="{ 'user-message-content': message.role === 'user' }"
-          v-html="formattedContent"
-        ></div>
+        <!-- 2. 正常内容区域（与出图/文档卡片解耦；流式光标通过 ::after 紧贴最后字符） -->
+        <template v-if="!message.isError && formattedContent">
+          <div
+            ref="contentContainerRef"
+            class="message-content"
+            :class="{
+              'user-message-content': message.role === 'user',
+              'streaming-message-content': isStreamingNow,
+            }"
+            v-html="formattedContent"
+          ></div>
+        </template>
         
-        <!-- 3. 生成中动画（LiveKit Bar 律动） -->
-        <div v-else-if="message.role === 'assistant' && isProcessing && isLast" class="flex items-center gap-2 text-xs text-slate-500 py-0.5 font-mono">
-          <AgentVisualizer variant="bar" state="thinking" size="sm" />
-          <span class="text-blue-600">生成响应中...</span>
+        <!-- 3. 仅在既未思考也未执行工具、且尚无正文时显示 3×3 网格脉冲进度 -->
+        <div
+          v-else-if="!message.isError && !message.isGeneratingImage && resolvedGeneratedImages.length === 0 && !(message.generatedDocuments && message.generatedDocuments.length > 0) && !showThinking && !hasRunningToolCall && message.role === 'assistant' && isProcessing && isLast"
+          class="py-1"
+        >
+          <AgentProgress :label="hasReasoning ? '正在整理回复' : '正在思考'" />
         </div>
         
-        <!-- 4. 空响应兜底提示 (仅当既没有正文内容，也没有任何思考过程时才显示) -->
-        <div v-else-if="message.role === 'assistant' && !isProcessing && !effectiveReasoning" class="text-zinc-400 italic text-xs py-1 flex items-center gap-2">
+        <!-- 4. 空响应兜底提示 (仅当既没有正文内容，也没有任何思考过程/工具调用/图像/文档时才显示) -->
+        <div v-else-if="!message.isError && !message.isGeneratingImage && resolvedGeneratedImages.length === 0 && !(message.generatedDocuments && message.generatedDocuments.length > 0) && !(message.toolCalls && message.toolCalls.length > 0) && message.role === 'assistant' && !isProcessing && !formattedContent && !effectiveReasoning" class="text-zinc-400 italic text-xs py-1 flex items-center gap-2">
           <span>[无响应文本]</span>
           <button 
             @click="$emit('regenerate')" 
@@ -181,22 +296,42 @@
           </button>
         </div>
 
-        <!-- 底部工具栏 -->
-        <div v-if="message.role !== 'user' && !message.isError && !message.isGeneratingImage" class="mt-3 pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 transition-opacity duration-200 select-none">
-          <div class="flex items-center gap-1">
+        <!-- 底部极简无边框操作栏（参考 StreamingText 风格） -->
+        <div
+          v-if="message.role !== 'user' && !message.isError && !message.isGeneratingImage"
+          class="mt-2.5 flex flex-wrap items-center gap-1 transition-opacity duration-300 select-none"
+          :class="isStreamingNow ? 'opacity-0 pointer-events-none' : 'opacity-100'"
+        >
+          <div class="flex items-center gap-0.5">
             <!-- 复制按钮 -->
             <button
               v-if="message.content"
               @click="handleCopy"
-              class="flex items-center gap-1 text-xs font-medium transition-colors px-2 py-0.5 rounded hover:bg-slate-100 cursor-pointer"
-              :class="copySuccess ? 'text-emerald-700 font-semibold' : 'text-zinc-500 hover:text-zinc-800'"
-              title="复制回答"
+              class="flex items-center justify-center w-7 h-7 rounded-[7px] transition-colors duration-100 hover:bg-slate-100 cursor-pointer"
+              :class="copySuccess ? 'text-emerald-600' : 'text-slate-400 hover:text-slate-700'"
+              :title="copySuccess ? '已复制' : '复制回答'"
+              :aria-label="copySuccess ? '已复制' : '复制回答'"
             >
-              <svg v-if="!copySuccess" class="w-3.5 h-3.5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              <svg v-if="!copySuccess" class="w-[15px] h-[15px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="9" y="9" width="12" height="12" rx="2.5" />
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
               </svg>
-              <svg v-else class="w-3.5 h-3.5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
-              <span>{{ copySuccess ? '已复制' : '复制' }}</span>
+              <svg v-else class="w-[15px] h-[15px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 13l4 4L19 7" />
+              </svg>
+            </button>
+
+            <!-- 重新生成按钮 (仅最后一条 AI 回答显示) -->
+            <button
+              v-if="isLast && !isProcessing"
+              @click="$emit('regenerate')"
+              class="flex items-center justify-center w-7 h-7 rounded-[7px] text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors duration-100 cursor-pointer"
+              title="重新生成"
+              aria-label="重新生成"
+            >
+              <svg class="w-[15px] h-[15px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6" />
+              </svg>
             </button>
 
             <!-- 一键 TTS 语音朗读按钮 -->
@@ -204,13 +339,14 @@
               v-if="message.content"
               type="button"
               @click="$emit('speak-message', index, message.content)"
-              class="flex items-center gap-1 text-xs font-medium transition-colors px-2 py-0.5 rounded hover:bg-blue-50 cursor-pointer"
-              :class="speakingIndex === index ? 'text-blue-600 bg-blue-50/80 font-semibold' : 'text-zinc-500 hover:text-blue-600'"
-              :title="speakingIndex === index ? '停止朗读' : '语音朗读此条回答 (CosyVoice2)'"
+              class="flex items-center justify-center h-7 min-w-7 px-1 rounded-[7px] transition-colors duration-100 hover:bg-slate-100 cursor-pointer"
+              :class="speakingIndex === index ? 'text-blue-600 bg-blue-50/80' : 'text-slate-400 hover:text-slate-700'"
+              :title="speakingIndex === index ? '停止朗读' : '语音朗读'"
+              :aria-label="speakingIndex === index ? '停止朗读' : '语音朗读'"
             >
               <span
                 v-if="ttsLoadingIndex === index"
-                class="w-3 h-3 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"
+                class="w-3.5 h-3.5 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"
               />
               <AgentVisualizer
                 v-else-if="speakingIndex === index"
@@ -218,44 +354,88 @@
                 state="speaking"
                 size="sm"
               />
-              <svg v-else class="w-3.5 h-3.5 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <svg v-else class="w-[15px] h-[15px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-                <path stroke-linecap="round" d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
               </svg>
-              <span>{{ ttsLoadingIndex === index ? '合成中' : speakingIndex === index ? '停止' : '朗读' }}</span>
             </button>
 
-            <!-- 重新生成按钮 (仅最后一条 AI 回答显示) -->
+            <!-- 可折叠参考文档来源胶囊（与 StreamingText sources 交互一致） -->
             <button
-              v-if="isLast && !isProcessing"
-              @click="$emit('regenerate')"
-              class="flex items-center gap-1 text-xs font-medium text-zinc-500 hover:text-blue-600 hover:bg-blue-50 transition-colors px-2 py-0.5 rounded cursor-pointer"
-              title="重新生成本次回答"
+              v-if="referencedDocuments && referencedDocuments.length > 0"
+              type="button"
+              :aria-expanded="sourcesOpen"
+              @click="sourcesOpen = !sourcesOpen"
+              class="ml-1 inline-flex items-center gap-1.5 h-7 rounded-[7px] px-2 text-left text-[12px] text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors duration-150 cursor-pointer"
             >
-              <svg class="w-3.5 h-3.5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-              </svg>
-              <span>重新生成</span>
+              <span class="flex -space-x-1">
+                <span
+                  v-for="doc in referencedDocuments.slice(0, 3)"
+                  :key="doc.id"
+                  class="inline-flex h-4 w-4 items-center justify-center rounded-[4px] border text-[6.5px] font-mono font-bold ring-[1.5px] ring-white"
+                  :class="docBadgeClass(doc.ext)"
+                >
+                  {{ doc.ext.slice(0, 2) }}
+                </span>
+              </span>
+              <span>{{ referencedDocuments.length }} 个参考文档</span>
             </button>
+
+            <!-- 悬浮卡片式联网搜索来源胶囊 -->
+            <SourcePopover
+              v-if="message.webSources && message.webSources.length > 0"
+              :sources="message.webSources"
+              class="ml-1"
+            />
           </div>
-          <!-- Token 消耗与缓存命中统计：与回答操作保持同一工具栏 -->
+
+          <!-- Token 统计（克制弱化） -->
           <div
             v-if="message.usage"
-            class="ml-auto flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-zinc-400 select-none"
+            class="ml-auto flex items-center gap-x-1.5 text-[11px] font-mono text-slate-400 select-none"
           >
-            <span title="提示词 Token 消耗"><span class="text-zinc-500 font-medium">输入</span> {{ message.usage.prompt_tokens }}</span>
-            <span class="text-zinc-300" aria-hidden="true">·</span>
-            <span title="生成的回答 Token 消耗"><span class="text-zinc-500 font-medium">输出</span> {{ message.usage.completion_tokens }}</span>
-            <span class="text-zinc-300" aria-hidden="true">·</span>
-            <span class="text-blue-600" title="本次对话总 Token"><span class="font-medium">合计</span> {{ message.usage.total_tokens }}</span>
+            <span title="输入 Token">IN {{ message.usage.prompt_tokens }}</span>
+            <span class="text-slate-300" aria-hidden="true">·</span>
+            <span title="输出 Token">OUT {{ message.usage.completion_tokens }}</span>
             <span
               v-if="message.usage.cache_hit_tokens !== undefined && message.usage.cache_hit_tokens > 0"
-              class="text-emerald-600"
-              title="上下文缓存命中 Token 数量"
+              class="text-emerald-600/90"
+              title="上下文缓存命中"
             >
-              <span class="text-zinc-300" aria-hidden="true">·</span>
-              <span class="font-medium">缓存</span> {{ message.usage.cache_hit_tokens }} ({{ Math.round((message.usage.cache_hit_tokens / (message.usage.prompt_tokens || 1)) * 100) }}%)
+              · 缓存 {{ Math.round((message.usage.cache_hit_tokens / (message.usage.prompt_tokens || 1)) * 100) }}%
             </span>
+          </div>
+        </div>
+
+        <!-- 平滑展开的参考文档列表抽屉 -->
+        <div
+          v-if="message.role !== 'user' && referencedDocuments && referencedDocuments.length > 0"
+          class="grid transition-[grid-template-rows,opacity] duration-300"
+          :style="{
+            gridTemplateRows: !isStreamingNow && sourcesOpen ? '1fr' : '0fr',
+            opacity: !isStreamingNow && sourcesOpen ? 1 : 0,
+            transitionTimingFunction: 'cubic-bezier(0.23, 1, 0.32, 1)',
+          }"
+        >
+          <div class="overflow-hidden">
+            <div class="mt-1.5 flex flex-col rounded-xl bg-slate-50/90 p-1.5 border border-slate-200/75 max-w-md">
+              <div
+                v-for="doc in referencedDocuments"
+                :key="doc.id"
+                class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[12px] text-slate-700"
+              >
+                <span
+                  class="w-5 h-5 rounded-md flex items-center justify-center font-mono text-[8px] font-bold shrink-0 border"
+                  :class="docBadgeClass(doc.ext)"
+                >
+                  {{ doc.ext.slice(0, 4) }}
+                </span>
+                <span class="truncate font-medium">{{ doc.name }}</span>
+                <span class="ml-auto font-mono text-[10.5px] text-slate-400 shrink-0">
+                  <span v-if="doc.pageCount">{{ doc.pageCount }}页 · </span>{{ doc.charCount }} 字
+                </span>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -265,12 +445,23 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch, nextTick, onMounted } from 'vue';
+import { computed, ref, watch, nextTick, onMounted, onUnmounted } from 'vue';
 import { formatMarkdown, renderMermaidCharts } from '@/utils/markdown';
 import { copyToClipboard } from '@/utils/clipboard';
 import ApiErrorBanner from '../../common/ApiErrorBanner.vue';
+import AgentProgress from '@/components/ui/AgentProgress.vue';
 import AgentVisualizer from '@/components/ui/AgentVisualizer.vue';
 import DiffusionLoader from '@/components/image-generator/DiffusionLoader.vue';
+import ChatToolCalls from './ChatToolCalls.vue';
+import ChatImageGallery from './ChatImageGallery.vue';
+import SourcePopover from './SourcePopover.vue';
+import { formatFileSize, type DocumentAttachmentMeta } from '@/utils/documentParser';
+import {
+  downloadGeneratedDocument,
+  exportDocumentAsPdf,
+  type GeneratedDocumentArtifact,
+} from '@/utils/documentGenerator';
+import type { ToolCallTrace, WebSourceItem } from '@/core/ai/tools';
 
 interface GeneratedImageArtifact {
   url: string;
@@ -285,8 +476,15 @@ interface Message {
   content: string;
   reasoning?: string;
   images?: string[];
+  documents?: DocumentAttachmentMeta[];
+  toolCalls?: ToolCallTrace[];
+  webSources?: WebSourceItem[];
+  generatedDocuments?: GeneratedDocumentArtifact[];
   generatedImage?: GeneratedImageArtifact;
+  generatedImages?: GeneratedImageArtifact[];
   isGeneratingImage?: boolean;
+  pendingImagePrompt?: string;
+  pendingImageSize?: string;
   isError?: boolean;
   errorCode?: string;
   error?: string;
@@ -309,7 +507,22 @@ const props = defineProps<{
   isReasoningModel?: boolean;
   speakingIndex?: number | null;
   ttsLoadingIndex?: number | null;
+  referencedDocuments?: DocumentAttachmentMeta[];
 }>();
+
+const sourcesOpen = ref(false);
+const isStreamingNow = computed(() =>
+  Boolean(props.isProcessing && props.isLast && props.message.role === 'assistant'),
+);
+
+const docBadgeClass = (ext: string) => {
+  const e = (ext || '').toUpperCase();
+  if (e === 'PDF') return 'bg-rose-50 text-rose-600 border-rose-200/70';
+  if (e === 'DOCX' || e === 'DOC') return 'bg-blue-50 text-blue-600 border-blue-200/70';
+  if (e === 'CSV' || e === 'TSV') return 'bg-emerald-50 text-emerald-700 border-emerald-200/70';
+  if (e === 'JSON' || e === 'YAML' || e === 'YML') return 'bg-amber-50 text-amber-700 border-amber-200/70';
+  return 'bg-slate-100 text-slate-600 border-slate-200/80';
+};
 
 defineEmits<{
   'regenerate': [];
@@ -319,22 +532,37 @@ defineEmits<{
   'open-in-canvas': [payload: GeneratedImageArtifact];
 }>();
 
-const formatShortModel = (model?: string) => {
-  if (!model) return 'AI 绘图';
-  const parts = model.split('/');
-  return parts[parts.length - 1];
-};
+const resolvedGeneratedImages = computed<GeneratedImageArtifact[]>(() => {
+  if (props.message.generatedImages && props.message.generatedImages.length > 0) {
+    return props.message.generatedImages;
+  }
+  if (props.message.generatedImage && props.message.generatedImage.url) {
+    return [props.message.generatedImage];
+  }
+  return [];
+});
 
-const downloadGenerated = (url: string, seed: number | null) => {
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `magicforge-chat-${seed ?? Date.now()}.png`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-};
+const userImagesAsArtifacts = computed<GeneratedImageArtifact[]>(() =>
+  (props.message.images || []).map((url, idx) => ({
+    url,
+    prompt: `附件图片 ${idx + 1}`,
+    seed: null,
+  })),
+);
 
 const copySuccess = ref(false);
+const downloadingDocId = ref('');
+
+const handleDownloadDocument = async (doc: GeneratedDocumentArtifact) => {
+  downloadingDocId.value = doc.id;
+  try {
+    await downloadGeneratedDocument(doc);
+  } catch (err) {
+    console.error('生成文档下载失败:', err);
+  } finally {
+    downloadingDocId.value = '';
+  }
+};
 const isReasoningExpanded = ref(false);
 const reasoningContainerRef = ref<HTMLElement | null>(null);
 const contentContainerRef = ref<HTMLElement | null>(null);
@@ -348,6 +576,10 @@ const effectiveReasoning = computed(() => {
   return props.message.reasoning || '';
 });
 
+const hasRunningToolCall = computed(() =>
+  Boolean(props.message.toolCalls?.some((c) => c.status === 'running')),
+);
+
 // 思考中状态
 const showThinking = computed(() =>
   props.isThinking && props.message.role === 'assistant' && props.isLast
@@ -358,16 +590,39 @@ const hasReasoning = computed(() =>
   effectiveReasoning.value.trim().length > 0 || (props.isReasoningModel && showThinking.value)
 );
 
-watch(() => props.isThinking, (thinking) => {
-  if (props.message.role === 'assistant') {
-    if (thinking && props.isLast) {
-      isReasoningExpanded.value = true;
-      shouldAutoScrollReasoning.value = true;
-    } else if (!thinking) {
-      isReasoningExpanded.value = false;
-    }
+const thinkingElapsed = ref(0);
+let thinkingTimer: number | null = null;
+
+const stopThinkingTimer = () => {
+  if (thinkingTimer !== null) {
+    window.clearInterval(thinkingTimer);
+    thinkingTimer = null;
+  }
+};
+
+const formattedThinkingElapsed = computed(() => {
+  const safe = Math.max(0, thinkingElapsed.value);
+  const minutes = Math.floor(safe / 60);
+  const seconds = (safe % 60).toFixed(1);
+  return minutes > 0 ? `${minutes}m ${seconds}s` : `${seconds}s`;
+});
+
+watch(showThinking, (active) => {
+  if (active) {
+    thinkingElapsed.value = 0;
+    const startedAt = performance.now();
+    stopThinkingTimer();
+    thinkingTimer = window.setInterval(() => {
+      thinkingElapsed.value = (performance.now() - startedAt) / 1000;
+    }, 100);
+  } else {
+    stopThinkingTimer();
   }
 }, { immediate: true });
+
+onUnmounted(() => {
+  stopThinkingTimer();
+});
 
 watch(effectiveReasoning, () => {
   if (shouldAutoScrollReasoning.value && reasoningContainerRef.value) {
@@ -430,14 +685,10 @@ const wrapperClasses = computed(() => {
   return [
     'relative text-sm transition-all duration-200',
     isUser
-      ? 'inline-flex w-fit max-w-[82%] sm:max-w-[38rem] rounded-2xl rounded-tr-sm bg-slate-100/95 border border-slate-200/60 px-4 py-2.5 text-slate-900 font-normal leading-relaxed'
+      ? 'inline-flex flex-col gap-2 w-fit max-w-[84%] sm:max-w-[38rem] rounded-2xl rounded-tr-sm bg-[#f3f4f6] border border-slate-200/70 px-4 py-2.5 text-slate-900 font-normal leading-relaxed'
       : 'py-0.5 text-slate-800 leading-relaxed font-sans w-full min-w-0'
   ];
 });
-
-const openImagePreview = (imgUrl: string) => {
-  window.open(imgUrl, '_blank');
-};
 
 const handleCopy = async () => {
   try {
@@ -528,6 +779,9 @@ const handleCopy = async () => {
   width: 100%;
   overflow-x: auto;
   margin: 1.25rem 0 1.5rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #ffffff;
 }
 
 :deep(.message-content .markdown-table) {
@@ -537,7 +791,7 @@ const handleCopy = async () => {
   font-size: 0.875rem;
   line-height: 1.6;
   text-align: left;
-  border: 1px solid #dbe3ee;
+  border: 0;
 }
 
 :deep(.message-content .markdown-table th) {
@@ -556,8 +810,8 @@ const handleCopy = async () => {
   padding: 0.65rem 0.75rem;
   color: #475569;
   vertical-align: top;
-  border-bottom: 1px solid #f1f5f9;
-  border-right: 1px solid #f1f5f9;
+  border-bottom: 1px solid #e2e8f0;
+  border-right: 1px solid #e2e8f0;
 }
 
 :deep(.message-content .markdown-table th:last-child),
@@ -578,7 +832,7 @@ const handleCopy = async () => {
 }
 
 :deep(.message-content .markdown-table tbody tr:hover) {
-  background: #f1f5f9;
+  background: #f8fafc;
 }
 
 :deep(.message-content .markdown-table td:first-child) {
@@ -616,8 +870,66 @@ const handleCopy = async () => {
 
 :deep(.message-content pre code) {
   background-color: transparent;
+  color: #1e293b;
   padding: 0;
   border: none;
+  font-size: 0.8125rem;
+}
+
+.think-shimmer {
+  background: linear-gradient(110deg, #64748b 35%, #0f172a 50%, #64748b 65%);
+  background-size: 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: think-shimmer 2.4s linear infinite;
+}
+
+@keyframes think-shimmer {
+  0% { background-position: 100% 50%; }
+  100% { background-position: -160% 50%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .think-shimmer {
+    animation: none !important;
+    background: none !important;
+    -webkit-text-fill-color: #475569 !important;
+    color: #475569 !important;
+  }
+}
+
+:deep(.streaming-message-content > p:last-child::after),
+:deep(.streaming-message-content > ul:last-child > li:last-child::after),
+:deep(.streaming-message-content > ol:last-child > li:last-child::after),
+:deep(.streaming-message-content > h1:last-child::after),
+:deep(.streaming-message-content > h2:last-child::after),
+:deep(.streaming-message-content > h3:last-child::after),
+:deep(.streaming-message-content > h4:last-child::after),
+:deep(.streaming-message-content > blockquote:last-child > p:last-child::after) {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 3px;
+  vertical-align: -0.14em;
+  border-radius: 9999px;
+  background-color: #1e293b;
+  animation: stream-blink 900ms ease-in-out infinite;
+}
+
+@keyframes stream-blink {
+  0%, 45% { opacity: 1; }
+  55%, 100% { opacity: 0.15; }
+}
+
+.streaming-message-content {
+  animation: stream-resolve 220ms ease-out both;
+}
+
+@keyframes stream-resolve {
+  from { opacity: 0.72; }
+  to { opacity: 1; }
 }
 
 :deep(.message-content blockquote) {

@@ -1,4 +1,4 @@
-import { ref, watch, onMounted } from 'vue';
+import { ref, watch, onMounted, onUnmounted } from 'vue';
 import { DEFAULT_PROJECT_ID } from '@/core/storage/db';
 import { sanitizeMessagesForPersistence, workspaceStorage } from '@/core/storage/repository';
 
@@ -153,11 +153,20 @@ export function useSessionHistory() {
     }
   };
 
+  const handleCloudSynced = () => {
+    void loadSessions();
+  };
+
   onMounted(async () => {
+    window.addEventListener('magicforge:cloud-synced', handleCloudSynced);
     await loadSessions();
     if (sessions.value.length === 0) {
       createNewSession();
     }
+  });
+
+  onUnmounted(() => {
+    window.removeEventListener('magicforge:cloud-synced', handleCloudSynced);
   });
 
   watch(currentSessionId, (id) => {

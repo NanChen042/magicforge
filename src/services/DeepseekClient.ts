@@ -13,6 +13,7 @@ export class DeepseekClient {
   private frequencyPenalty?: number;
   private presencePenalty?: number;
   private reasoningEffort?: 'low' | 'medium' | 'high';
+  private enableThinking?: boolean;
 
   constructor(options: {
     apiKey?: string;
@@ -25,6 +26,7 @@ export class DeepseekClient {
     frequencyPenalty?: number;
     presencePenalty?: number;
     reasoningEffort?: 'low' | 'medium' | 'high';
+    enableThinking?: boolean;
   }) {
     this.apiKey = options.apiKey || '';
     this.baseURL = options.baseURL;
@@ -36,6 +38,7 @@ export class DeepseekClient {
     this.frequencyPenalty = options.frequencyPenalty;
     this.presencePenalty = options.presencePenalty;
     this.reasoningEffort = options.reasoningEffort;
+    this.enableThinking = options.enableThinking;
   }
 
   private ensureCorrectApiUrl(url: string): string {
@@ -51,7 +54,13 @@ export class DeepseekClient {
    * 使用OpenAI API格式创建聊天完成
    */
   async chatCompletion(params: {
-    messages: Array<{role: string; content: string | Array<{ type: string; text?: string; image_url?: { url: string } }>}>;
+    messages: Array<{
+      role: string;
+      content: string | Array<{ type: string; text?: string; image_url?: { url: string } }> | null;
+      tool_calls?: Array<{ id: string; type: 'function'; function: { name: string; arguments: string } }>;
+      tool_call_id?: string;
+      name?: string;
+    }>;
     stream?: boolean;
     signal?: AbortSignal;
     [key: string]: unknown;
@@ -77,7 +86,12 @@ export class DeepseekClient {
       }
       if (this.frequencyPenalty !== undefined) requestBody.frequency_penalty = this.frequencyPenalty;
       if (this.presencePenalty !== undefined) requestBody.presence_penalty = this.presencePenalty;
-      if (this.reasoningEffort !== undefined) requestBody.reasoning_effort = this.reasoningEffort;
+      if (this.enableThinking !== undefined) {
+        requestBody.enable_thinking = this.enableThinking;
+      }
+      if (this.reasoningEffort !== undefined && this.enableThinking !== false) {
+        requestBody.reasoning_effort = this.reasoningEffort;
+      }
 
       for (const key of Object.keys(requestBody)) {
         if (requestBody[key] === undefined) {
@@ -92,7 +106,7 @@ export class DeepseekClient {
         headers['Authorization'] = `Bearer ${this.apiKey.trim()}`;
       }
 
-      const response = await fetch(apiURL, {
+      let response = await fetch(apiURL, {
         method: 'POST',
         headers,
         body: JSON.stringify(requestBody),
@@ -100,7 +114,33 @@ export class DeepseekClient {
       });
 
       if (!response.ok) {
-        const errorData = await response.json().catch(() => null);
+        let errorData = await response.json().catch(() => null);
+        // 部分第三方 OpenAI 兼容网关不接受 enable_thinking 字段，自动去掉并重试一次
+        if (
+          requestBody.enable_thinking !== undefined &&
+          (response.status === 400 || response.status === 422)
+        ) {
+          const errText = JSON.stringify(errorData || '').toLowerCase();
+          if (
+            errText.includes('enable_thinking') ||
+            errText.includes('unknown') ||
+            errText.includes('extra') ||
+            errText.includes('unrecognized') ||
+            errText.includes('invalid')
+          ) {
+            delete requestBody.enable_thinking;
+            response = await fetch(apiURL, {
+              method: 'POST',
+              headers,
+              body: JSON.stringify(requestBody),
+              signal
+            });
+            if (response.ok) {
+              return stream ? this.handleStream(response) : response.json();
+            }
+            errorData = await response.json().catch(() => null);
+          }
+        }
         throw new Error(`API请求失败: ${response.status} ${response.statusText}\n${errorData ? JSON.stringify(errorData) : ''}`);
       }
 
@@ -118,7 +158,13 @@ export class DeepseekClient {
     return {
       create: (params: {
         model?: string;
-        messages: Array<{role: string; content: string | Array<{ type: string; text?: string; image_url?: { url: string } }>}>;
+        messages: Array<{
+          role: string;
+          content: string | Array<{ type: string; text?: string; image_url?: { url: string } }> | null;
+          tool_calls?: Array<{ id: string; type: 'function'; function: { name: string; arguments: string } }>;
+          tool_call_id?: string;
+          name?: string;
+        }>;
         stream?: boolean;
         signal?: AbortSignal;
         [key: string]: unknown;
@@ -135,7 +181,13 @@ export class DeepseekClient {
       completions: {
         create: (params: {
           model?: string;
-          messages: Array<{role: string; content: string | Array<{ type: string; text?: string; image_url?: { url: string } }>}>;
+          messages: Array<{
+            role: string;
+            content: string | Array<{ type: string; text?: string; image_url?: { url: string } }> | null;
+            tool_calls?: Array<{ id: string; type: 'function'; function: { name: string; arguments: string } }>;
+            tool_call_id?: string;
+            name?: string;
+          }>;
           stream?: boolean;
           signal?: AbortSignal;
           [key: string]: unknown;

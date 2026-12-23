@@ -87,7 +87,7 @@
             />
           </div>
           <div class="mt-1.5 flex items-center justify-between text-[11px] text-zinc-400">
-            <span>密钥仅存内存；绘图与语音独立走媒体厂商</span>
+            <span>{{ apiStore.rememberKeysLocally ? '密钥仅存本机浏览器；绘图与语音独立走媒体厂商' : '密钥仅存当前内存；绘图与语音独立走媒体厂商' }}</span>
             <button
               type="button"
               class="text-blue-600 hover:text-blue-700 font-medium transition-colors cursor-pointer"

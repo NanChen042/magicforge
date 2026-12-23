@@ -2,7 +2,7 @@ import DeepseekClient from '@/services/DeepseekClient';
 import { SiliconFlowClient, type SiliconFlowModel, type SpeechRequest } from '@/services/siliconFlowClient';
 import { API_CONFIG } from '@/services/deepseekService';
 import { useApiStore } from '@/stores/api';
-import { resolveModelProfile, type ChatProvider, type ReasoningEffort } from '@/constants/modelConfig';
+import { isHybridThinkingModel, resolveModelProfile, type ChatProvider, type ReasoningEffort } from '@/constants/modelConfig';
 import { useWebLlm } from '@/services/webLlmService';
 
 export type GatewayContentPart = {
@@ -11,9 +11,30 @@ export type GatewayContentPart = {
   image_url?: { url: string };
 };
 
+export interface GatewayToolCall {
+  id: string;
+  type: 'function';
+  function: {
+    name: string;
+    arguments: string;
+  };
+}
+
+export interface OpenAiToolDefinition {
+  type: 'function';
+  function: {
+    name: string;
+    description: string;
+    parameters: Record<string, unknown>;
+  };
+}
+
 export interface GatewayMessage {
   role: string;
-  content: string | GatewayContentPart[];
+  content: string | GatewayContentPart[] | null;
+  tool_calls?: GatewayToolCall[];
+  tool_call_id?: string;
+  name?: string;
 }
 
 export interface GatewayChatRequest {
@@ -29,6 +50,9 @@ export interface GatewayChatRequest {
   frequencyPenalty?: number;
   presencePenalty?: number;
   reasoningEffort?: ReasoningEffort;
+  enableThinking?: boolean;
+  tools?: OpenAiToolDefinition[];
+  toolChoice?: 'auto' | 'none';
   stream?: boolean;
   includeUsage?: boolean;
   signal?: AbortSignal;
@@ -44,6 +68,7 @@ export interface GatewayImageRequest {
   negative_prompt?: string;
   seed?: number;
   image?: string;
+  signal?: AbortSignal;
 }
 
 export interface GatewayConnectionOverride {
@@ -154,9 +179,15 @@ class DirectBrowserTransport implements AiTransportAdapter {
 
     if (provider === 'webllm') {
       const webLlm = useWebLlm();
+      const webMessages = req.messages
+        .filter((m) => m.role !== 'tool')
+        .map((m) => ({
+          role: m.role,
+          content: m.content ?? '',
+        }));
       return webLlm.chatCompletion({
         model,
-        messages: req.messages,
+        messages: webMessages,
         stream: Boolean(req.stream),
         temperature: caps.temperature ? (req.temperature ?? API_CONFIG.temperature) : undefined,
         max_tokens: Math.min(req.maxTokens ?? API_CONFIG.maxTokens, profile.maxTokensLimit),
@@ -166,6 +197,7 @@ class DirectBrowserTransport implements AiTransportAdapter {
 
     const baseURL = this.resolveChatEndpoint(provider, ctx, req.baseUrl);
     const apiKey = provider === 'cloud' ? (req.apiKey ?? ctx.apiKey) : '';
+    const hybridThinking = provider === 'cloud' && isHybridThinkingModel(model);
 
     const client = new DeepseekClient({
       apiKey,
@@ -177,15 +209,21 @@ class DirectBrowserTransport implements AiTransportAdapter {
       topK: provider === 'cloud' && caps.topK ? req.topK : undefined,
       frequencyPenalty: provider === 'cloud' && caps.frequencyPenalty ? req.frequencyPenalty : undefined,
       presencePenalty: provider === 'cloud' && caps.presencePenalty ? req.presencePenalty : undefined,
-      reasoningEffort: provider === 'cloud' && caps.reasoningEffort ? req.reasoningEffort : undefined,
+      enableThinking: hybridThinking ? req.enableThinking : undefined,
+      reasoningEffort:
+        provider === 'cloud' && caps.reasoningEffort && !(hybridThinking && req.enableThinking === false)
+          ? req.reasoningEffort
+          : undefined,
     });
 
     const stream = Boolean(req.stream);
     const includeUsage = stream && provider === 'cloud' && req.includeUsage !== false;
+    const enableTools = provider === 'cloud' && profile.supportsTools && Boolean(req.tools && req.tools.length > 0);
 
     return client.chat.completions.create({
       messages: req.messages,
       stream,
+      ...(enableTools ? { tools: req.tools, tool_choice: req.toolChoice || 'auto' } : {}),
       ...(includeUsage ? { stream_options: { include_usage: true } } : {}),
       ...(req.signal ? { signal: req.signal } : {}),
     });
@@ -195,7 +233,8 @@ class DirectBrowserTransport implements AiTransportAdapter {
     if (!req.model?.trim()) {
       throw new Error('请先选择一个可用的图像模型');
     }
-    return this.getMediaCloudClient(override).generateImage<T>(req);
+    const { signal, ...body } = req;
+    return this.getMediaCloudClient(override).generateImage<T>(body, signal);
   }
 
   async createSpeech(req: SpeechRequest, override?: GatewayConnectionOverride): Promise<Blob> {

@@ -57,6 +57,9 @@
         :hotTopics="hotTopics"
         :isLoadingTopics="isLoadingTopics"
         :showReasoningTab="showReasoningTab"
+        :canToggleThinking="canToggleThinking"
+        :isThinkingActive="isThinkingActive"
+        v-model:thinkingEnabled="thinkingEnabled"
         :modelType="currentModelType"
         :availableModels="availableModels"
         :modelsLoading="isLoadingModels"
@@ -81,10 +84,14 @@
         :showFollowUp="showFollowUp"
         :supportsVision="supportsVision"
         :uploadedImages="uploadedImages"
+        :uploadedDocuments="uploadedDocuments"
+        :isParsingDocs="isParsingDocs"
         :isDesktopConfigVisible="showSettingsDrawer"
         :isSidebarVisible="showSidebar"
         :composerMode="composerMode"
         :chatImageSize="chatImageSize"
+        v-model:autoToolsEnabled="autoToolsEnabled"
+        v-model:webSearchEnabled="webSearchEnabled"
         :isVoiceRecording="isVoiceRecording"
         :isVoiceTranscribing="isVoiceTranscribing"
         :speakingMessageIndex="speakingMessageIndex"
@@ -118,6 +125,8 @@
         @refresh-follow-up="handleRefreshFollowUp"
         @upload-images="handleUploadImages"
         @remove-image="handleRemoveImage"
+        @upload-documents="handleUploadDocuments"
+        @remove-document="handleRemoveDocument"
         @regenerate="handleRegenerate"
         @switch-free-model="handleSwitchFreeModel"
         @toggle-voice-input="toggleVoiceInput"
@@ -179,7 +188,7 @@ import SessionSidebar from './deepseek/SessionSidebar.vue';
 import TransformModal from './deepseek/modals/TransformModal.vue';
 import { useDeepseekApi, type GeneratedImageArtifact } from '@/composables/useDeepseekApi';
 import { useApiStore } from '@/stores/api';
-import { isImageModel, type SiliconFlowModel } from '@/services/siliconFlowClient';
+import { DEFAULT_FREE_IMAGE_MODEL, pickPreferredImageModel, type SiliconFlowModel } from '@/services/siliconFlowClient';
 import { imageService, ImageSize } from '@/services/imageService';
 import { aiGateway } from '@/core/ai/gateway';
 import { useSessionHistory } from '@/composables/useSessionHistory';
@@ -188,11 +197,12 @@ import { useHotTopics } from '@/composables/useHotTopics';
 import { useScroll } from '@/composables/useScroll';
 import { useTransform } from '@/composables/useTransform';
 import { useFollowUpSuggestions } from '@/composables/useFollowUpSuggestions';
-import { isReasoningModel, getModelConfig, isChatOrLLMModel, inferLocalModelType, supportsVision as checkSupportsVision, type ChatProvider, type ReasoningEffort } from '@/constants/modelConfig';
+import { isHybridThinkingModel, isReasoningModel, getModelConfig, isChatOrLLMModel, inferLocalModelType, supportsVision as checkSupportsVision, type ChatProvider, type ReasoningEffort } from '@/constants/modelConfig';
 import { useLocalModels } from '@/services/localModelService';
 import { useWebLlm } from '@/services/webLlmService';
 import { workspaceStorage } from '@/core/storage/repository';
 import { DEFAULT_PROJECT_ID } from '@/core/storage/db';
+import { parseDocumentFile, type ParsedDocumentAttachment } from '@/utils/documentParser';
 
 // 图片上传接口
 interface UploadedImage {
@@ -267,6 +277,18 @@ const availableModels = ref<SiliconFlowModel[]>([]);
 const preferredImageModel = ref<string>('');
 const composerMode = ref<'chat' | 'image'>('chat');
 const chatImageSize = ref<string>(ImageSize.Square);
+const autoToolsEnabled = ref(localStorage.getItem('magicforge_auto_tools') !== '0');
+watch(autoToolsEnabled, (val) => {
+  localStorage.setItem('magicforge_auto_tools', val ? '1' : '0');
+});
+const webSearchEnabled = ref(localStorage.getItem('magicforge_web_search') !== '0');
+watch(webSearchEnabled, (val) => {
+  localStorage.setItem('magicforge_web_search', val ? '1' : '0');
+});
+const thinkingEnabled = ref(localStorage.getItem('magicforge_thinking_enabled') !== '0');
+watch(thinkingEnabled, (val) => {
+  localStorage.setItem('magicforge_thinking_enabled', val ? '1' : '0');
+});
 const isLoadingModels = ref(false);
 const modelLoadError = ref('');
 
@@ -388,6 +410,16 @@ const {
 // 判断当前模型是否支持思考过程
 const showReasoningTab = computed(() => isReasoningModel(modelName.value));
 
+// 判断当前模型是否支持动态开关思考（混合思考模型如 Qwen3 / DeepSeek-V3.1 / GLM-4.5 / Seed-OSS）
+const canToggleThinking = computed(
+  () => activeProvider.value === 'cloud' && isHybridThinkingModel(modelName.value),
+);
+
+// 当前请求是否真正处于深度思考激活状态
+const isThinkingActive = computed(
+  () => showReasoningTab.value && (canToggleThinking.value ? thinkingEnabled.value : true),
+);
+
 // 获取当前模型类型
 const currentModelType = computed(() => {
   if (activeProvider.value !== 'cloud') {
@@ -405,6 +437,9 @@ const supportsVision = computed(() => {
 
 // 上传的图片列表
 const uploadedImages = ref<UploadedImage[]>([]);
+// 上传的文档列表（纯前端浏览器解析）
+const uploadedDocuments = ref<ParsedDocumentAttachment[]>([]);
+const isParsingDocs = ref(false);
 
 // 获取提示词store
 const promptStore = usePromptStore();
@@ -437,8 +472,11 @@ const loadAvailableModels = async () => {
   modelLoadError.value = '';
   try {
     const models = await aiGateway.listCloudModels({ apiUrl: apiUrl.value, apiKey: apiKey.value });
-    const imgModel = models.find((model) => isImageModel(model.id));
-    preferredImageModel.value = imgModel ? imgModel.id : '';
+    let resolvedImageModel = pickPreferredImageModel(models);
+    if (!resolvedImageModel && apiStore.mediaApiUrl.toLowerCase().includes('siliconflow')) {
+      resolvedImageModel = DEFAULT_FREE_IMAGE_MODEL;
+    }
+    preferredImageModel.value = resolvedImageModel;
     const chatModels = models
       .filter((model) => isChatOrLLMModel(model.id))
       .sort((a, b) => a.id.localeCompare(b.id));
@@ -815,6 +853,38 @@ const handleRemoveImage = (index: number) => {
   }
 };
 
+const handleUploadDocuments = async (files: File[]) => {
+  if (files.length === 0) return;
+  const remainingSlots = 4 - uploadedDocuments.value.length;
+  if (remainingSlots <= 0) {
+    ElMessage.warning('最多同时附加 4 个文档');
+    return;
+  }
+  const batch = files.slice(0, remainingSlots);
+  if (files.length > remainingSlots) {
+    ElMessage.info(`最多支持 4 个文档，已截取前 ${remainingSlots} 个`);
+  }
+
+  isParsingDocs.value = true;
+  try {
+    for (const file of batch) {
+      try {
+        const parsed = await parseDocumentFile(file);
+        uploadedDocuments.value.push(parsed);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : `解析「${file.name}」失败`;
+        ElMessage.warning(message);
+      }
+    }
+  } finally {
+    isParsingDocs.value = false;
+  }
+};
+
+const handleRemoveDocument = (index: number) => {
+  uploadedDocuments.value.splice(index, 1);
+};
+
 /**
  * 将文件转换为 base64
  */
@@ -857,7 +927,10 @@ const handleSendMessage = async () => {
   isSending.value = true;
 
   try {
-    if (!userInput.value.trim()) {
+    const rawInput = userInput.value.trim();
+    const hasDocs = composerMode.value === 'chat' && uploadedDocuments.value.length > 0;
+    const hasImages = composerMode.value === 'chat' && uploadedImages.value.length > 0;
+    if (!rawInput && !hasDocs && !hasImages) {
       return;
     }
 
@@ -876,6 +949,21 @@ const handleSendMessage = async () => {
       return;
     }
 
+    if (composerMode.value === 'chat' && hasImages && !supportsVision.value) {
+      const visionSlot = apiStore.defaultSlots.vision;
+      if (
+        activeProvider.value === 'cloud' &&
+        visionSlot &&
+        availableModels.value.some((m) => m.id === visionSlot)
+      ) {
+        modelName.value = visionSlot;
+        ElMessage.success(`已自动切换至默认视觉模型：${visionSlot}`);
+      } else {
+        ElMessage.warning('已附加图片，但当前模型不支持识图，请先在右下角切换至带「视觉」标识的模型');
+        return;
+      }
+    }
+
     if (composerMode.value === 'chat' && !modelName.value.trim()) {
       ElMessage.warning('请先在顶部模型选择器中选择一个模型');
       return;
@@ -886,7 +974,14 @@ const handleSendMessage = async () => {
       return;
     }
 
-    const input = userInput.value;
+    const input = rawInput || (
+      hasImages && hasDocs
+        ? '请结合我上传的图片和文档内容进行分析'
+        : hasImages
+          ? '请描述并分析我上传的图片内容'
+          : '请阅读并总结我上传的文档内容'
+    );
+    const docsPayload = hasDocs ? [...uploadedDocuments.value] : undefined;
 
     // 清除旧的思维内容
     reasoningContent.value = "";
@@ -912,6 +1007,8 @@ const handleSendMessage = async () => {
         role: 'assistant',
         content: '',
         isGeneratingImage: true,
+        pendingImagePrompt: input,
+        pendingImageSize: chatImageSize.value,
       });
 
       await nextTick();
@@ -928,14 +1025,16 @@ const handleSendMessage = async () => {
           guidance_scale: 7.5,
         });
         const url = res.images?.[0]?.url || '';
-        conversationHistory[assistantIndex].isGeneratingImage = false;
-        conversationHistory[assistantIndex].generatedImage = {
+        const artifact: GeneratedImageArtifact = {
           url,
           prompt: input,
           model: targetModel,
           seed: res.seed ?? null,
           imageSize: chatImageSize.value,
         };
+        conversationHistory[assistantIndex].isGeneratingImage = false;
+        conversationHistory[assistantIndex].generatedImage = artifact;
+        conversationHistory[assistantIndex].generatedImages = [artifact];
       } catch (imgErr: any) {
         const msg = String(imgErr?.message || '');
         conversationHistory[assistantIndex].isGeneratingImage = false;
@@ -1001,11 +1100,18 @@ const handleSendMessage = async () => {
         presencePenalty: presencePenalty.value,
         reasoningEffort: reasoningEffort.value,
         images: images.length > 0 ? images : undefined,
-        imageUrls: imageUrls.length > 0 ? imageUrls : undefined
+        imageUrls: imageUrls.length > 0 ? imageUrls : undefined,
+        documents: docsPayload,
+        enableTools: autoToolsEnabled.value,
+        enableWebSearch: webSearchEnabled.value,
+        enableThinking: canToggleThinking.value ? thinkingEnabled.value : undefined,
+        preferredImageModel: apiStore.activeCloudProviderId === apiStore.mediaCloudProviderId ? preferredImageModel.value : '',
+        defaultImageSize: chatImageSize.value
       });
 
-      // 清空上传的图片
+      // 清空上传的图片与文档
       uploadedImages.value = [];
+      uploadedDocuments.value = [];
     } else {
       // 准备图片数据
       const images = uploadedImages.value
@@ -1029,11 +1135,18 @@ const handleSendMessage = async () => {
         presencePenalty: presencePenalty.value,
         reasoningEffort: reasoningEffort.value,
         images: images.length > 0 ? images : undefined,
-        imageUrls: imageUrls.length > 0 ? imageUrls : undefined
+        imageUrls: imageUrls.length > 0 ? imageUrls : undefined,
+        documents: docsPayload,
+        enableTools: autoToolsEnabled.value,
+        enableWebSearch: webSearchEnabled.value,
+        enableThinking: canToggleThinking.value ? thinkingEnabled.value : undefined,
+        preferredImageModel: apiStore.activeCloudProviderId === apiStore.mediaCloudProviderId ? preferredImageModel.value : '',
+        defaultImageSize: chatImageSize.value
       });
 
-      // 清空上传的图片
+      // 清空上传的图片与文档
       uploadedImages.value = [];
+      uploadedDocuments.value = [];
 
       // 非流式模式也生成后续问题（仅云端有 Key 时触发）
       const lastMessage = conversationHistory[conversationHistory.length - 1];

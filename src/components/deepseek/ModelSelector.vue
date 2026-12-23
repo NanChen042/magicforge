@@ -4,12 +4,27 @@
     <button
       @click="isOpen = !isOpen"
       type="button"
-      class="group inline-flex items-center gap-2 min-h-[38px] sm:min-h-0 px-3 py-1.5 bg-white hover:bg-slate-50 border rounded-lg text-xs font-semibold shadow-2xs transition-all cursor-pointer select-none"
-      :class="isOpen ? 'border-blue-400 ring-2 ring-blue-500/10 text-blue-700 bg-blue-50/40' : 'border-slate-200 hover:border-blue-300 text-zinc-800'"
+      class="group inline-flex items-center transition-colors cursor-pointer select-none"
+      :class="compact
+        ? (isOpen
+          ? 'gap-1.5 h-8 px-2.5 rounded-lg bg-[#f1f2f4] text-slate-900 text-[13px] font-medium'
+          : 'gap-1.5 h-8 px-2.5 rounded-lg text-slate-700 hover:bg-[#f4f5f7] hover:text-slate-950 text-[13px] font-medium')
+        : [
+          'gap-2 min-h-[38px] sm:min-h-0 px-3 py-1.5 bg-white hover:bg-slate-50 border rounded-lg text-xs font-semibold shadow-2xs',
+          isOpen ? 'border-blue-400 ring-2 ring-blue-500/10 text-blue-700 bg-blue-50/40' : 'border-slate-200 hover:border-blue-300 text-zinc-800',
+        ]"
       title="切换 AI 模型与运行引擎"
     >
-      <!-- Model / Provider Icon -->
-      <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-[11px]" :class="activeTypeBadgeClass">
+      <!-- Compact official AI brand icon (no square background box) -->
+      <ModelBrandIcon
+        v-if="compact"
+        :model-id="modelValue"
+        :provider="activeProvider"
+        :size="16"
+      />
+
+      <!-- Standard boxed Model / Provider Icon -->
+      <span v-else class="flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-[11px]" :class="activeTypeBadgeClass">
         <svg v-if="activeProvider === 'webllm'" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect x="4" y="4" width="16" height="16" rx="2" />
           <rect x="9" y="9" width="6" height="6" />
@@ -39,7 +54,7 @@
       </span>
 
       <!-- Model Name -->
-      <span class="max-w-[132px] sm:max-w-[196px] truncate font-medium">
+      <span class="max-w-[132px] sm:max-w-[196px] truncate" :class="compact ? 'font-medium' : 'font-semibold'">
         {{ currentDisplayName }}
       </span>
 
@@ -47,26 +62,28 @@
       <span v-if="webLlmLoadingId" class="inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/80 rounded">
         {{ webLlmLoadProgress }}%
       </span>
-      <span v-else-if="activeProvider === 'ollama'" class="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/80 rounded">
+      <span v-else-if="!compact && activeProvider === 'ollama'" class="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/80 rounded">
         Ollama
       </span>
-      <span v-else-if="activeProvider === 'lmstudio'" class="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium bg-teal-50 text-teal-700 border border-teal-200/80 rounded">
+      <span v-else-if="!compact && activeProvider === 'lmstudio'" class="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium bg-teal-50 text-teal-700 border border-teal-200/80 rounded">
         LM Studio
       </span>
-      <span v-else-if="activeProvider === 'webllm'" class="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-200/80 rounded">
+      <span v-else-if="!compact && activeProvider === 'webllm'" class="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-200/80 rounded">
         WebGPU
       </span>
-      <span v-else-if="activeConfig?.free" class="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/80 rounded">
+      <span v-else-if="!compact && activeConfig?.free" class="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/80 rounded">
         免费
       </span>
-      <span v-else-if="activeType === 'reasoning'" class="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium bg-purple-50 text-purple-700 border border-purple-200/80 rounded">
+      <span v-else-if="!compact && activeType === 'reasoning'" class="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium bg-purple-50 text-purple-700 border border-purple-200/80 rounded">
         思考
       </span>
 
       <!-- Chevron Icon -->
       <svg
-        class="w-3.5 h-3.5 text-zinc-400 transition-transform duration-200 group-hover:text-zinc-600"
-        :class="{ 'rotate-180 text-blue-600': isOpen }"
+        class="w-3.5 h-3.5 text-slate-400 transition-transform duration-150"
+        :class="compact
+          ? { 'rotate-180': isOpen }
+          : { 'rotate-180 text-blue-600': isOpen, 'group-hover:text-zinc-600': !isOpen }"
         fill="none"
         viewBox="0 0 24 24"
         stroke="currentColor"
@@ -85,12 +102,185 @@
       leave-from-class="transform scale-100 opacity-100"
       leave-to-class="transform scale-95 opacity-0"
     >
+      <!-- Minimalist Compact Popover (Claude / Cursor shortlist menu) -->
       <div
-        v-if="isOpen"
-        class="absolute mt-2 w-[min(calc(100vw-1.5rem),480px)] bg-white rounded-xl shadow-2xl border border-slate-200/90 z-50 overflow-hidden flex flex-col text-slate-800"
-        :class="placement === 'right' ? 'right-0' : '-left-10 sm:left-0'"
-        style="max-height: min(560px, calc(100dvh - 10rem));"
+        v-if="isOpen && compact && !expandedMode"
+        class="absolute right-0 w-[252px] max-w-[calc(100vw-1.5rem)] bg-white rounded-[14px] border border-slate-200/85 shadow-[0_12px_32px_-8px_rgba(15,23,42,0.14),0_2px_6px_-1px_rgba(15,23,42,0.05)] p-1.5 z-50 text-slate-800"
+        :class="openUp ? 'bottom-full mb-2 origin-bottom-right' : 'top-full mt-2 origin-top-right'"
       >
+        <div class="max-h-[340px] overflow-y-auto custom-scrollbar">
+          <div v-if="loading && allProcessedModels.length === 0" class="py-5 flex items-center justify-center gap-2 text-xs text-slate-400">
+            <span class="w-3.5 h-3.5 border-2 border-slate-300 border-t-slate-600 rounded-full animate-spin" />
+            <span>正在加载模型...</span>
+          </div>
+
+          <div
+            v-else-if="compactCloudGroups.length === 0 && compactLocalItems.length === 0 && compactWebLlmItems.length === 0"
+            class="px-3 py-4 text-center space-y-2.5"
+          >
+            <p class="text-xs text-slate-500">暂无可用模型</p>
+            <div class="flex items-center justify-center gap-3">
+              <button
+                type="button"
+                @click="handleOpenCloudConfig"
+                class="text-xs font-medium text-blue-600 hover:underline cursor-pointer"
+              >
+                配置 API Key
+              </button>
+              <button
+                type="button"
+                @click.stop="openExpandedLocal"
+                class="text-xs font-medium text-slate-600 hover:underline cursor-pointer"
+              >
+                本地 / 离线
+              </button>
+            </div>
+          </div>
+
+          <template v-else>
+            <!-- Grouped Cloud Shortlist -->
+            <template v-for="(group, gIdx) in compactCloudGroups" :key="group.key">
+              <div v-if="gIdx > 0" class="my-1 border-t border-slate-100" />
+              <button
+                v-for="item in group.items"
+                :key="item.id"
+                type="button"
+                @click="selectModel(item.id, 'cloud')"
+                class="w-full flex items-center gap-2.5 px-2.5 py-[7px] rounded-[9px] text-[13px] transition-colors cursor-pointer"
+                :class="activeProvider === 'cloud' && modelValue === item.id
+                  ? 'bg-[#f2f3f5] text-slate-900 font-medium'
+                  : 'text-slate-700 hover:bg-[#f6f7f9] hover:text-slate-950'"
+                :title="item.id"
+              >
+                <ModelBrandIcon :model-id="item.id" provider="cloud" :size="16" />
+                <span class="flex-1 truncate text-left">{{ item.displayName }}</span>
+                <svg
+                  v-if="activeProvider === 'cloud' && modelValue === item.id"
+                  class="w-3.5 h-3.5 text-slate-700 shrink-0"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  stroke-width="2.4"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+              </button>
+            </template>
+
+            <!-- Detected Local Models (if any) -->
+            <template v-if="compactLocalItems.length > 0">
+              <div class="my-1 border-t border-slate-100" />
+              <button
+                v-for="item in compactLocalItems"
+                :key="`${item.provider}:${item.id}`"
+                type="button"
+                @click="selectModel(item.id, item.provider)"
+                class="w-full flex items-center gap-2.5 px-2.5 py-[7px] rounded-[9px] text-[13px] transition-colors cursor-pointer"
+                :class="activeProvider === item.provider && modelValue === item.id
+                  ? 'bg-[#f2f3f5] text-slate-900 font-medium'
+                  : 'text-slate-700 hover:bg-[#f6f7f9] hover:text-slate-950'"
+              >
+                <ModelBrandIcon :model-id="item.id" :provider="item.provider" :size="16" />
+                <span class="flex-1 truncate text-left">{{ item.name }}</span>
+                <svg
+                  v-if="activeProvider === item.provider && modelValue === item.id"
+                  class="w-3.5 h-3.5 text-slate-700 shrink-0"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  stroke-width="2.4"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+              </button>
+            </template>
+
+            <!-- Loaded/Cached WebGPU Models (if any) -->
+            <template v-if="compactWebLlmItems.length > 0">
+              <div class="my-1 border-t border-slate-100" />
+              <button
+                v-for="item in compactWebLlmItems"
+                :key="item.id"
+                type="button"
+                @click="handleSelectWebLlm(item.id)"
+                class="w-full flex items-center gap-2.5 px-2.5 py-[7px] rounded-[9px] text-[13px] transition-colors cursor-pointer"
+                :class="activeProvider === 'webllm' && modelValue === item.id
+                  ? 'bg-[#f2f3f5] text-slate-900 font-medium'
+                  : 'text-slate-700 hover:bg-[#f6f7f9] hover:text-slate-950'"
+              >
+                <ModelBrandIcon :model-id="item.id" provider="webllm" :size="16" />
+                <span class="flex-1 truncate text-left">{{ item.name }}</span>
+                <svg
+                  v-if="activeProvider === 'webllm' && modelValue === item.id"
+                  class="w-3.5 h-3.5 text-slate-700 shrink-0"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  stroke-width="2.4"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+              </button>
+            </template>
+          </template>
+        </div>
+
+        <!-- Quiet single-line footer -->
+        <div class="mt-1 pt-1 border-t border-slate-100 flex items-center justify-between gap-1 px-1 text-[11px] text-slate-500">
+          <button
+            type="button"
+            @click.stop="openExpandedCloud"
+            class="px-1.5 py-1 rounded-md hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer truncate"
+          >
+            全部模型<span v-if="allProcessedModels.length > 0" class="text-slate-400 ml-0.5">({{ allProcessedModels.length }})</span>
+          </button>
+          <div class="flex items-center gap-0.5 shrink-0">
+            <button
+              type="button"
+              @click.stop="openExpandedLocal"
+              class="px-1.5 py-1 rounded-md hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer"
+            >
+              本地/离线
+            </button>
+            <button
+              type="button"
+              @click="handleOpenModelManager"
+              class="px-1.5 py-1 rounded-md hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer"
+            >
+              管理
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Full 3-Track Expanded Popover (for !compact or expandedMode) -->
+      <div
+        v-else-if="isOpen"
+        class="absolute w-[min(calc(100vw-1.5rem),480px)] bg-white rounded-xl shadow-2xl border border-slate-200/90 z-50 overflow-hidden flex flex-col text-slate-800"
+        :class="[
+          placement === 'right' ? 'right-0' : '-left-10 sm:left-0',
+          openUp ? 'bottom-full mb-2 origin-bottom-right' : 'mt-2',
+        ]"
+        style="max-height: min(520px, calc(100dvh - 10rem));"
+      >
+        <!-- Back to compact bar (when expanded from compact menu) -->
+        <div v-if="compact && expandedMode" class="px-3 pt-2 pb-1 bg-slate-50/70 flex items-center justify-between">
+          <button
+            type="button"
+            @click.stop="expandedMode = false"
+            class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-slate-900 cursor-pointer"
+          >
+            <span>← 返回精简列表</span>
+          </button>
+          <span class="text-[10.5px] text-slate-400">完整模型库与本地引擎</span>
+        </div>
+
         <!-- Top 3-Track Segmented Switcher -->
         <div class="p-2.5 border-b border-slate-100 bg-slate-50/70">
           <div class="grid grid-cols-3 gap-1 p-1 rounded-lg bg-slate-200/60">
@@ -282,30 +472,10 @@
                 : 'bg-white hover:bg-slate-50/80 border-transparent hover:border-slate-200/90 text-zinc-700'"
             >
               <div
-                class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border transition-colors mt-0.5 text-xs font-mono font-bold"
-                :class="activeProvider === 'cloud' && item.id === modelValue ? 'bg-blue-600 border-blue-600 text-white shadow-2xs' : getModelBadgeStyle(item)"
+                class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border transition-colors mt-0.5 bg-white"
+                :class="activeProvider === 'cloud' && item.id === modelValue ? 'border-blue-300 shadow-2xs' : 'border-slate-200/80'"
               >
-                <template v-if="item.type === 'reasoning'">
-                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M12 2a6 6 0 0 0-6 6c0 2.5 1.5 4.5 3.5 5.5V17a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-3.5C16.5 12.5 18 10.5 18 8a6 6 0 0 0-6-6z"/>
-                    <path d="M9 21h6"/>
-                  </svg>
-                </template>
-                <template v-else-if="item.type === 'multimodal'">
-                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
-                    <circle cx="12" cy="12" r="3"/>
-                  </svg>
-                </template>
-                <template v-else-if="item.type === 'coder'">
-                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="16 18 22 12 16 6"/>
-                    <polyline points="8 6 2 12 8 18"/>
-                  </svg>
-                </template>
-                <template v-else>
-                  <span class="text-[11px] font-black">{{ getModelBrandText(item.id) }}</span>
-                </template>
+                <ModelBrandIcon :model-id="item.id" provider="cloud" :size="18" />
               </div>
 
               <div class="min-w-0 flex-1">
@@ -719,6 +889,7 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { ElMessage } from 'element-plus';
 import { useApiStore } from '@/stores/api';
+import ModelBrandIcon from './ModelBrandIcon.vue';
 import type { SiliconFlowModel } from '@/services/siliconFlowClient';
 import type { LocalModelInfo, LocalServiceStatus, PullProgressState } from '@/services/localModelService';
 import type { WebLlmModelOption } from '@/services/webLlmService';
@@ -740,6 +911,8 @@ const props = withDefaults(defineProps<{
   loading?: boolean;
   error?: string;
   placement?: 'left' | 'right';
+  compact?: boolean;
+  openUp?: boolean;
   ollamaModels?: LocalModelInfo[];
   ollamaStatus?: LocalServiceStatus;
   ollamaError?: string;
@@ -761,6 +934,8 @@ const props = withDefaults(defineProps<{
   loading: false,
   error: '',
   placement: 'left',
+  compact: false,
+  openUp: false,
   ollamaModels: () => [],
   ollamaStatus: 'idle',
   ollamaError: '',
@@ -795,6 +970,7 @@ const emit = defineEmits<{
 
 const apiStore = useApiStore();
 const isOpen = ref(false);
+const expandedMode = ref(false);
 const activeTrack = ref<'cloud' | 'local' | 'webllm'>('cloud');
 const searchQuery = ref('');
 const activeTab = ref<'pinned' | 'all' | 'featured' | 'reasoning' | 'chat' | 'vision' | 'free'>('all');
@@ -824,10 +1000,24 @@ const filterTabs = computed(() => {
 });
 
 watch(isOpen, (open) => {
-  if (open && activeTrack.value === 'cloud') {
+  if (!open) {
+    expandedMode.value = false;
+    return;
+  }
+  if (activeTrack.value === 'cloud') {
     activeTab.value = pinnedCount.value > 0 ? 'pinned' : 'all';
   }
 });
+
+const openExpandedCloud = () => {
+  expandedMode.value = true;
+  activeTrack.value = 'cloud';
+};
+
+const openExpandedLocal = () => {
+  expandedMode.value = true;
+  switchTrack('local');
+};
 
 const totalLocalModels = computed(() => props.ollamaModels.length + props.lmStudioModels.length);
 const isCheckingLocal = computed(() => props.ollamaStatus === 'checking' || props.lmStudioStatus === 'checking');
@@ -982,6 +1172,119 @@ const getModelBadgeStyle = (item: EnhancedModelItem): string => {
   if (lower.includes('yi')) return 'bg-amber-50 text-amber-700 border-amber-200';
   return 'bg-slate-50 text-slate-700 border-slate-200';
 };
+
+const FAMILY_ORDER = ['deepseek', 'qwen', 'seed', 'glm', 'claude', 'openai', 'gemini', 'kimi', 'other'];
+
+function getModelFamily(id: string): { key: string; label: string; colorClass: string } {
+  const lower = (id || '').toLowerCase();
+  if (lower.includes('deepseek')) return { key: 'deepseek', label: 'DeepSeek', colorClass: 'text-[#2563eb]' };
+  if (lower.includes('qwen')) return { key: 'qwen', label: 'Qwen', colorClass: 'text-[#7c3aed]' };
+  if (lower.includes('seed') || lower.includes('bytedance') || lower.includes('doubao')) {
+    return { key: 'seed', label: 'Seed', colorClass: 'text-[#0ea5e9]' };
+  }
+  if (lower.includes('glm') || lower.includes('zhipu') || lower.includes('chatglm')) {
+    return { key: 'glm', label: 'GLM', colorClass: 'text-[#10b981]' };
+  }
+  if (lower.includes('claude') || lower.includes('anthropic')) {
+    return { key: 'claude', label: 'Claude', colorClass: 'text-[#d97757]' };
+  }
+  if (/(gpt|openai|\bo1\b|\bo3\b|\bo4\b)/.test(lower)) {
+    return { key: 'openai', label: 'OpenAI', colorClass: 'text-slate-800' };
+  }
+  if (lower.includes('gemini') || lower.includes('google')) {
+    return { key: 'gemini', label: 'Gemini', colorClass: 'text-[#2563eb]' };
+  }
+  if (lower.includes('kimi') || lower.includes('moonshot')) {
+    return { key: 'kimi', label: 'Kimi', colorClass: 'text-[#0f172a]' };
+  }
+  return { key: 'other', label: 'Other', colorClass: 'text-slate-500' };
+}
+
+const activeFamily = computed(() => getModelFamily(props.modelValue));
+
+const activeFamilyColorClass = computed(() => {
+  if (props.activeProvider === 'webllm') return 'text-indigo-600';
+  if (props.activeProvider === 'ollama' || props.activeProvider === 'lmstudio') return 'text-emerald-600';
+  return activeFamily.value.colorClass;
+});
+
+const compactCloudGroups = computed<Array<{ key: string; items: EnhancedModelItem[] }>>(() => {
+  const pool = allProcessedModels.value;
+  if (pool.length === 0) return [];
+
+  const chosen: EnhancedModelItem[] = [];
+  const seen = new Set<string>();
+  const familyCounts = new Map<string, number>();
+
+  const addItem = (item: EnhancedModelItem) => {
+    if (seen.has(item.id)) return;
+    seen.add(item.id);
+    const key = getModelFamily(item.id).key;
+    familyCounts.set(key, (familyCounts.get(key) || 0) + 1);
+    chosen.push(item);
+  };
+
+  const pinnedIds = apiStore.activePinnedModels;
+  if (pinnedIds.length > 0) {
+    for (const id of pinnedIds) {
+      const found = pool.find((m) => m.id === id);
+      if (found) addItem(found);
+    }
+    if (props.activeProvider === 'cloud' && props.modelValue) {
+      const active = pool.find((m) => m.id === props.modelValue);
+      if (active) addItem(active);
+    }
+  } else {
+    if (props.activeProvider === 'cloud' && props.modelValue) {
+      const active = pool.find((m) => m.id === props.modelValue);
+      if (active) addItem(active);
+    }
+
+    for (const item of pool) {
+      if (chosen.length >= 9) break;
+      if (!item.isCurated) continue;
+      const key = getModelFamily(item.id).key;
+      if ((familyCounts.get(key) || 0) >= 3) continue;
+      addItem(item);
+    }
+
+    if (chosen.length < 6) {
+      for (const item of pool) {
+        if (chosen.length >= 8) break;
+        const key = getModelFamily(item.id).key;
+        if ((familyCounts.get(key) || 0) >= 3) continue;
+        addItem(item);
+      }
+    }
+  }
+
+  const bucket = new Map<string, EnhancedModelItem[]>();
+  for (const item of chosen) {
+    const key = getModelFamily(item.id).key;
+    const arr = bucket.get(key) || [];
+    arr.push(item);
+    bucket.set(key, arr);
+  }
+
+  return FAMILY_ORDER
+    .filter((key) => bucket.has(key))
+    .map((key) => ({ key, items: bucket.get(key)! }));
+});
+
+const compactLocalItems = computed<Array<{ id: string; name: string; provider: 'ollama' | 'lmstudio' }>>(() => {
+  const list: Array<{ id: string; name: string; provider: 'ollama' | 'lmstudio' }> = [];
+  for (const m of props.ollamaModels) {
+    list.push({ id: m.id, name: m.name, provider: 'ollama' });
+  }
+  for (const m of props.lmStudioModels) {
+    list.push({ id: m.id, name: m.name, provider: 'lmstudio' });
+  }
+  return list.slice(0, 4);
+});
+
+const compactWebLlmItems = computed<WebLlmModelOption[]>(() =>
+  props.webLlmModels.filter((m) => m.id === props.webLlmLoadedId || props.webLlmCachedIds.includes(m.id)).slice(0, 3),
+);
 
 const isWebLlmCached = (id: string) => props.webLlmCachedIds.includes(id);
 

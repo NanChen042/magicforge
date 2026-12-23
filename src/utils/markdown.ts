@@ -42,8 +42,303 @@ const md = new MarkdownIt({
 const LANGUAGE_HINTS = new Set([
   'bash', 'c', 'cpp', 'csharp', 'css', 'go', 'html', 'java', 'javascript',
   'json', 'kotlin', 'markdown', 'php', 'python', 'rust', 'sql', 'swift',
-  'text', 'toml', 'tsx', 'typescript', 'xml', 'yaml', 'vue', 'mermaid'
+  'text', 'toml', 'tsx', 'typescript', 'xml', 'yaml', 'vue', 'mermaid',
+  'layers', 'compare', 'showcase'
 ]);
+
+const VISUAL_BLOCK_LANGS = new Set(['layers', 'compare', 'showcase']);
+
+function isSafeHttpUrl(url: unknown): url is string {
+  return typeof url === 'string' && /^https?:\/\//i.test(url.trim());
+}
+
+const LAYER_TONES = new Set(['blue', 'indigo', 'emerald', 'amber', 'violet', 'slate']);
+const DEFAULT_LAYER_CYCLE = ['blue', 'indigo', 'emerald', 'violet', 'amber', 'slate'];
+
+/**
+ * Repair common LLM JSON glitches (leading // comments, /* comments *\/, trailing commas,
+ * unescaped raw newlines inside quoted strings) without breaking https:// URLs.
+ */
+function repairJsonText(raw: string): string {
+  // Strip block comments and line-leading // comments only
+  let cleaned = raw
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^[ \t]*\/\/.*$/gm, '')
+    .trim();
+
+  // Extract outermost JSON object or array
+  const firstObj = cleaned.indexOf('{');
+  const firstArr = cleaned.indexOf('[');
+  const start = firstObj === -1 ? firstArr : firstArr === -1 ? firstObj : Math.min(firstObj, firstArr);
+  if (start > 0) cleaned = cleaned.slice(start);
+
+  const openChar = cleaned[0];
+  const closeChar = openChar === '[' ? ']' : '}';
+  const lastClose = cleaned.lastIndexOf(closeChar);
+  if (lastClose > 0) cleaned = cleaned.slice(0, lastClose + 1);
+
+  // Escape unescaped raw newlines/tabs inside double-quoted strings
+  let out = '';
+  let inString = false;
+  let escaped = false;
+  for (let i = 0; i < cleaned.length; i += 1) {
+    const ch = cleaned[i];
+    if (inString) {
+      if (escaped) {
+        out += ch;
+        escaped = false;
+      } else if (ch === '\\') {
+        out += ch;
+        escaped = true;
+      } else if (ch === '"') {
+        out += ch;
+        inString = false;
+      } else if (ch === '\n') {
+        out += '\\n';
+      } else if (ch === '\r') {
+        // skip CR
+      } else if (ch === '\t') {
+        out += '\\t';
+      } else {
+        out += ch;
+      }
+    } else {
+      out += ch;
+      if (ch === '"') inString = true;
+    }
+  }
+
+  // Remove trailing commas before } or ]
+  return out.replace(/,\s*([}\]])/g, '$1');
+}
+
+/**
+ * Progressively extract complete top-level `{ ... }` objects from an array section
+ * so visual blocks stream live item-by-item before the closing fence arrives.
+ */
+function parseProgressiveVisualJson(
+  language: string,
+  rawCode: string,
+): { title: string; list: any[] } | null {
+  const trimmed = rawCode.trim();
+  if (!trimmed) return null;
+
+  const listKey = language === 'layers' ? 'layers' : language === 'compare' ? 'columns' : 'items';
+
+  // Tier 1: strict JSON.parse
+  try {
+    const parsed = JSON.parse(trimmed);
+    const list = Array.isArray(parsed)
+      ? parsed
+      : (Array.isArray(parsed?.[listKey]) ? parsed[listKey] : []);
+    if (list.length > 0) {
+      return {
+        title: typeof parsed?.title === 'string' ? parsed.title.trim() : '',
+        list,
+      };
+    }
+  } catch {
+    // continue to Tier 2
+  }
+
+  // Tier 2: auto-repaired JSON.parse
+  try {
+    const repaired = repairJsonText(trimmed);
+    const parsed = JSON.parse(repaired);
+    const list = Array.isArray(parsed)
+      ? parsed
+      : (Array.isArray(parsed?.[listKey]) ? parsed[listKey] : []);
+    if (list.length > 0) {
+      return {
+        title: typeof parsed?.title === 'string' ? parsed.title.trim() : '',
+        list,
+      };
+    }
+  } catch {
+    // continue to Tier 3
+  }
+
+  // Tier 3: streaming / partial object scanner
+  let title = '';
+  if (language === 'layers') {
+    const titleMatch = trimmed.match(/"title"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+    if (titleMatch) {
+      try {
+        title = JSON.parse(`"${titleMatch[1]}"`).trim();
+      } catch {
+        title = titleMatch[1].trim();
+      }
+    }
+  }
+
+  const keyIdx = trimmed.indexOf(`"${listKey}"`);
+  let arrStart = -1;
+  if (keyIdx >= 0) {
+    arrStart = trimmed.indexOf('[', keyIdx);
+  } else if (trimmed.startsWith('[')) {
+    arrStart = 0;
+  } else {
+    arrStart = trimmed.indexOf('[');
+  }
+  if (arrStart < 0) return null;
+
+  const list: any[] = [];
+  let inString = false;
+  let escaped = false;
+  let depth = 0;
+  let objStart = -1;
+
+  for (let i = arrStart + 1; i < trimmed.length; i += 1) {
+    const ch = trimmed[i];
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (ch === '\\') {
+        escaped = true;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+
+    if (ch === '"') {
+      inString = true;
+    } else if (ch === '{') {
+      if (depth === 0) objStart = i;
+      depth += 1;
+    } else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0 && objStart >= 0) {
+        const chunk = trimmed.slice(objStart, i + 1);
+        try {
+          const obj = JSON.parse(repairJsonText(chunk));
+          if (obj && typeof obj === 'object') {
+            list.push(obj);
+          }
+        } catch {
+          // ignore malformed partial item
+        }
+        objStart = -1;
+      } else if (depth < 0) {
+        depth = 0;
+      }
+    } else if (ch === ']' && depth === 0) {
+      break;
+    }
+  }
+
+  if (list.length === 0) return null;
+  return { title, list };
+}
+
+function renderVisualBlock(language: string, code: string, isClosedFence: boolean): string {
+  const parsed = parseProgressiveVisualJson(language, code);
+
+  if (!parsed || parsed.list.length === 0) {
+    if (!isClosedFence) {
+      return '<div class="mf-visual-loading"><span class="mf-visual-dot" aria-hidden="true"></span><span>正在绘制可视化图块…</span></div>\n';
+    }
+    const fallbackText = code.trim();
+    if (!fallbackText) return '';
+    return `<pre class="mf-visual-fallback"><code>${escapeHtml(fallbackText)}</code></pre>\n`;
+  }
+
+  if (language === 'layers') {
+    const rawLayers = parsed.list;
+    const cardTitle = parsed.title
+      ? `<div class="mf-layers-title">${escapeHtml(parsed.title)}</div>`
+      : '';
+    const bands = rawLayers
+      .slice(0, 8)
+      .map((layer: any, idx: number) => {
+        const tone = typeof layer?.tone === 'string' && LAYER_TONES.has(layer.tone)
+          ? layer.tone
+          : DEFAULT_LAYER_CYCLE[idx % DEFAULT_LAYER_CYCLE.length];
+        const title = escapeHtml(String(layer?.title || ''));
+        const subtitle = layer?.subtitle
+          ? `<div class="mf-layer-subtitle">${escapeHtml(String(layer.subtitle))}</div>`
+          : '';
+        const connector = idx < rawLayers.length - 1
+          ? `<div class="mf-layer-connector" aria-hidden="true">${layer?.arrow === 'both' ? '↕' : '↓'}</div>`
+          : '';
+        return `<div class="mf-layer-band mf-tone-${tone}">
+            <div class="mf-layer-title">${title}</div>
+            ${subtitle}
+          </div>${connector}`;
+      })
+      .join('');
+    return `<div class="mf-layers-card">${cardTitle}${bands}</div>\n`;
+  }
+
+  if (language === 'compare') {
+    const shown = parsed.list.slice(0, 3);
+    const colsClass = shown.length === 3 ? 'mf-compare-3' : shown.length === 2 ? 'mf-compare-2' : 'mf-compare-1';
+    const cardsHtml = shown
+      .map((col: any) => {
+        const imgHtml = isSafeHttpUrl(col?.image)
+          ? `<div class="mf-compare-media"><img src="${escapeHtml(col.image.trim())}" alt="${escapeHtml(String(col?.title || ''))}" loading="lazy" onerror="this.parentElement.style.display='none'" /></div>`
+          : '';
+        const badgeHtml = col?.badge
+          ? `<span class="mf-compare-badge">${escapeHtml(String(col.badge))}</span>`
+          : '';
+        const points = Array.isArray(col?.points) ? col.points : [];
+        const pointsHtml = points.length > 0
+          ? `<ul class="mf-compare-points">${points.map((pt: any) => `<li>${escapeHtml(String(pt))}</li>`).join('')}</ul>`
+          : '';
+        return `<div class="mf-compare-card">
+            ${imgHtml}
+            <div class="mf-compare-body">
+              <div class="mf-compare-head">
+                <span class="mf-compare-title">${escapeHtml(String(col?.title || ''))}</span>
+                ${badgeHtml}
+              </div>
+              ${pointsHtml}
+            </div>
+          </div>`;
+      })
+      .join('');
+    return `<div class="mf-compare-grid ${colsClass}">${cardsHtml}</div>\n`;
+  }
+
+  // showcase
+  const items = parsed.list.slice(0, 8);
+  const hasAnyImage = items.some((item: any) => isSafeHttpUrl(item?.image));
+
+  if (hasAnyImage) {
+    const rowsHtml = items
+      .map((item: any) => {
+        const thumbHtml = isSafeHttpUrl(item?.image)
+          ? `<div class="mf-showcase-thumb">
+              <img src="${escapeHtml(item.image.trim())}" alt="${escapeHtml(String(item?.title || ''))}" loading="lazy" onerror="this.parentElement.style.display='none'" />
+            </div>`
+          : '';
+        return `<div class="mf-showcase-item">
+            ${thumbHtml}
+            <div class="mf-showcase-content">
+              <div class="mf-showcase-title">${escapeHtml(String(item?.title || ''))}</div>
+              <p class="mf-showcase-desc">${escapeHtml(String(item?.description || ''))}</p>
+            </div>
+          </div>`;
+      })
+      .join('');
+    return `<div class="mf-showcase-list">${rowsHtml}</div>\n`;
+  }
+
+  // Clean 2-column editorial card grid when no real images are returned (no oversized pastel number squares)
+  const cardsHtml = items
+    .map((item: any, idx: number) => {
+      const badgeText = escapeHtml(String(item?.badge || String(idx + 1).padStart(2, '0')));
+      return `<div class="mf-showcase-card">
+          <div class="mf-showcase-card-head">
+            <span class="mf-showcase-index">${badgeText}</span>
+            <span class="mf-showcase-title">${escapeHtml(String(item?.title || ''))}</span>
+          </div>
+          <p class="mf-showcase-desc">${escapeHtml(String(item?.description || ''))}</p>
+        </div>`;
+    })
+    .join('');
+  return `<div class="mf-showcase-grid">${cardsHtml}</div>\n`;
+}
 
 function escapeHtml(value: string): string {
   return md.utils.escapeHtml(value);
@@ -132,7 +427,7 @@ function normalizeFence(token: { info: string; content: string }) {
     }
   }
 
-  if (language !== 'mermaid' && (!language || !hljs.getLanguage(language))) {
+  if (language !== 'mermaid' && !VISUAL_BLOCK_LANGS.has(language) && (!language || !hljs.getLanguage(language))) {
     language = 'text';
   }
 
@@ -213,7 +508,7 @@ md.renderer.rules.table_open = () => '<div class="markdown-table-wrap"><table cl
 md.renderer.rules.table_close = () => '</table></div>\n';
 
 // Custom fence renderer for code blocks and mermaid
-md.renderer.rules.fence = (tokens, index) => {
+md.renderer.rules.fence = (tokens, index, _options, env) => {
   const token = tokens[index];
   const { language, code } = normalizeFence(token);
 
@@ -225,6 +520,12 @@ md.renderer.rules.fence = (tokens, index) => {
         <div class="mermaid-chart flex justify-center" id="${mId}" data-mermaid="${escapeHtml(code)}">${escapeHtml(code)}</div>
       </div>
     </div>\n`;
+  }
+
+  // Special handling for structured visual explanation blocks (layers / compare / showcase)
+  if (VISUAL_BLOCK_LANGS.has(language)) {
+    const isClosedFence = !env?.streaming || index < tokens.length - 1;
+    return renderVisualBlock(language, code, isClosedFence);
   }
 
   const codeId = `code-block-${Date.now()}-${codeBlockId++}`;
@@ -330,7 +631,7 @@ export function formatMarkdown(text: string, options?: { streaming?: boolean }):
   const source = options?.streaming ? stabilizeStreamingMarkdown(text) : text;
   const unwrapped = unwrapJsonEnvelope(source);
   const { processedText, mathPlaceholders } = preprocessMath(unwrapped);
-  let html = md.render(processedText);
+  let html = md.render(processedText, { streaming: Boolean(options?.streaming) });
 
   // Restore KaTeX placeholders safely without interpreting `$` replacement patterns
   mathPlaceholders.forEach((renderedMath, placeholder) => {

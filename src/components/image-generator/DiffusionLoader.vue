@@ -1,53 +1,24 @@
 <template>
-  <div class="diffusion-loader relative w-full h-full overflow-hidden bg-slate-50 select-none">
-    <!-- 潜空间漂移流体色块 -->
+  <div class="ig-wrap" :class="compact ? 'w-full h-full' : 'w-full'">
     <div
-      aria-hidden="true"
-      class="dl-blob dl-blob-1 pointer-events-none absolute -top-1/4 -left-1/4 w-[85%] h-[85%] rounded-full bg-radial from-blue-400/35 via-sky-300/20 to-transparent blur-2xl"
-    />
-    <div
-      aria-hidden="true"
-      class="dl-blob dl-blob-2 pointer-events-none absolute -bottom-1/4 -right-1/4 w-[85%] h-[85%] rounded-full bg-radial from-indigo-400/30 via-blue-300/20 to-transparent blur-2xl"
-    />
-    <div
-      aria-hidden="true"
-      class="dl-blob dl-blob-3 pointer-events-none absolute inset-[12%] rounded-full bg-radial from-cyan-300/25 via-sky-200/15 to-transparent blur-2xl"
-    />
-
-    <!-- 细腻磨砂底纹 + 玻璃扫光 -->
-    <div
-      aria-hidden="true"
-      class="pointer-events-none absolute inset-0 backdrop-blur-[18px] bg-white/35"
-    />
-    <div
-      aria-hidden="true"
-      class="dl-sheen pointer-events-none absolute inset-y-0 -left-1/2 w-1/2 bg-gradient-to-r from-transparent via-white/55 to-transparent skew-x-[-18deg]"
-    />
-
-    <!-- 极简显影阶段信息与 2px 进度条 -->
-    <div
-      class="relative z-10 h-full w-full flex flex-col items-center justify-center text-center"
-      :class="compact ? 'p-4 gap-2.5' : 'p-6 gap-3.5'"
+      class="ig-canvas"
+      :class="compact ? 'w-full h-full rounded-none border-0' : 'aspect-square rounded-[16px]'"
+      role="img"
+      :aria-label="prompt ? `正在生成图像：${prompt}` : '正在生成图像'"
     >
-      <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-white/75 backdrop-blur-md border border-white/80 shadow-2xs">
-        <span class="relative flex h-1.5 w-1.5">
-          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75" />
-          <span class="relative inline-flex rounded-full h-1.5 w-1.5 bg-blue-600" />
-        </span>
-        <span class="text-xs font-medium text-slate-700">{{ stageLabel }}</span>
-      </div>
+      <span class="ig-dots" aria-hidden="true" />
+      <span class="ig-glow" aria-hidden="true" />
+      <span v-if="formattedResolution" class="ig-res">{{ formattedResolution }}</span>
+    </div>
 
-      <div class="w-36 sm:w-44 space-y-1.5">
-        <div class="w-full h-[2px] rounded-full bg-slate-900/10 overflow-hidden">
-          <div
-            class="h-full bg-gradient-to-r from-sky-500 to-blue-600 transition-all duration-300 rounded-full"
-            :style="{ width: `${Math.max(4, Math.min(100, progress))}%` }"
-          />
-        </div>
-        <div class="text-[11px] font-mono tabular-nums text-slate-500">
-          {{ progress }}% · 约 {{ estimatedTime }}s
-        </div>
+    <div v-if="showMeta" class="ig-meta">
+      <div class="ig-meta-top">
+        <span class="ig-label">正在生成图像</span>
+        <span v-if="hasNumericProgress" class="ig-pct">
+          {{ clampedProgress }}%<template v-if="estimatedTime"> · 约 {{ estimatedTime }}s</template>
+        </span>
       </div>
+      <span v-if="prompt" class="ig-prompt">“{{ prompt }}”</span>
     </div>
   </div>
 </template>
@@ -56,56 +27,148 @@
 import { computed } from 'vue';
 
 const props = withDefaults(defineProps<{
+  prompt?: string;
+  resolution?: string;
   progress?: number;
   estimatedTime?: number;
   compact?: boolean;
+  showMeta?: boolean;
 }>(), {
-  progress: 0,
-  estimatedTime: 12,
+  prompt: '',
+  resolution: '',
+  progress: undefined,
+  estimatedTime: undefined,
   compact: false,
+  showMeta: true,
 });
 
-const stageLabel = computed(() => {
-  if (props.progress < 30) return '解析画面构图';
-  if (props.progress < 75) return '潜空间去噪中';
-  return '细节显影中';
+const hasNumericProgress = computed(() => typeof props.progress === 'number' && Number.isFinite(props.progress));
+
+const clampedProgress = computed(() => {
+  if (!hasNumericProgress.value) return 0;
+  return Math.max(4, Math.min(100, Math.round(props.progress as number)));
+});
+
+const formattedResolution = computed(() => {
+  const raw = (props.resolution || '').trim();
+  if (!raw) return '1024 × 1024';
+  return raw.replace(/\s*[xX×*]\s*/, ' × ');
 });
 </script>
 
 <style scoped>
-.dl-blob-1 {
-  animation: dl-drift-a 6.5s ease-in-out infinite alternate;
-}
-.dl-blob-2 {
-  animation: dl-drift-b 7.5s ease-in-out infinite alternate;
-}
-.dl-blob-3 {
-  animation: dl-drift-c 5.5s ease-in-out infinite alternate;
-}
-.dl-sheen {
-  animation: dl-sweep 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+.ig-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-family: inherit;
+  user-select: none;
 }
 
-@keyframes dl-drift-a {
-  0% { transform: translate(0, 0) scale(1); }
-  100% { transform: translate(22%, 16%) scale(1.18); }
+.ig-canvas {
+  position: relative;
+  overflow: hidden;
+  background: #f5f8ff;
+  border: 1px solid rgba(37, 99, 235, 0.1);
 }
-@keyframes dl-drift-b {
-  0% { transform: translate(0, 0) scale(1.05); }
-  100% { transform: translate(-20%, -18%) scale(0.92); }
+
+.ig-dots {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(37, 99, 235, 0.22) 1.15px, transparent 1.15px);
+  background-size: 14px 14px;
+  -webkit-mask-image: radial-gradient(ellipse 85% 85% at 50% 50%, #000 45%, rgba(0, 0, 0, 0.45) 100%);
+  mask-image: radial-gradient(ellipse 85% 85% at 50% 50%, #000 45%, rgba(0, 0, 0, 0.45) 100%);
+  animation: ig-dot-breathe 3.6s ease-in-out infinite alternate;
 }
-@keyframes dl-drift-c {
-  0% { transform: scale(0.9) rotate(0deg); opacity: 0.7; }
-  100% { transform: scale(1.15) rotate(25deg); opacity: 1; }
+
+.ig-glow {
+  position: absolute;
+  inset: -30%;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 35% 35%, rgba(37, 99, 235, 0.26), transparent 52%),
+    radial-gradient(circle at 70% 68%, rgba(56, 189, 248, 0.26), transparent 55%);
+  filter: blur(24px);
+  animation: ig-glow-drift 7s ease-in-out infinite alternate;
 }
-@keyframes dl-sweep {
-  0% { transform: translateX(-120%) skewX(-18deg); }
-  100% { transform: translateX(340%) skewX(-18deg); }
+
+.ig-res {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+  color: #475569;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+}
+
+.ig-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-inline: 2px;
+}
+
+.ig-meta-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ig-label {
+  font-size: 12.5px;
+  font-weight: 500;
+  background: linear-gradient(110deg, #334155 35%, #2563eb 50%, #334155 65%);
+  background-size: 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: ig-label-shimmer 2.8s linear infinite;
+}
+
+.ig-pct {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: #64748b;
+}
+
+.ig-prompt {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #64748b;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+}
+
+@keyframes ig-dot-breathe {
+  0% { opacity: 0.6; }
+  100% { opacity: 1; }
+}
+
+@keyframes ig-glow-drift {
+  0% { transform: translate(-4%, -3%) scale(1); }
+  100% { transform: translate(5%, 4%) scale(1.08); }
+}
+
+@keyframes ig-label-shimmer {
+  0% { background-position: 100% 50%; }
+  100% { background-position: -160% 50%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dl-blob,
-  .dl-sheen {
+  .ig-dots,
+  .ig-glow,
+  .ig-label {
     animation: none !important;
   }
 }

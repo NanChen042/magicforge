@@ -9,6 +9,32 @@ export function isImageModel(modelId: string) {
   return /(image|kolors|flux|stable-diffusion|wanx|z-image|playground)/i.test(modelId);
 }
 
+export const DEFAULT_FREE_IMAGE_MODEL = 'Kwai-Kolors/Kolors';
+
+export function isTextToImageModel(modelId: string) {
+  return isImageModel(modelId) && !/(-edit\b|edit-|inpaint|controlnet|upscale|i2v|t2v|video)/i.test(modelId);
+}
+
+export function pickPreferredImageModel(models: SiliconFlowModel[]): string {
+  const t2i = models.filter((m) => isTextToImageModel(m.id));
+  if (t2i.length === 0) {
+    return models.find((m) => isImageModel(m.id))?.id || '';
+  }
+  const rank = (id: string) => {
+    const lower = id.toLowerCase();
+    if (lower === 'kwai-kolors/kolors') return 0;
+    const isPro = /^pro\//i.test(id);
+    if (!isPro && /kolors/i.test(id)) return 1;
+    if (!isPro && /flux\.1-schnell/i.test(id)) return 2;
+    if (!isPro && /(schnell|turbo)/i.test(id)) return 3;
+    if (!isPro) return 4;
+    if (isPro && /(kolors|schnell|turbo)/i.test(id)) return 5;
+    return 6;
+  };
+  const sorted = [...t2i].sort((a, b) => rank(a.id) - rank(b.id) || a.id.localeCompare(b.id));
+  return sorted[0]?.id || '';
+}
+
 export function isAudioModel(modelId: string) {
   return /(audio|cosyvoice|moss-ttsd|speech|sensevoice|telespeech|whisper)/i.test(modelId);
 }
@@ -90,11 +116,12 @@ export class SiliconFlowClient {
     return Array.isArray(payload.data) ? payload.data : [];
   }
 
-  async generateImage<T>(body: unknown): Promise<T> {
+  async generateImage<T>(body: unknown, signal?: AbortSignal): Promise<T> {
     const response = await this.request('/images/generations', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
+      body: JSON.stringify(body),
+      ...(signal ? { signal } : {}),
     });
     return response.json() as Promise<T>;
   }
