@@ -2,7 +2,7 @@ import DeepseekClient from '@/services/DeepseekClient';
 import { SiliconFlowClient, type SiliconFlowModel, type SpeechRequest } from '@/services/siliconFlowClient';
 import { API_CONFIG } from '@/services/deepseekService';
 import { useApiStore } from '@/stores/api';
-import { getModelCapabilities, type ChatProvider } from '@/constants/modelConfig';
+import { resolveModelProfile, type ChatProvider, type ReasoningEffort } from '@/constants/modelConfig';
 import { useWebLlm } from '@/services/webLlmService';
 
 export type GatewayContentPart = {
@@ -28,6 +28,7 @@ export interface GatewayChatRequest {
   topK?: number;
   frequencyPenalty?: number;
   presencePenalty?: number;
+  reasoningEffort?: ReasoningEffort;
   stream?: boolean;
   includeUsage?: boolean;
   signal?: AbortSignal;
@@ -106,6 +107,8 @@ class DirectBrowserTransport implements AiTransportAdapter {
       provider: store.activeProvider,
       apiUrl: store.apiUrl || API_CONFIG.baseUrl,
       apiKey: store.apiKey || API_CONFIG.apiKey,
+      mediaApiUrl: store.mediaApiUrl || store.apiUrl || API_CONFIG.baseUrl,
+      mediaApiKey: store.mediaApiKey || store.apiKey || API_CONFIG.apiKey,
       modelName: store.modelName || API_CONFIG.model,
       ollamaUrl: store.ollamaUrl || 'http://localhost:11434',
       lmStudioUrl: store.lmStudioUrl || 'http://localhost:1234',
@@ -117,6 +120,14 @@ class DirectBrowserTransport implements AiTransportAdapter {
     return new SiliconFlowClient({
       apiUrl: override?.apiUrl || ctx.apiUrl,
       apiKey: override?.apiKey ?? ctx.apiKey,
+    });
+  }
+
+  private getMediaCloudClient(override?: GatewayConnectionOverride) {
+    const ctx = this.getStoreContext();
+    return new SiliconFlowClient({
+      apiUrl: override?.apiUrl || ctx.mediaApiUrl,
+      apiKey: override?.apiKey ?? ctx.mediaApiKey,
     });
   }
 
@@ -138,7 +149,8 @@ class DirectBrowserTransport implements AiTransportAdapter {
     if (!model) {
       throw new Error('请先在模型选择器中选择一个可用模型');
     }
-    const capabilities = getModelCapabilities(model);
+    const profile = resolveModelProfile(model, provider);
+    const caps = profile.params;
 
     if (provider === 'webllm') {
       const webLlm = useWebLlm();
@@ -146,9 +158,9 @@ class DirectBrowserTransport implements AiTransportAdapter {
         model,
         messages: req.messages,
         stream: Boolean(req.stream),
-        temperature: req.temperature ?? API_CONFIG.temperature,
-        max_tokens: req.maxTokens ?? API_CONFIG.maxTokens,
-        top_p: req.topP ?? API_CONFIG.topP,
+        temperature: caps.temperature ? (req.temperature ?? API_CONFIG.temperature) : undefined,
+        max_tokens: Math.min(req.maxTokens ?? API_CONFIG.maxTokens, profile.maxTokensLimit),
+        top_p: caps.topP ? (req.topP ?? API_CONFIG.topP) : undefined,
       });
     }
 
@@ -159,12 +171,13 @@ class DirectBrowserTransport implements AiTransportAdapter {
       apiKey,
       baseURL,
       model,
-      temperature: capabilities.temperature ? (req.temperature ?? API_CONFIG.temperature) : undefined,
-      maxTokens: req.maxTokens ?? API_CONFIG.maxTokens,
-      topP: capabilities.topP ? (req.topP ?? API_CONFIG.topP) : undefined,
-      topK: provider === 'cloud' && capabilities.topK ? req.topK : undefined,
-      frequencyPenalty: provider === 'cloud' && capabilities.frequencyPenalty ? req.frequencyPenalty : undefined,
-      presencePenalty: provider === 'cloud' && capabilities.presencePenalty ? req.presencePenalty : undefined,
+      temperature: caps.temperature ? (req.temperature ?? API_CONFIG.temperature) : undefined,
+      maxTokens: Math.min(req.maxTokens ?? API_CONFIG.maxTokens, profile.maxTokensLimit),
+      topP: caps.topP ? (req.topP ?? API_CONFIG.topP) : undefined,
+      topK: provider === 'cloud' && caps.topK ? req.topK : undefined,
+      frequencyPenalty: provider === 'cloud' && caps.frequencyPenalty ? req.frequencyPenalty : undefined,
+      presencePenalty: provider === 'cloud' && caps.presencePenalty ? req.presencePenalty : undefined,
+      reasoningEffort: provider === 'cloud' && caps.reasoningEffort ? req.reasoningEffort : undefined,
     });
 
     const stream = Boolean(req.stream);
@@ -182,15 +195,15 @@ class DirectBrowserTransport implements AiTransportAdapter {
     if (!req.model?.trim()) {
       throw new Error('请先选择一个可用的图像模型');
     }
-    return this.getCloudClient(override).generateImage<T>(req);
+    return this.getMediaCloudClient(override).generateImage<T>(req);
   }
 
   async createSpeech(req: SpeechRequest, override?: GatewayConnectionOverride): Promise<Blob> {
-    return this.getCloudClient(override).createSpeech(req);
+    return this.getMediaCloudClient(override).createSpeech(req);
   }
 
   async transcribeAudio(file: File, model: string, override?: GatewayConnectionOverride): Promise<{ text: string }> {
-    return this.getCloudClient(override).transcribeAudio(file, model);
+    return this.getMediaCloudClient(override).transcribeAudio(file, model);
   }
 
   async listCloudModels(override?: GatewayConnectionOverride): Promise<SiliconFlowModel[]> {

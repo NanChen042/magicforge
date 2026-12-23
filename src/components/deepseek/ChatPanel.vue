@@ -64,6 +64,7 @@
           @delete-ollama="$emit('delete-ollama', $event)"
           @open-local-config="$emit('open-local-config')"
           @open-cloud-config="$emit('open-cloud-config')"
+          @open-model-manager="$emit('open-model-manager')"
           @check-webllm-cache="$emit('check-webllm-cache')"
           @load-webllm="$emit('load-webllm', $event)"
           @delete-webllm-cache="$emit('delete-webllm-cache', $event)"
@@ -473,8 +474,11 @@ import ParticleTitle from '@/components/ui/ParticleTitle.vue';
 import AnimateIcon from '@/components/ui/AnimateIcon.vue';
 import type { ParticleAgentState } from '@/utils/particleAgentEngine';
 import { isReasoningModel, type ChatProvider } from '@/constants/modelConfig';
+import { useApiStore } from '@/stores/api';
 import type { LocalModelInfo, LocalServiceStatus, PullProgressState } from '@/services/localModelService';
 import type { WebLlmModelOption } from '@/services/webLlmService';
+
+const apiStore = useApiStore();
 
 interface GeneratedImageArtifact {
   url: string;
@@ -588,6 +592,7 @@ const emit = defineEmits<{
   'delete-ollama': [modelName: string];
   'open-local-config': [];
   'open-cloud-config': [];
+  'open-model-manager': [];
   'check-webllm-cache': [];
   'load-webllm': [modelId: string];
   'delete-webllm-cache': [modelId: string];
@@ -662,21 +667,24 @@ const toggleReasoningMode = () => {
   }
 
   const cloudPool = props.availableModels ?? [];
+  const slots = apiStore.defaultSlots;
   if (props.showReasoningTab) {
-    const chatModel = cloudPool.find((m) => !isReasoningModel(m.id));
+    const slotChat = slots.chat ? cloudPool.find((m) => m.id === slots.chat) : undefined;
+    const chatModel = slotChat || cloudPool.find((m) => !isReasoningModel(m.id));
     if (chatModel) {
       emit('update:modelName', chatModel.id);
       ElMessage({ type: 'info', message: `已切换为普通对话模型：${chatModel.id}` });
     } else {
-      ElMessage.info('当前模型列表中未找到其他普通对话模型，请在模型选择器中手动切换');
+      ElMessage.info('当前模型列表中未找到其他普通对话模型，请在「模型管理」中配置默认对话槽位');
     }
   } else {
-    const reasoningModel = cloudPool.find((m) => isReasoningModel(m.id));
+    const slotReason = slots.reasoning ? cloudPool.find((m) => m.id === slots.reasoning) : undefined;
+    const reasoningModel = slotReason || cloudPool.find((m) => isReasoningModel(m.id));
     if (reasoningModel) {
       emit('update:modelName', reasoningModel.id);
       ElMessage({ type: 'success', message: `已开启深度思考模型：${reasoningModel.id}` });
     } else {
-      ElMessage.info('当前模型列表中未找到支持深度思考的模型，请在模型选择器中手动选择');
+      ElMessage.info('未找到深度思考模型，请在「模型管理」中绑定默认深度思考槽位');
     }
   }
 };
@@ -735,7 +743,19 @@ const handleShiftEnter = () => {
 
 const triggerImageUpload = () => {
   if (!props.supportsVision) {
-    ElMessage.warning('当前模型不支持视觉识图，请先在模型选择器中切换到视觉多模态模型（如 Qwen2-VL / InternVL2）');
+    const visionSlot = apiStore.defaultSlots.vision;
+    const cloudPool = props.availableModels ?? [];
+    if (
+      (props.activeProvider || 'cloud') === 'cloud' &&
+      visionSlot &&
+      cloudPool.some((m) => m.id === visionSlot)
+    ) {
+      emit('update:modelName', visionSlot);
+      ElMessage.success(`已切换至默认视觉模型：${visionSlot}`);
+      nextTick(() => fileInputRef.value?.click());
+      return;
+    }
+    ElMessage.warning('当前模型不支持视觉识图，可在「模型管理」绑定默认视觉模型或手动切换');
     return;
   }
   fileInputRef.value?.click();

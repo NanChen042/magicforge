@@ -37,14 +37,14 @@ export function useImageGenerator() {
   });
 
   const loadImageModels = async () => {
-    if (!apiStore.apiKey.trim()) {
+    if (!apiStore.mediaApiKey.trim()) {
       imageModels.value = [];
-      modelLoadError.value = '请先配置 SiliconFlow API Key';
+      modelLoadError.value = '请先配置图像/语音媒体厂商 API Key';
       return;
     }
 
     try {
-      const models = await aiGateway.listCloudModels({ apiUrl: apiStore.apiUrl, apiKey: apiStore.apiKey });
+      const models = await aiGateway.listCloudModels({ apiUrl: apiStore.mediaApiUrl, apiKey: apiStore.mediaApiKey });
       imageModels.value = models.filter((model) => isImageModel(model.id));
       if (!imageModels.value.some((model) => model.id === formData.model)) {
         formData.model = imageModels.value[0]?.id || '';
@@ -56,7 +56,7 @@ export function useImageGenerator() {
     }
   };
 
-  watch(() => [apiStore.apiKey, apiStore.apiUrl], () => { void loadImageModels(); });
+  watch(() => [apiStore.mediaApiKey, apiStore.mediaApiUrl], () => { void loadImageModels(); });
   onMounted(() => { void loadImageModels(); });
 
   // 生成状态

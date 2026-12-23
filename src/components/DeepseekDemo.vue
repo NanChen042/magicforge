@@ -99,6 +99,7 @@
         @delete-ollama="handleDeleteOllama"
         @open-local-config="apiStore.openSettingsModal('local')"
         @open-cloud-config="apiStore.openSettingsModal('cloud')"
+        @open-model-manager="apiStore.openSettingsModal('models')"
         @check-webllm-cache="handleCheckWebLlmCache"
         @load-webllm="handleLoadWebLlm"
         @delete-webllm-cache="handleDeleteWebLlmCache"
@@ -147,6 +148,7 @@
         v-model:topK="topK"
         v-model:frequencyPenalty="frequencyPenalty"
         v-model:presencePenalty="presencePenalty"
+        v-model:reasoningEffort="reasoningEffort"
       />
     </el-drawer>
 
@@ -186,7 +188,7 @@ import { useHotTopics } from '@/composables/useHotTopics';
 import { useScroll } from '@/composables/useScroll';
 import { useTransform } from '@/composables/useTransform';
 import { useFollowUpSuggestions } from '@/composables/useFollowUpSuggestions';
-import { isReasoningModel, getModelConfig, isChatOrLLMModel, inferLocalModelType, supportsVision as checkSupportsVision, type ChatProvider } from '@/constants/modelConfig';
+import { isReasoningModel, getModelConfig, isChatOrLLMModel, inferLocalModelType, supportsVision as checkSupportsVision, type ChatProvider, type ReasoningEffort } from '@/constants/modelConfig';
 import { useLocalModels } from '@/services/localModelService';
 import { useWebLlm } from '@/services/webLlmService';
 import { workspaceStorage } from '@/core/storage/repository';
@@ -226,6 +228,13 @@ const topP = ref(0.9);
 const topK = ref(-1);
 const frequencyPenalty = ref(0);
 const presencePenalty = ref(0);
+const storedEffort = localStorage.getItem('magicforge_reasoning_effort');
+const reasoningEffort = ref<ReasoningEffort>(
+  storedEffort === 'low' || storedEffort === 'high' ? storedEffort : 'medium'
+);
+watch(reasoningEffort, (val) => {
+  localStorage.setItem('magicforge_reasoning_effort', val);
+});
 const systemPrompt = ref(localStorage.getItem('systemPrompt') || '');
 // Older builds exposed a one-click JSON preset and persisted it indefinitely.
 // Remove only that exact legacy value so ordinary conversations return natural language again.
@@ -420,7 +429,7 @@ const {
 const loadAvailableModels = async () => {
   if (!apiKey.value.trim()) {
     availableModels.value = [];
-    modelLoadError.value = '请先填写 SiliconFlow API Key。';
+    modelLoadError.value = `请先填写 ${apiStore.activeCloudPreset.name} API Key。`;
     return;
   }
 
@@ -430,13 +439,19 @@ const loadAvailableModels = async () => {
     const models = await aiGateway.listCloudModels({ apiUrl: apiUrl.value, apiKey: apiKey.value });
     const imgModel = models.find((model) => isImageModel(model.id));
     preferredImageModel.value = imgModel ? imgModel.id : '';
-    availableModels.value = models
+    const chatModels = models
       .filter((model) => isChatOrLLMModel(model.id))
       .sort((a, b) => a.id.localeCompare(b.id));
+    availableModels.value = chatModels;
+    apiStore.setCloudModelCache(apiStore.activeCloudProviderId, models);
 
-    if (activeProvider.value === 'cloud' && !availableModels.value.some((model) => model.id === modelName.value)) {
+    if (activeProvider.value === 'cloud' && !chatModels.some((model) => model.id === modelName.value)) {
+      const slotChat = apiStore.defaultSlots.chat;
       const configuredDefault = import.meta.env.VITE_DEEPSEEK_MODEL;
-      const nextModel = availableModels.value.find((model) => model.id === configuredDefault) || availableModels.value[0];
+      const nextModel =
+        (slotChat ? chatModels.find((model) => model.id === slotChat) : undefined) ||
+        chatModels.find((model) => model.id === configuredDefault) ||
+        chatModels[0];
       if (nextModel) apiStore.setModelName(nextModel.id);
     }
   } catch (err) {
@@ -448,7 +463,7 @@ const loadAvailableModels = async () => {
   }
 };
 
-watch([apiKey, apiUrl], () => {
+watch([apiKey, apiUrl, () => apiStore.activeCloudProviderId], () => {
   void loadAvailableModels();
 });
 
@@ -984,6 +999,7 @@ const handleSendMessage = async () => {
         topK: topK.value,
         frequencyPenalty: frequencyPenalty.value,
         presencePenalty: presencePenalty.value,
+        reasoningEffort: reasoningEffort.value,
         images: images.length > 0 ? images : undefined,
         imageUrls: imageUrls.length > 0 ? imageUrls : undefined
       });
@@ -1011,6 +1027,7 @@ const handleSendMessage = async () => {
         topK: topK.value,
         frequencyPenalty: frequencyPenalty.value,
         presencePenalty: presencePenalty.value,
+        reasoningEffort: reasoningEffort.value,
         images: images.length > 0 ? images : undefined,
         imageUrls: imageUrls.length > 0 ? imageUrls : undefined
       });

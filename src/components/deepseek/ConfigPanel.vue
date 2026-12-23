@@ -47,19 +47,33 @@
           </button>
         </div>
 
-        <div class="rounded-lg border p-2.5 flex items-center justify-between gap-2" :class="engineCardClass">
-          <div class="min-w-0">
-            <div class="text-xs font-semibold truncate">{{ engineTitle }}</div>
-            <div class="text-[10px] opacity-80 truncate mt-0.5">{{ engineSubtitle }}</div>
+        <div class="rounded-lg border p-2.5 space-y-1.5" :class="engineCardClass">
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-xs font-semibold truncate">{{ engineTitle }}</div>
+              <div class="text-[10px] opacity-80 truncate mt-0.5">{{ engineSubtitle }}</div>
+            </div>
+            <span class="px-1.5 py-0.5 text-[10px] font-mono rounded bg-white/80 border border-current/15 shrink-0">
+              {{ resolvedProvider === 'cloud' ? 'API' : '免 Key' }}
+            </span>
           </div>
-          <span class="px-1.5 py-0.5 text-[10px] font-mono rounded bg-white/80 border border-current/15 shrink-0">
-            {{ resolvedProvider === 'cloud' ? 'API' : '免 Key' }}
-          </span>
+          <!-- Active Model Capability & Protocol Summary -->
+          <div class="flex flex-wrap items-center gap-1 pt-1 border-t border-current/10">
+            <span class="px-1.5 py-0.5 text-[10px] font-medium rounded bg-white/85 text-slate-700">
+              {{ activeProfile.paramProfileLabel }}
+            </span>
+            <span v-if="activeProfile.supportsReasoning" class="px-1.5 py-0.5 text-[10px] font-medium rounded bg-purple-100/90 text-purple-800">
+              深度思考
+            </span>
+            <span v-if="activeProfile.supportsVision" class="px-1.5 py-0.5 text-[10px] font-medium rounded bg-teal-100/90 text-teal-800">
+              视觉识图
+            </span>
+          </div>
         </div>
 
-        <div>
+        <div v-if="resolvedProvider === 'cloud'">
           <label class="mb-1.5 block text-xs font-semibold text-zinc-700" for="api-key">
-            云端 API Key（绘图与语音共用）
+            {{ apiStore.activeCloudPreset.name }} API Key
           </label>
           <div class="relative">
             <input
@@ -73,15 +87,14 @@
             />
           </div>
           <div class="mt-1.5 flex items-center justify-between text-[11px] text-zinc-400">
-            <span>密钥仅暂存于当前会话内存（不写入 LocalStorage）</span>
-            <a
-              class="text-blue-600 hover:text-blue-700 font-medium transition-colors"
-              href="https://cloud.siliconflow.cn/account/ak"
-              target="_blank"
-              rel="noopener noreferrer"
+            <span>密钥仅存内存；绘图与语音独立走媒体厂商</span>
+            <button
+              type="button"
+              class="text-blue-600 hover:text-blue-700 font-medium transition-colors cursor-pointer"
+              @click="apiStore.openSettingsModal('models')"
             >
-              获取 API Key ↗
-            </a>
+              模型管理 →
+            </button>
           </div>
         </div>
       </section>
@@ -186,6 +199,30 @@
           />
         </div>
 
+        <!-- Reasoning Effort (only when supported by model protocol) -->
+        <div v-if="currentCapabilities.reasoningEffort" class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-xs font-semibold text-zinc-700 block">思考力度 (Reasoning Effort)</span>
+              <p class="text-[10px] text-zinc-400">控制推理模型在作答前的思维链投入深度</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-1 p-1 rounded-lg bg-zinc-100">
+            <button
+              v-for="opt in effortOptions"
+              :key="opt.id"
+              type="button"
+              @click="$emit('update:reasoningEffort', opt.id)"
+              class="py-1.5 rounded-md text-xs font-medium transition-all cursor-pointer"
+              :class="(reasoningEffort || 'medium') === opt.id
+                ? 'bg-white text-blue-700 shadow-2xs font-semibold'
+                : 'text-zinc-600 hover:text-zinc-900'"
+            >
+              {{ opt.label }}
+            </button>
+          </div>
+        </div>
+
         <!-- Max Tokens Slider -->
         <div class="space-y-1.5">
           <div class="flex items-center justify-between">
@@ -203,13 +240,18 @@
             id="max-tokens"
             class="modern-slider w-full cursor-pointer"
             type="range"
-            :value="maxTokens"
+            :value="Math.min(maxTokens, activeProfile.maxTokensLimit)"
             min="500"
-            max="8000"
+            :max="activeProfile.maxTokensLimit"
             step="500"
             @input="$emit('update:maxTokens', Number(($event.target as HTMLInputElement).value))"
           />
         </div>
+
+        <!-- Compact note when protocol omits unsupported sliders -->
+        <p v-if="omittedParamNote" class="text-[11px] text-zinc-400 leading-relaxed bg-zinc-50 border border-zinc-100 rounded-md px-2.5 py-2">
+          {{ omittedParamNote }}
+        </p>
       </section>
 
       <!-- Section 4: Advanced Sampling Params -->
@@ -332,7 +374,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { getModelCapabilities, type ChatProvider } from '@/constants/modelConfig';
+import { resolveModelProfile, type ChatProvider, type ReasoningEffort } from '@/constants/modelConfig';
 import { useApiStore } from '@/stores/api';
 
 const props = defineProps<{
@@ -347,17 +389,24 @@ const props = defineProps<{
   topK: number;
   frequencyPenalty: number;
   presencePenalty: number;
+  reasoningEffort?: ReasoningEffort;
 }>();
 
 const apiStore = useApiStore();
 const resolvedProvider = computed<ChatProvider>(() => props.activeProvider || apiStore.activeProvider || 'cloud');
+
+const effortOptions: Array<{ id: ReasoningEffort; label: string }> = [
+  { id: 'low', label: '低' },
+  { id: 'medium', label: '中' },
+  { id: 'high', label: '高' },
+];
 
 const engineTitle = computed(() => {
   switch (resolvedProvider.value) {
     case 'ollama': return 'Ollama 本地引擎';
     case 'lmstudio': return 'LM Studio 本地引擎';
     case 'webllm': return 'WebGPU 浏览器离线';
-    default: return '云端 OpenAI 兼容接口';
+    default: return apiStore.activeCloudPreset.name;
   }
 });
 
@@ -390,14 +439,27 @@ defineEmits<{
   'update:topK': [value: number];
   'update:frequencyPenalty': [value: number];
   'update:presencePenalty': [value: number];
+  'update:reasoningEffort': [value: ReasoningEffort];
   close: [];
 }>();
 
 const showAdvancedParams = ref(false);
-const currentCapabilities = computed(() => getModelCapabilities(props.modelName));
+const activeProfile = computed(() => resolveModelProfile(props.modelName, resolvedProvider.value));
+const currentCapabilities = computed(() => activeProfile.value.params);
 const hasAdvancedControls = computed(() => {
   const caps = currentCapabilities.value;
   return caps.topP || caps.topK || caps.frequencyPenalty || caps.presencePenalty;
+});
+const omittedParamNote = computed(() => {
+  const caps = currentCapabilities.value;
+  const hidden: string[] = [];
+  if (!caps.temperature) hidden.push('Temperature');
+  if (!caps.topP) hidden.push('Top P');
+  if (!caps.topK) hidden.push('Top K');
+  if (!caps.frequencyPenalty) hidden.push('Frequency Penalty');
+  if (!caps.presencePenalty) hidden.push('Presence Penalty');
+  if (hidden.length === 0) return '';
+  return `已按「${activeProfile.value.paramProfileLabel}」自动隐藏并裁剪不支持的参数：${hidden.join(' / ')}。`;
 });
 
 const systemPresets = [

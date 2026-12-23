@@ -9,14 +9,60 @@ export type ModelType = 'chat' | 'reasoning' | 'multimodal' | 'ocr' | 'translate
 export type ChatProvider = 'cloud' | 'ollama' | 'lmstudio' | 'webllm';
 
 /**
+ * 云端 OpenAI 兼容厂商 ID
+ */
+export type CloudProviderId = 'siliconflow' | 'deepseek' | 'openrouter' | 'custom';
+
+/**
+ * 模型参数协议类型
+ */
+export type ParamProfile = 'standard' | 'reasoning' | 'multimodal' | 'local';
+
+/**
+ * 推理模型思考力度
+ */
+export type ReasoningEffort = 'low' | 'medium' | 'high';
+
+/**
+ * 默认功能槽位（空字符串表示未指定，不使用硬编码兜底）
+ */
+export interface DefaultModelSlots {
+  chat: string;
+  reasoning: string;
+  vision: string;
+}
+
+/**
+ * 模型能力与参数协议声明
+ */
+export interface ModelCapabilityProfile {
+  type: ModelType;
+  paramProfile: ParamProfile;
+  paramProfileLabel: string;
+  supportsReasoning: boolean;
+  supportsVision: boolean;
+  supportsTools: boolean;
+  params: {
+    temperature: boolean;
+    topP: boolean;
+    topK: boolean;
+    frequencyPenalty: boolean;
+    presencePenalty: boolean;
+    reasoningEffort: boolean;
+  };
+  maxTokensLimit: number;
+}
+
+/**
  * 云端 OpenAI 兼容厂商预设
  */
 export interface CloudProviderPreset {
-  id: 'siliconflow' | 'deepseek' | 'openrouter' | 'custom';
+  id: CloudProviderId;
   name: string;
   baseUrl: string;
   keyUrl: string;
   note: string;
+  supportsMedia?: boolean;
 }
 
 export const CLOUD_PROVIDER_PRESETS: CloudProviderPreset[] = [
@@ -26,20 +72,23 @@ export const CLOUD_PROVIDER_PRESETS: CloudProviderPreset[] = [
     baseUrl: 'https://api.siliconflow.cn/v1',
     keyUrl: 'https://cloud.siliconflow.cn/account/ak',
     note: '支持对话、绘图与语音全模态（推荐）',
+    supportsMedia: true,
   },
   {
     id: 'deepseek',
     name: 'DeepSeek 官方',
     baseUrl: 'https://api.deepseek.com/v1',
     keyUrl: 'https://platform.deepseek.com/api_keys',
-    note: '官方满血 DeepSeek-V3 / R1',
+    note: '官方满血 DeepSeek-V3 / R1（仅对话）',
+    supportsMedia: false,
   },
   {
     id: 'openrouter',
     name: 'OpenRouter',
     baseUrl: 'https://openrouter.ai/api/v1',
     keyUrl: 'https://openrouter.ai/keys',
-    note: '聚合 Claude / GPT / Gemini 等全球模型',
+    note: '聚合 Claude / GPT / Gemini 等全球模型（仅对话）',
+    supportsMedia: false,
   },
   {
     id: 'custom',
@@ -47,8 +96,18 @@ export const CLOUD_PROVIDER_PRESETS: CloudProviderPreset[] = [
     baseUrl: '',
     keyUrl: '',
     note: '兼容 OneAPI / NewAPI / 火山 / 通义等',
+    supportsMedia: true,
   },
 ];
+
+/**
+ * 根据 Base URL 推断云端厂商预设 ID
+ */
+export function inferCloudProviderIdByUrl(url: string): CloudProviderId {
+  const normalized = (url || '').trim().replace(/\/$/, '');
+  const matched = CLOUD_PROVIDER_PRESETS.find((p) => p.baseUrl && p.baseUrl === normalized);
+  return matched ? matched.id : 'custom';
+}
 
 /**
  * 推荐的 Ollama 本地可拉取模型
@@ -325,18 +384,125 @@ export function getModelConfig(modelId: string): ModelConfig | undefined {
 }
 
 /**
- * 获取模型配置参数支持能力（默认全部支持）
+ * 解析模型能力与参数协议声明（同时支持已知模型与动态 /models ID）
  */
-export function getModelCapabilities(modelId: string) {
+export function resolveModelProfile(modelId: string, provider: ChatProvider = 'cloud'): ModelCapabilityProfile {
   const config = getModelConfig(modelId);
-  const defaultCaps = {
-    temperature: true,
-    topP: true,
-    topK: true,
-    frequencyPenalty: true,
-    presencePenalty: true
+  const id = (modelId || '').trim();
+  const lower = id.toLowerCase();
+  const reasoning = isReasoningModel(id);
+  const vision = isMultimodalModel(id);
+  const isStrictOpenAiReasoning = /^(openai\/)?(o1|o3|o4)/i.test(id) || /(^|\/)o[134](-|$)/i.test(id);
+
+  if (provider !== 'cloud') {
+    const inferredType = inferLocalModelType(id);
+    return {
+      type: inferredType,
+      paramProfile: 'local',
+      paramProfileLabel: '本地推理协议',
+      supportsReasoning: reasoning,
+      supportsVision: provider !== 'webllm' && vision,
+      supportsTools: false,
+      params: {
+        temperature: true,
+        topP: true,
+        topK: false,
+        frequencyPenalty: false,
+        presencePenalty: false,
+        reasoningEffort: false,
+      },
+      maxTokensLimit: 8000,
+    };
+  }
+
+  if (isStrictOpenAiReasoning) {
+    return {
+      type: 'reasoning',
+      paramProfile: 'reasoning',
+      paramProfileLabel: '深度推理协议',
+      supportsReasoning: true,
+      supportsVision: vision,
+      supportsTools: true,
+      params: {
+        temperature: false,
+        topP: false,
+        topK: false,
+        frequencyPenalty: false,
+        presencePenalty: false,
+        reasoningEffort: true,
+      },
+      maxTokensLimit: 16000,
+    };
+  }
+
+  if (reasoning) {
+    return {
+      type: 'reasoning',
+      paramProfile: 'reasoning',
+      paramProfileLabel: '深度推理协议',
+      supportsReasoning: true,
+      supportsVision: vision,
+      supportsTools: true,
+      params: {
+        temperature: config?.capabilities?.temperature ?? true,
+        topP: config?.capabilities?.topP ?? true,
+        topK: false,
+        frequencyPenalty: false,
+        presencePenalty: false,
+        reasoningEffort: true,
+      },
+      maxTokensLimit: 16000,
+    };
+  }
+
+  if (vision) {
+    return {
+      type: 'multimodal',
+      paramProfile: 'multimodal',
+      paramProfileLabel: '多模态视觉协议',
+      supportsReasoning: false,
+      supportsVision: true,
+      supportsTools: true,
+      params: {
+        temperature: config?.capabilities?.temperature ?? true,
+        topP: config?.capabilities?.topP ?? true,
+        topK: config?.capabilities?.topK ?? true,
+        frequencyPenalty: config?.capabilities?.frequencyPenalty ?? true,
+        presencePenalty: config?.capabilities?.presencePenalty ?? true,
+        reasoningEffort: false,
+      },
+      maxTokensLimit: 8000,
+    };
+  }
+
+  const inferredType: ModelType =
+    config?.type ||
+    (/(coder|deepseek-coder|codellama|starcoder)/i.test(lower) ? 'coder' : 'chat');
+
+  return {
+    type: inferredType,
+    paramProfile: 'standard',
+    paramProfileLabel: '标准对话协议',
+    supportsReasoning: false,
+    supportsVision: false,
+    supportsTools: true,
+    params: {
+      temperature: config?.capabilities?.temperature ?? true,
+      topP: config?.capabilities?.topP ?? true,
+      topK: config?.capabilities?.topK ?? true,
+      frequencyPenalty: config?.capabilities?.frequencyPenalty ?? true,
+      presencePenalty: config?.capabilities?.presencePenalty ?? true,
+      reasoningEffort: false,
+    },
+    maxTokensLimit: 8000,
   };
-  return config?.capabilities ? { ...defaultCaps, ...config.capabilities } : defaultCaps;
+}
+
+/**
+ * 获取模型配置参数支持能力
+ */
+export function getModelCapabilities(modelId: string, provider: ChatProvider = 'cloud') {
+  return resolveModelProfile(modelId, provider).params;
 }
 
 /**
@@ -347,7 +513,15 @@ export function isReasoningModel(modelId: string): boolean {
   const config = getModelConfig(modelId);
   if (config) return config.type === 'reasoning';
   const lower = modelId.toLowerCase();
-  return lower.includes('r1') || lower.includes('reasoner') || lower.includes('qwq') || lower.includes('qwen3') || lower.includes('deepseek-r1') || lower.includes('thinking');
+  return (
+    lower.includes('r1') ||
+    lower.includes('reasoner') ||
+    lower.includes('qwq') ||
+    lower.includes('qwen3') ||
+    lower.includes('deepseek-r1') ||
+    lower.includes('thinking') ||
+    /(^|\/)o[134](-|$)/i.test(modelId)
+  );
 }
 
 /**
@@ -368,7 +542,7 @@ export function isMultimodalModel(modelId: string): boolean {
   if (!modelId) return false;
   const config = getModelConfig(modelId);
   if (config) return config.type === 'multimodal';
-  return /(vl|vision|internvl|llava|minicpm-v|glm-4v)/i.test(modelId);
+  return /(vl|vision|internvl|llava|minicpm-v|glm-4v|gpt-4o|claude-3|claude-4|gemini|qwen2\.5-vl|qwen-vl|pixtral)/i.test(modelId);
 }
 
 /**

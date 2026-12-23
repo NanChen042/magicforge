@@ -86,9 +86,9 @@
         </div>
 
         <button
-          v-if="!apiStore.apiKey"
+          v-if="!apiStore.mediaApiKey"
           type="button"
-          @click="apiStore.openSettingsModal()"
+          @click="apiStore.openSettingsModal('cloud')"
           class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-slate-200/80 bg-white hover:border-blue-300 hover:bg-blue-50/40 text-xs text-slate-500 hover:text-blue-600 transition-colors cursor-pointer shrink-0"
           title="点击配置全局 API Key"
         >
@@ -1229,9 +1229,9 @@ const generateSpeech = async () => {
     ElMessage.warning('请输入需要合成的文本内容');
     return;
   }
-  if (!apiStore.apiKey.trim()) {
-    ElMessage.warning('请先配置 SiliconFlow API Key');
-    apiStore.openSettingsModal();
+  if (!apiStore.mediaApiKey.trim()) {
+    ElMessage.warning('请先配置图像/语音媒体厂商 API Key');
+    apiStore.openSettingsModal('cloud');
     return;
   }
 
@@ -1248,8 +1248,8 @@ const generateSpeech = async () => {
 
   try {
     const client = new SiliconFlowClient({
-      apiUrl: apiStore.apiUrl,
-      apiKey: apiStore.apiKey,
+      apiUrl: apiStore.mediaApiUrl,
+      apiKey: apiStore.mediaApiKey,
     });
 
     const audioBlob = await client.createSpeech({
@@ -1279,9 +1279,9 @@ const transcribe = async () => {
     ElMessage.warning('请先录制语音或上传音频文件');
     return;
   }
-  if (!apiStore.apiKey.trim()) {
-    ElMessage.warning('请先配置 SiliconFlow API Key');
-    apiStore.openSettingsModal();
+  if (!apiStore.mediaApiKey.trim()) {
+    ElMessage.warning('请先配置图像/语音媒体厂商 API Key');
+    apiStore.openSettingsModal('cloud');
     return;
   }
 
@@ -1290,8 +1290,8 @@ const transcribe = async () => {
 
   try {
     const client = new SiliconFlowClient({
-      apiUrl: apiStore.apiUrl,
-      apiKey: apiStore.apiKey,
+      apiUrl: apiStore.mediaApiUrl,
+      apiKey: apiStore.mediaApiKey,
     });
 
     const result = await client.transcribeAudio(audioFile.value, transcriptionModel.value);

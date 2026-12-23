@@ -6,12 +6,13 @@ export class DeepseekClient {
   private apiKey: string;
   private baseURL: string;
   private model: string;
-  private temperature: number;
+  private temperature?: number;
   private maxTokens: number;
   private topP?: number;
   private topK?: number;
   private frequencyPenalty?: number;
   private presencePenalty?: number;
+  private reasoningEffort?: 'low' | 'medium' | 'high';
 
   constructor(options: {
     apiKey?: string;
@@ -23,16 +24,18 @@ export class DeepseekClient {
     topK?: number;
     frequencyPenalty?: number;
     presencePenalty?: number;
+    reasoningEffort?: 'low' | 'medium' | 'high';
   }) {
     this.apiKey = options.apiKey || '';
     this.baseURL = options.baseURL;
     this.model = options.model || '';
-    this.temperature = options.temperature ?? 0.8;
+    this.temperature = options.temperature;
     this.maxTokens = options.maxTokens ?? 2000;
     this.topP = options.topP;
     this.topK = options.topK;
     this.frequencyPenalty = options.frequencyPenalty;
     this.presencePenalty = options.presencePenalty;
+    this.reasoningEffort = options.reasoningEffort;
   }
 
   private ensureCorrectApiUrl(url: string): string {
@@ -62,18 +65,19 @@ export class DeepseekClient {
       const requestBody: Record<string, any> = {
         model: this.model,
         messages,
-        temperature: this.temperature,
         max_tokens: this.maxTokens,
         stream,
         ...requestOptions
       };
 
+      if (this.temperature !== undefined) requestBody.temperature = this.temperature;
       if (this.topP !== undefined) requestBody.top_p = this.topP;
       if (this.topK !== undefined && this.topK >= 1 && this.topK <= 100) {
         requestBody.top_k = Math.round(this.topK);
       }
       if (this.frequencyPenalty !== undefined) requestBody.frequency_penalty = this.frequencyPenalty;
       if (this.presencePenalty !== undefined) requestBody.presence_penalty = this.presencePenalty;
+      if (this.reasoningEffort !== undefined) requestBody.reasoning_effort = this.reasoningEffort;
 
       for (const key of Object.keys(requestBody)) {
         if (requestBody[key] === undefined) {

@@ -135,25 +135,32 @@
         <!-- ==================== TRACK 1: 云端模型 ==================== -->
         <template v-if="activeTrack === 'cloud'">
           <div class="p-3 border-b border-slate-100 bg-white space-y-2.5">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-1.5">
-                <span class="font-semibold text-xs text-zinc-900">选择云端模型</span>
-                <span class="text-[10px] text-zinc-400 font-mono bg-slate-50 px-1.5 py-0.5 rounded border border-slate-200/80">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="font-semibold text-xs text-zinc-900 truncate">{{ apiStore.activeCloudPreset.name }}</span>
+                <span class="text-[10px] text-zinc-400 font-mono bg-slate-50 px-1.5 py-0.5 rounded border border-slate-200/80 shrink-0">
                   {{ filteredCloudModels.length }} 可用
                 </span>
               </div>
-              <div class="flex items-center gap-2.5">
+              <div class="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  @click="handleOpenModelManager"
+                  class="text-[11px] text-blue-600 hover:text-blue-700 font-medium cursor-pointer"
+                >
+                  模型管理
+                </button>
                 <button
                   type="button"
                   @click="handleOpenCloudConfig"
                   class="text-[11px] text-slate-500 hover:text-slate-900 font-medium cursor-pointer"
                 >
-                  厂商设置
+                  厂商
                 </button>
                 <button
                   type="button"
                   @click="$emit('refresh-models')"
-                  class="inline-flex items-center gap-1 text-[11px] text-blue-600 hover:text-blue-700 font-medium cursor-pointer"
+                  class="inline-flex items-center gap-1 text-[11px] text-slate-500 hover:text-blue-600 font-medium cursor-pointer"
                   :disabled="loading"
                 >
                   <svg class="w-3 h-3" :class="{ 'animate-spin': loading }" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -321,6 +328,15 @@
                   <span v-if="item.isCurated" class="px-1.5 py-0.5 text-[9px] font-medium bg-blue-100 text-blue-800 rounded">
                     精选
                   </span>
+                  <span v-if="apiStore.defaultSlots.chat === item.id" class="px-1.5 py-0.5 text-[9px] font-medium bg-slate-100 text-slate-700 rounded">
+                    对话默认
+                  </span>
+                  <span v-if="apiStore.defaultSlots.reasoning === item.id" class="px-1.5 py-0.5 text-[9px] font-medium bg-purple-50 text-purple-700 border border-purple-200/70 rounded">
+                    思考默认
+                  </span>
+                  <span v-if="apiStore.defaultSlots.vision === item.id" class="px-1.5 py-0.5 text-[9px] font-medium bg-teal-50 text-teal-700 border border-teal-200/70 rounded">
+                    识图默认
+                  </span>
                 </div>
                 <p class="text-[11px] text-zinc-500 line-clamp-1 mt-1 leading-normal font-sans">
                   {{ item.description || item.id }}
@@ -330,10 +346,23 @@
                 </div>
               </div>
 
-              <div v-if="activeProvider === 'cloud' && item.id === modelValue" class="shrink-0 text-blue-600 mt-1">
-                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-                </svg>
+              <div class="shrink-0 flex items-center gap-1.5 mt-0.5">
+                <button
+                  type="button"
+                  @click.stop="apiStore.togglePinnedCloudModel(item.id)"
+                  class="w-6 h-6 rounded-md flex items-center justify-center text-xs transition-colors cursor-pointer"
+                  :class="apiStore.isModelPinned(item.id)
+                    ? 'text-amber-500 hover:bg-amber-50'
+                    : 'text-slate-300 hover:text-amber-500 hover:bg-slate-100'"
+                  :title="apiStore.isModelPinned(item.id) ? '从常用精选移除' : '置顶到常用精选'"
+                >
+                  {{ apiStore.isModelPinned(item.id) ? '★' : '☆' }}
+                </button>
+                <div v-if="activeProvider === 'cloud' && item.id === modelValue" class="text-blue-600">
+                  <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                  </svg>
+                </div>
               </div>
             </div>
           </div>
@@ -687,8 +716,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { ElMessage } from 'element-plus';
+import { useApiStore } from '@/stores/api';
 import type { SiliconFlowModel } from '@/services/siliconFlowClient';
 import type { LocalModelInfo, LocalServiceStatus, PullProgressState } from '@/services/localModelService';
 import type { WebLlmModelOption } from '@/services/webLlmService';
@@ -698,6 +728,7 @@ import {
   isChatOrLLMModel,
   getModelDisplayName,
   inferLocalModelType,
+  resolveModelProfile,
   type ModelType,
   type ChatProvider,
 } from '@/constants/modelConfig';
@@ -756,15 +787,17 @@ const emit = defineEmits<{
   'delete-ollama': [modelName: string];
   'open-local-config': [];
   'open-cloud-config': [];
+  'open-model-manager': [];
   'check-webllm-cache': [];
   'load-webllm': [modelId: string];
   'delete-webllm-cache': [modelId: string];
 }>();
 
+const apiStore = useApiStore();
 const isOpen = ref(false);
 const activeTrack = ref<'cloud' | 'local' | 'webllm'>('cloud');
 const searchQuery = ref('');
-const activeTab = ref<'all' | 'featured' | 'reasoning' | 'chat' | 'vision' | 'free'>('all');
+const activeTab = ref<'pinned' | 'all' | 'featured' | 'reasoning' | 'chat' | 'vision' | 'free'>('all');
 const selectorRef = ref<HTMLElement | null>(null);
 const pullModelInput = ref('');
 const showCorsGuide = ref(false);
@@ -773,14 +806,28 @@ const recommendedOllamaModels = RECOMMENDED_OLLAMA_MODELS;
 const winCorsCmd = '[Environment]::SetEnvironmentVariable("OLLAMA_ORIGINS", "*", "User")';
 const macCorsCmd = 'launchctl setenv OLLAMA_ORIGINS "*"';
 
-const filterTabs = [
-  { id: 'all', name: '全部' },
-  { id: 'featured', name: '推荐' },
-  { id: 'reasoning', name: '思考' },
-  { id: 'chat', name: '对话' },
-  { id: 'vision', name: '视觉' },
-  { id: 'free', name: '免费' },
-] as const;
+const pinnedCount = computed(() => apiStore.activePinnedModels.length);
+
+const filterTabs = computed(() => {
+  const base: Array<{ id: 'pinned' | 'all' | 'featured' | 'reasoning' | 'chat' | 'vision' | 'free'; name: string }> = [
+    { id: 'all', name: '全部' },
+    { id: 'featured', name: '推荐' },
+    { id: 'reasoning', name: '思考' },
+    { id: 'chat', name: '对话' },
+    { id: 'vision', name: '视觉' },
+    { id: 'free', name: '免费' },
+  ];
+  if (pinnedCount.value > 0) {
+    return [{ id: 'pinned' as const, name: `常用精选 (${pinnedCount.value})` }, ...base];
+  }
+  return base;
+});
+
+watch(isOpen, (open) => {
+  if (open && activeTrack.value === 'cloud') {
+    activeTab.value = pinnedCount.value > 0 ? 'pinned' : 'all';
+  }
+});
 
 const totalLocalModels = computed(() => props.ollamaModels.length + props.lmStudioModels.length);
 const isCheckingLocal = computed(() => props.ollamaStatus === 'checking' || props.lmStudioStatus === 'checking');
@@ -866,21 +913,15 @@ const allProcessedModels = computed<EnhancedModelItem[]>(() => {
       if (modelMap.has(m.id)) return;
 
       const config = getModelConfig(m.id);
+      const profile = resolveModelProfile(m.id, 'cloud');
       const lower = m.id.toLowerCase();
       const isFree = lower.includes('7b') || lower.includes('1.5b') || lower.includes('free');
-      const isReasoning = lower.includes('r1') || lower.includes('reasoning') || lower.includes('qwq') || lower.includes('qwen3');
-      const isVision = lower.includes('vl') || lower.includes('internvl');
-
-      let type: ModelType = 'chat';
-      if (isReasoning) type = 'reasoning';
-      else if (isVision) type = 'multimodal';
-      else if (config?.type) type = config.type;
 
       modelMap.set(m.id, {
         id: m.id,
         displayName: config?.name || getModelDisplayName(m.id),
-        type,
-        description: config?.description || `兼容 API 托管的 ${type} 语言模型`,
+        type: profile.type,
+        description: config?.description || `${profile.paramProfileLabel} · ${m.id}`,
         free: config?.free ?? isFree,
         provider: config?.provider || m.id.split('/')[0] || 'AI',
         isCurated: Boolean(config),
@@ -896,6 +937,7 @@ const filteredCloudModels = computed(() => {
   const tab = activeTab.value;
 
   return allProcessedModels.value.filter((item) => {
+    if (tab === 'pinned' && !apiStore.isModelPinned(item.id)) return false;
     if (tab === 'featured' && !item.isCurated) return false;
     if (tab === 'reasoning' && item.type !== 'reasoning') return false;
     if (tab === 'chat' && item.type !== 'chat') return false;
@@ -976,6 +1018,11 @@ const handleOpenLocalConfig = () => {
 const handleOpenCloudConfig = () => {
   isOpen.value = false;
   emit('open-cloud-config');
+};
+
+const handleOpenModelManager = () => {
+  isOpen.value = false;
+  emit('open-model-manager');
 };
 
 const resetFilter = () => {

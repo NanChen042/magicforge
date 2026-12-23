@@ -3,6 +3,7 @@ import { storeToRefs } from 'pinia';
 import { aiGateway, extractThinkFromMessage, splitInlineThinkTags } from '@/core/ai/gateway';
 import { API_CONFIG, updateApiConfig } from '../services/deepseekService';
 import { useApiStore } from '@/stores/api';
+import type { ReasoningEffort } from '@/constants/modelConfig';
 
 export interface GeneratedImageArtifact {
   url: string;
@@ -102,6 +103,7 @@ export function useDeepseekApi() {
       topK?: number;
       frequencyPenalty?: number;
       presencePenalty?: number;
+      reasoningEffort?: ReasoningEffort;
       images?: Array<{ base64: string; mimeType?: string }>;
       imageUrls?: string[]; // 图片预览 URL，用于显示在对话中
     }
@@ -175,6 +177,7 @@ export function useDeepseekApi() {
         topK: options?.topK ?? API_CONFIG.topK,
         frequencyPenalty: options?.frequencyPenalty ?? API_CONFIG.frequencyPenalty,
         presencePenalty: options?.presencePenalty ?? API_CONFIG.presencePenalty,
+        reasoningEffort: options?.reasoningEffort,
       });
 
       // 处理响应
@@ -279,6 +282,7 @@ export function useDeepseekApi() {
       topK?: number;
       frequencyPenalty?: number;
       presencePenalty?: number;
+      reasoningEffort?: ReasoningEffort;
       images?: Array<{ base64: string; mimeType?: string }>;
       imageUrls?: string[]; // 图片预览 URL，用于显示在对话中
     }
@@ -366,6 +370,7 @@ export function useDeepseekApi() {
         topK: options?.topK ?? API_CONFIG.topK,
         frequencyPenalty: options?.frequencyPenalty ?? API_CONFIG.frequencyPenalty,
         presencePenalty: options?.presencePenalty ?? API_CONFIG.presencePenalty,
+        reasoningEffort: options?.reasoningEffort,
         signal: abortController.value.signal,
       });
 
