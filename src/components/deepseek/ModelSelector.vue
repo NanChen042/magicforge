@@ -891,6 +891,7 @@ const updatePopoverPlacement = () => {
     left: `${clampedLeft}px`,
     width: `${Math.round(panelWidth)}px`,
     maxHeight: `${maxHeight}px`,
+    ...(isCompactList ? {} : { height: `${maxHeight}px` }),
     zIndex: '70',
     ...(shouldOpenUp
       ? {

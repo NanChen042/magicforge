@@ -14,14 +14,16 @@ button {
   scrollbar-width: none;
 }
 
-.custom-scrollbar {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+@supports not selector(::-webkit-scrollbar) {
+  .custom-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+  }
 }
 
 .custom-scrollbar::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 
 .custom-scrollbar::-webkit-scrollbar-track {
@@ -29,18 +31,80 @@ button {
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.42);
+  background: rgba(148, 163, 184, 0.38);
   border-radius: 9999px;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(100, 116, 139, 0.62);
+  background: rgba(100, 116, 139, 0.58);
 }
 
 .custom-scrollbar::-webkit-scrollbar-button {
   display: none;
   width: 0;
   height: 0;
+}
+
+/* 统一下拉选择器样式（替代原生 OS <select>） */
+.mf-select .el-select__wrapper {
+  border-radius: 12px !important;
+  background: rgba(248, 250, 252, 0.8) !important;
+  box-shadow: 0 0 0 1px rgba(226, 232, 240, 0.9) inset !important;
+  min-height: 36px !important;
+  padding: 4px 10px !important;
+  font-size: 12.5px !important;
+  transition: all 150ms ease;
+}
+
+.mf-select .el-select__wrapper:hover {
+  background: #f8fafc !important;
+  box-shadow: 0 0 0 1px #cbd5e1 inset !important;
+}
+
+.mf-select .el-select__wrapper.is-focused {
+  background: #ffffff !important;
+  box-shadow:
+    0 0 0 1px #3b82f6 inset,
+    0 0 0 3px rgba(59, 130, 246, 0.12) !important;
+}
+
+.mf-select-popper.el-popper {
+  border-radius: 14px !important;
+  border: 1px solid rgba(226, 232, 240, 0.9) !important;
+  box-shadow:
+    0 16px 38px -10px rgba(15, 23, 42, 0.16),
+    0 2px 6px -1px rgba(15, 23, 42, 0.05) !important;
+  padding: 4px !important;
+  background: #ffffff !important;
+  overflow: hidden;
+}
+
+.mf-select-popper .el-popper__arrow {
+  display: none !important;
+}
+
+.mf-select-popper .el-select-dropdown__list {
+  padding: 2px !important;
+}
+
+.mf-select-popper .el-select-dropdown__item {
+  border-radius: 9px !important;
+  height: 34px !important;
+  line-height: 34px !important;
+  padding: 0 10px !important;
+  font-size: 12.5px !important;
+  color: #334155 !important;
+}
+
+.mf-select-popper .el-select-dropdown__item.is-hovering {
+  background: #f8fafc !important;
+  color: #0f172a !important;
+}
+
+.mf-select-popper .el-select-dropdown__item.is-selected {
+  background: #eff6ff !important;
+  color: #2563eb !important;
+  font-weight: 600 !important;
 }
 
 body {

@@ -297,19 +297,19 @@
                   <div class="text-[13px] font-medium text-slate-800">图像 / 语音媒体厂商</div>
                   <div class="text-[11.5px] text-slate-400 mt-0.5">切换对话厂商时，画板与语音可保持独立接口</div>
                 </div>
-                <div class="relative shrink-0">
-                  <select
-                    v-model="draftMediaCloudId"
-                    class="appearance-none rounded-xl border border-slate-200/85 bg-slate-50/70 hover:bg-slate-50 pl-3 pr-8 py-1.5 text-[12.5px] font-medium text-slate-800 outline-none focus:bg-white focus:border-blue-500 focus:ring-3 focus:ring-blue-500/10 cursor-pointer"
-                  >
-                    <option v-for="p in CLOUD_PROVIDER_PRESETS" :key="p.id" :value="p.id">
-                      {{ p.name }}
-                    </option>
-                  </select>
-                  <svg class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" />
-                  </svg>
-                </div>
+                <el-select
+                  v-model="draftMediaCloudId"
+                  class="mf-select w-36 shrink-0"
+                  popper-class="mf-select-popper"
+                  :teleported="true"
+                >
+                  <el-option
+                    v-for="p in CLOUD_PROVIDER_PRESETS"
+                    :key="p.id"
+                    :label="p.name"
+                    :value="p.id"
+                  />
+                </el-select>
               </div>
 
               <!-- Tavily Key Row -->
@@ -369,57 +369,66 @@
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <label class="space-y-1">
                   <span class="text-[11px] font-medium text-slate-500 block">默认对话</span>
-                  <div class="relative">
-                    <select
-                      :value="apiStore.defaultSlots.chat"
-                      @change="apiStore.setDefaultSlot('chat', ($event.target as HTMLSelectElement).value)"
-                      class="w-full appearance-none rounded-xl border border-slate-200/85 bg-slate-50/70 pl-2.5 pr-7 py-2 text-[12px] text-slate-800 outline-none focus:bg-white focus:border-blue-500 cursor-pointer truncate"
-                    >
-                      <option value="">未指定</option>
-                      <option v-for="m in managerModels" :key="`slot-chat-${m.id}`" :value="m.id">
-                        {{ m.displayName }}
-                      </option>
-                    </select>
-                    <svg class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" />
-                    </svg>
-                  </div>
+                  <el-select
+                    :model-value="apiStore.defaultSlots.chat"
+                    @update:model-value="(v: string) => apiStore.setDefaultSlot('chat', String(v || ''))"
+                    filterable
+                    clearable
+                    placeholder="未指定"
+                    class="mf-select w-full"
+                    popper-class="mf-select-popper"
+                    :teleported="true"
+                  >
+                    <el-option label="未指定" value="" />
+                    <el-option
+                      v-for="m in managerModels"
+                      :key="`slot-chat-${m.id}`"
+                      :label="m.displayName"
+                      :value="m.id"
+                    />
+                  </el-select>
                 </label>
                 <label class="space-y-1">
                   <span class="text-[11px] font-medium text-slate-500 block">默认深度思考</span>
-                  <div class="relative">
-                    <select
-                      :value="apiStore.defaultSlots.reasoning"
-                      @change="apiStore.setDefaultSlot('reasoning', ($event.target as HTMLSelectElement).value)"
-                      class="w-full appearance-none rounded-xl border border-slate-200/85 bg-slate-50/70 pl-2.5 pr-7 py-2 text-[12px] text-slate-800 outline-none focus:bg-white focus:border-blue-500 cursor-pointer truncate"
-                    >
-                      <option value="">未指定</option>
-                      <option v-for="m in reasoningSlotOptions" :key="`slot-reason-${m.id}`" :value="m.id">
-                        {{ m.displayName }}
-                      </option>
-                    </select>
-                    <svg class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" />
-                    </svg>
-                  </div>
+                  <el-select
+                    :model-value="apiStore.defaultSlots.reasoning"
+                    @update:model-value="(v: string) => apiStore.setDefaultSlot('reasoning', String(v || ''))"
+                    filterable
+                    clearable
+                    placeholder="未指定"
+                    class="mf-select w-full"
+                    popper-class="mf-select-popper"
+                    :teleported="true"
+                  >
+                    <el-option label="未指定" value="" />
+                    <el-option
+                      v-for="m in reasoningSlotOptions"
+                      :key="`slot-reason-${m.id}`"
+                      :label="m.displayName"
+                      :value="m.id"
+                    />
+                  </el-select>
                 </label>
                 <label class="space-y-1">
                   <span class="text-[11px] font-medium text-slate-500 block">默认视觉识图</span>
-                  <div class="relative">
-                    <select
-                      :value="apiStore.defaultSlots.vision"
-                      @change="apiStore.setDefaultSlot('vision', ($event.target as HTMLSelectElement).value)"
-                      class="w-full appearance-none rounded-xl border border-slate-200/85 bg-slate-50/70 pl-2.5 pr-7 py-2 text-[12px] text-slate-800 outline-none focus:bg-white focus:border-blue-500 cursor-pointer truncate"
-                    >
-                      <option value="">未指定</option>
-                      <option v-for="m in visionSlotOptions" :key="`slot-vision-${m.id}`" :value="m.id">
-                        {{ m.displayName }}
-                      </option>
-                    </select>
-                    <svg class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" />
-                    </svg>
-                  </div>
+                  <el-select
+                    :model-value="apiStore.defaultSlots.vision"
+                    @update:model-value="(v: string) => apiStore.setDefaultSlot('vision', String(v || ''))"
+                    filterable
+                    clearable
+                    placeholder="未指定"
+                    class="mf-select w-full"
+                    popper-class="mf-select-popper"
+                    :teleported="true"
+                  >
+                    <el-option label="未指定" value="" />
+                    <el-option
+                      v-for="m in visionSlotOptions"
+                      :key="`slot-vision-${m.id}`"
+                      :label="m.displayName"
+                      :value="m.id"
+                    />
+                  </el-select>
                 </label>
               </div>
             </div>
@@ -429,19 +438,19 @@
             <!-- Toolbar: Provider Select + Search + Refresh -->
             <div class="space-y-2.5">
               <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
-                <div class="relative shrink-0">
-                  <select
-                    v-model="selectedProviderId"
-                    class="appearance-none rounded-xl border border-slate-200/85 bg-slate-50/70 pl-3 pr-7 py-2 text-[12px] font-medium text-slate-800 outline-none focus:bg-white focus:border-blue-500 cursor-pointer"
-                  >
-                    <option v-for="p in CLOUD_PROVIDER_PRESETS" :key="p.id" :value="p.id">
-                      {{ p.name }}
-                    </option>
-                  </select>
-                  <svg class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" />
-                  </svg>
-                </div>
+                <el-select
+                  v-model="selectedProviderId"
+                  class="mf-select w-32 shrink-0"
+                  popper-class="mf-select-popper"
+                  :teleported="true"
+                >
+                  <el-option
+                    v-for="p in CLOUD_PROVIDER_PRESETS"
+                    :key="p.id"
+                    :label="p.name"
+                    :value="p.id"
+                  />
+                </el-select>
 
                 <input
                   v-model="managerSearch"
