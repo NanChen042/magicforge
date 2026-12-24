@@ -33,3 +33,10 @@ coverage
 .env
 .env.local
 .env.*.local
+
+# AI agent local directories
+.claude/
+.kiro/
+.cursor/
+.windsurf/
+.agent/
