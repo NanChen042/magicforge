@@ -29,13 +29,35 @@ function ghPagesFallbackPlugin(): Plugin {
   }
 }
 
+function stripUnusedOrtWasmPlugin(): Plugin {
+  return {
+    name: 'strip-unused-ort-wasm',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!id.includes('@huggingface/transformers') && !id.includes('onnxruntime-web')) {
+        return null
+      }
+      if (!code.includes('ort-wasm-simd-threaded')) {
+        return null
+      }
+      const replaced = code.replace(
+        /new URL\(\s*["']ort-wasm[^"']*\.wasm["']\s*,\s*import\.meta\.url\s*\)\.href/g,
+        '""',
+      )
+      return replaced === code ? null : { code: replaced, map: null }
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   base: process.env.CF_PAGES === '1' ? '/' : (process.env.NODE_ENV === 'production' ? '/magicforge/' : '/'),
   worker: {
     format: 'es',
+    plugins: () => [stripUnusedOrtWasmPlugin()],
   },
   plugins: [
+    stripUnusedOrtWasmPlugin(),
     vue(),
     vueDevTools(),
     AutoImport({
