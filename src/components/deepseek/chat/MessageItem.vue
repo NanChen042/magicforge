@@ -151,7 +151,7 @@
         <!-- 1.5 对话内直出画作卡片（极简点阵光晕显影 + 送入无限画布无缝跳转） -->
         <div
           v-if="message.isGeneratingImage"
-          class="w-full max-w-[260px] my-1.5"
+          class="w-fit max-w-[320px] my-1.5"
         >
           <DiffusionLoader
             :prompt="message.pendingImagePrompt"
@@ -166,109 +166,12 @@
           @open-in-canvas="$emit('open-in-canvas', $event)"
         />
 
-        <!-- 可下载文档卡片（纯前端生成 Word .docx / MD / TXT / CSV / HTML + 一键导出 PDF） -->
-        <div
-          v-if="message.generatedDocuments && message.generatedDocuments.length > 0"
-          class="my-2 flex flex-col gap-2 max-w-md"
-        >
-          <div
-            v-for="doc in message.generatedDocuments"
-            :key="doc.id"
-            class="rounded-xl border border-slate-200/85 bg-white shadow-2xs p-3.5 flex items-center justify-between gap-3"
-          >
-            <div class="flex items-center gap-2.5 min-w-0 flex-1">
-              <!-- Folded-corner file type SVG icon -->
-              <svg
-                v-if="doc.format === 'docx'"
-                class="w-9 h-9 shrink-0"
-                viewBox="0 0 36 36"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path d="M9 3h13l8 8v19a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.2" />
-                <path d="M22 3v6a2 2 0 0 0 2 2h6" fill="#dbeafe" stroke="#93c5fd" stroke-width="1.2" stroke-linejoin="round" />
-                <path d="M12.2 17.2h2l1.6 6.2 1.8-6.2h1.6l1.8 6.2 1.6-6.2h2l-2.6 8.8h-1.8l-1.8-5.9-1.8 5.9h-1.8l-2.6-8.8Z" fill="#2563eb" />
-              </svg>
-              <svg
-                v-else-if="doc.format === 'csv'"
-                class="w-9 h-9 shrink-0"
-                viewBox="0 0 36 36"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path d="M9 3h13l8 8v19a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.2" />
-                <path d="M22 3v6a2 2 0 0 0 2 2h6" fill="#d1fae5" stroke="#6ee7b7" stroke-width="1.2" stroke-linejoin="round" />
-                <rect x="11.5" y="16.5" width="13" height="9.5" rx="1.2" stroke="#059669" stroke-width="1.4" />
-                <path d="M11.5 21h13M18 16.5v9.5" stroke="#059669" stroke-width="1.3" />
-              </svg>
-              <svg
-                v-else-if="doc.format === 'md'"
-                class="w-9 h-9 shrink-0"
-                viewBox="0 0 36 36"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path d="M9 3h13l8 8v19a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z" fill="#eef2ff" stroke="#a5b4fc" stroke-width="1.2" />
-                <path d="M22 3v6a2 2 0 0 0 2 2h6" fill="#e0e7ff" stroke="#a5b4fc" stroke-width="1.2" stroke-linejoin="round" />
-                <path d="M11.5 24v-6.5l2.7 3 2.7-3V24M21.5 17.5V24m0 0-2-2m2 2 2-2" stroke="#4f46e5" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-              <svg
-                v-else-if="doc.format === 'html'"
-                class="w-9 h-9 shrink-0"
-                viewBox="0 0 36 36"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path d="M9 3h13l8 8v19a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.2" />
-                <path d="M22 3v6a2 2 0 0 0 2 2h6" fill="#fef3c7" stroke="#fcd34d" stroke-width="1.2" stroke-linejoin="round" />
-                <path d="M14.5 18 11 21.5 14.5 25M21.5 18 25 21.5 21.5 25M19 17l-2 9" stroke="#d97706" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-              <svg
-                v-else
-                class="w-9 h-9 shrink-0"
-                viewBox="0 0 36 36"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path d="M9 3h13l8 8v19a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2" />
-                <path d="M22 3v6a2 2 0 0 0 2 2h6" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="1.2" stroke-linejoin="round" />
-                <path d="M12 18h12M12 22h12M12 26h8" stroke="#64748b" stroke-width="1.5" stroke-linecap="round" />
-              </svg>
-              <div class="min-w-0">
-                <div class="text-[13px] font-semibold text-slate-900 truncate" :title="doc.filename">
-                  {{ doc.filename }}
-                </div>
-                <div class="text-[11px] font-mono text-slate-400 mt-0.5">
-                  {{ doc.format.toUpperCase() }} · {{ doc.charCount }} 字
-                </div>
-              </div>
-            </div>
-
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                @click="exportDocumentAsPdf(doc)"
-                class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 text-[11.5px] font-medium transition-colors cursor-pointer whitespace-nowrap"
-              >
-                导出 PDF
-              </button>
-              <button
-                type="button"
-                :disabled="downloadingDocId === doc.id"
-                @click="handleDownloadDocument(doc)"
-                class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-[11.5px] font-medium transition-colors cursor-pointer whitespace-nowrap"
-              >
-                {{ downloadingDocId === doc.id ? '生成中…' : '下载' }}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- 2. 正常内容区域（与出图/文档卡片解耦；可视化块走响应式组件平滑流式渲染，避免 v-html 整块重绘闪烁） -->
+        <!-- 2. 正常内容区域（与出图/文档芯片解耦；可视化块走响应式组件平滑流式渲染，避免 v-html 整块重绘闪烁） -->
         <div
           v-if="!message.isError && hasDisplayContent"
           ref="contentContainerRef"
           class="message-content-stack"
+          @click="handleContentClick"
         >
           <template v-for="(seg, segIdx) in contentSegments" :key="seg.key">
             <div
@@ -290,6 +193,90 @@
               :raw-fallback="seg.rawFallback"
             />
           </template>
+        </div>
+
+        <!-- 生成文件标签（MimeType 轻量胶囊样式，置于回复正文下方，点击直接下载或导出 PDF） -->
+        <div
+          v-if="message.generatedDocuments && message.generatedDocuments.length > 0"
+          class="mt-2.5 flex flex-wrap items-center gap-2"
+        >
+          <button
+            v-for="doc in message.generatedDocuments"
+            :key="doc.id"
+            type="button"
+            :disabled="downloadingDocId === doc.id"
+            @click="handleDownloadDocument(doc)"
+            :title="doc.format === 'pdf' ? `点击导出 PDF：${doc.filename}（${doc.charCount} 字）` : `点击下载：${doc.filename}（${doc.charCount} 字）`"
+            class="group inline-flex items-center gap-2 h-9 px-3 rounded-xl border border-slate-200/90 bg-white hover:bg-slate-50 hover:border-slate-300 disabled:opacity-60 text-[13px] font-medium text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-colors cursor-pointer max-w-full"
+          >
+            <!-- HTML / 代码 -->
+            <svg
+              v-if="doc.format === 'html'"
+              class="w-4 h-4 text-slate-500 shrink-0"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <polyline points="8 7 3 12 8 17" />
+              <polyline points="16 7 21 12 16 17" />
+            </svg>
+            <!-- CSV / 表格 -->
+            <svg
+              v-else-if="doc.format === 'csv'"
+              class="w-4 h-4 text-slate-500 shrink-0"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="3" y="4" width="18" height="16" rx="2" />
+              <path d="M3 10h18M9 4v16" />
+            </svg>
+            <!-- PDF / DOCX / MD / TXT 通用文档图标 -->
+            <svg
+              v-else
+              class="w-4 h-4 text-slate-500 shrink-0"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
+              <path d="M14 2v6h6" />
+              <path d="M8 13h8M8 17h6" />
+            </svg>
+
+            <span class="truncate max-w-[240px]">{{ doc.filename }}</span>
+
+            <span
+              v-if="downloadingDocId === doc.id"
+              class="w-3.5 h-3.5 border-2 border-slate-300 border-t-slate-600 rounded-full animate-spin shrink-0"
+            />
+            <svg
+              v-else
+              class="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-700 transition-colors shrink-0"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.9"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 4v11m0 0-4-4m4 4 4-4" />
+              <path d="M5 19h14" />
+            </svg>
+          </button>
         </div>
         
         <!-- 3. 仅在既未思考也未执行工具、且尚无正文时显示 3×3 网格脉冲进度 -->
@@ -518,7 +505,6 @@ const props = defineProps<{
   isLast: boolean;
   isThinking?: boolean;
   isProcessing?: boolean;
-  isStopped?: boolean;
   reasoning?: string;
   isReasoningModel?: boolean;
   speakingIndex?: number | null;
@@ -577,6 +563,32 @@ const handleDownloadDocument = async (doc: GeneratedDocumentArtifact) => {
     console.error('生成文档下载失败:', err);
   } finally {
     downloadingDocId.value = '';
+  }
+};
+
+const handleContentClick = (event: MouseEvent) => {
+  const anchor = (event.target as HTMLElement | null)?.closest('a') as HTMLAnchorElement | null;
+  if (!anchor) return;
+  const docs = props.message.generatedDocuments;
+  if (!docs || docs.length === 0) return;
+
+  const href = (anchor.getAttribute('href') || '').trim();
+  const isFakeOrPlaceholder =
+    !href ||
+    href === '#' ||
+    href.startsWith('#') ||
+    !/^https?:\/\//i.test(href) ||
+    /(example\.com|localhost|placeholder|download|export)/i.test(href);
+  if (!isFakeOrPlaceholder) return;
+
+  event.preventDefault();
+  const doc = docs[docs.length - 1];
+  const anchorText = (anchor.textContent || '').trim();
+  const trailingText = (anchor.nextSibling?.textContent || '').slice(0, 12);
+  if (/pdf/i.test(anchorText) || /导出\s*为?\s*pdf/i.test(trailingText)) {
+    exportDocumentAsPdf(doc);
+  } else {
+    void handleDownloadDocument(doc);
   }
 };
 const isReasoningExpanded = ref(false);
@@ -638,6 +650,10 @@ watch(showThinking, (active) => {
 
 onUnmounted(() => {
   stopThinkingTimer();
+  if (copyResetTimer !== null) {
+    window.clearTimeout(copyResetTimer);
+    copyResetTimer = null;
+  }
 });
 
 watch(effectiveReasoning, () => {
@@ -715,13 +731,17 @@ const wrapperClasses = computed(() => {
   ];
 });
 
+let copyResetTimer: number | null = null;
+
 const handleCopy = async () => {
   try {
     const ok = await copyToClipboard(formatMessageForCopy(props.message.content));
     if (ok) {
       copySuccess.value = true;
-      setTimeout(() => {
+      if (copyResetTimer !== null) window.clearTimeout(copyResetTimer);
+      copyResetTimer = window.setTimeout(() => {
         copySuccess.value = false;
+        copyResetTimer = null;
       }, 2000);
     }
   } catch (err) {
@@ -901,38 +921,7 @@ const handleCopy = async () => {
   font-size: 0.8125rem;
 }
 
-.think-shimmer {
-  background: linear-gradient(110deg, #64748b 35%, #0f172a 50%, #64748b 65%);
-  background-size: 260% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  animation: think-shimmer 2.4s linear infinite;
-}
-
-@keyframes think-shimmer {
-  0% { background-position: 100% 50%; }
-  100% { background-position: -160% 50%; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .think-shimmer {
-    animation: none !important;
-    background: none !important;
-    -webkit-text-fill-color: #475569 !important;
-    color: #475569 !important;
-  }
-}
-
-:deep(.streaming-message-content > p:last-child::after),
-:deep(.streaming-message-content > ul:last-child > li:last-child::after),
-:deep(.streaming-message-content > ol:last-child > li:last-child::after),
-:deep(.streaming-message-content > h1:last-child::after),
-:deep(.streaming-message-content > h2:last-child::after),
-:deep(.streaming-message-content > h3:last-child::after),
-:deep(.streaming-message-content > h4:last-child::after),
-:deep(.streaming-message-content > blockquote:last-child > p:last-child::after) {
-  content: "";
+:deep(.streaming-caret) {
   display: inline-block;
   width: 2px;
   height: 1em;
@@ -955,6 +944,20 @@ const handleCopy = async () => {
 @keyframes stream-resolve {
   from { opacity: 0.72; }
   to { opacity: 1; }
+}
+
+:deep(.message-content a) {
+  color: #2563eb;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: rgba(37, 99, 235, 0.35);
+  transition: color 150ms ease, text-decoration-color 150ms ease;
+}
+
+:deep(.message-content a:hover) {
+  color: #1d4ed8;
+  text-decoration-color: #1d4ed8;
 }
 
 :deep(.message-content blockquote) {

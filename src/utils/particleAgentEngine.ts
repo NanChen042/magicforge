@@ -1279,18 +1279,22 @@ export function createFigure(
     loud += (heard - loud) * Math.min(1, dt * (heard > loud ? 20 : 6));
 
     const { x, y, on } = pointer.current;
-    const rect = canvas.getBoundingClientRect();
-    const ux = (x - rect.left - frame.cx) / frame.unit;
-    const uy = -(y - rect.top - frame.cy) / frame.unit;
     presence += ((on ? 1 : 0) - presence) * Math.min(1, dt * 5);
+    let targetLookX = 0;
+    let targetLookY = 0;
     if (on) {
+      const rect = canvas.getBoundingClientRect();
+      const ux = (x - rect.left - frame.cx) / frame.unit;
+      const uy = -(y - rect.top - frame.cy) / frame.unit;
       const quick = Math.min(1, dt * 12);
       pointerX += (ux - pointerX) * quick;
       pointerY += (uy - pointerY) * quick;
+      targetLookX = clamp(ux / 3.5, -1, 1);
+      targetLookY = clamp(-uy / 3, -1, 1);
     }
     const lazy = Math.min(1, dt * 3);
-    lookX += ((on ? clamp(ux / 3.5, -1, 1) : 0) - lookX) * lazy;
-    lookY += ((on ? clamp(-uy / 3, -1, 1) : 0) - lookY) * lazy;
+    lookX += (targetLookX - lookX) * lazy;
+    lookY += (targetLookY - lookY) * lazy;
 
     rippleAge += dt;
   };

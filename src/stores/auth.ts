@@ -21,16 +21,26 @@ export const useAuthStore = defineStore('auth', () => {
     return (
       String(meta.full_name || meta.name || meta.user_name || meta.preferred_username || '').trim() ||
       user.value?.email?.split('@')[0] ||
-      'GitHub 用户'
+      '已登录用户'
     );
   });
   const avatarUrl = computed(() => {
     const meta = user.value?.user_metadata || {};
-    return typeof meta.avatar_url === 'string' ? meta.avatar_url : '';
+    const direct = meta.avatar_url || meta.picture;
+    if (typeof direct === 'string' && direct.trim()) return direct.trim();
+    const firstIdentity = user.value?.identities?.[0]?.identity_data;
+    const fromIdentity = firstIdentity?.avatar_url || firstIdentity?.picture;
+    return typeof fromIdentity === 'string' ? fromIdentity.trim() : '';
+  });
+  const providerLabel = computed(() => {
+    const provider = String(user.value?.app_metadata?.provider || '').toLowerCase();
+    if (provider === 'google') return 'Google 账号';
+    if (provider === 'github') return 'GitHub 账号';
+    return '云端账号';
   });
 
   const syncNow = async (silent = false) => {
-    if (!user.value?.id) return;
+    if (!user.value?.id || isSyncing.value) return;
     isSyncing.value = true;
     syncError.value = '';
     try {
@@ -100,25 +110,32 @@ export const useAuthStore = defineStore('auth', () => {
     }
   };
 
-  const signInWithGitHub = async () => {
+  const signInWithOAuthProvider = async (provider: 'github' | 'google') => {
     if (!isSupabaseConfigured) {
       ElMessage.warning('尚未配置 Supabase 项目信息');
       return;
     }
+    const label = provider === 'google' ? 'Google' : 'GitHub';
     isLoading.value = true;
     try {
       const redirectTo = `${window.location.origin}${import.meta.env.BASE_URL}`;
       const { error } = await supabase.auth.signInWithOAuth({
-        provider: 'github',
-        options: { redirectTo },
+        provider,
+        options: {
+          redirectTo,
+          ...(provider === 'google' ? { queryParams: { prompt: 'select_account' } } : {}),
+        },
       });
       if (error) throw error;
     } catch (err: any) {
-      ElMessage.error(`GitHub 登录失败：${err?.message || '请确认 Supabase GitHub OAuth 已启用'}`);
+      ElMessage.error(`${label} 登录失败：${err?.message || `请确认 Supabase ${label} OAuth 已启用`}`);
     } finally {
       isLoading.value = false;
     }
   };
+
+  const signInWithGitHub = () => signInWithOAuthProvider('github');
+  const signInWithGoogle = () => signInWithOAuthProvider('google');
 
   const signOut = async () => {
     isLoading.value = true;
@@ -144,9 +161,11 @@ export const useAuthStore = defineStore('auth', () => {
     isAuthenticated,
     displayName,
     avatarUrl,
+    providerLabel,
     init,
     syncNow,
     signInWithGitHub,
+    signInWithGoogle,
     signOut,
   };
 });

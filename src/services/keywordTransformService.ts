@@ -7,8 +7,8 @@ import { aiGateway, extractThinkFromMessage } from '@/core/ai/gateway'
 
 export interface TransformOptions {
   mode: 'dialogue' | 'professional' | 'creative' | 'analytical'
-  apiKey: string
-  apiUrl: string
+  apiKey?: string
+  apiUrl?: string
   model?: string
 }
 
@@ -36,8 +36,8 @@ class KeywordTransformService {
     try {
       const data = await aiGateway.chat({
         model: options.model?.trim() || undefined,
-        baseUrl: options.apiUrl ? this.ensureCorrectApiUrl(options.apiUrl) : undefined,
-        apiKey: options.apiKey,
+        ...(options.apiUrl ? { baseUrl: this.ensureCorrectApiUrl(options.apiUrl) } : {}),
+        ...(options.apiKey ? { apiKey: options.apiKey } : {}),
         messages: [
           {
             role: 'system',
@@ -184,16 +184,6 @@ class KeywordTransformService {
    * 确保API地址格式正确
    */
   private ensureCorrectApiUrl(url: string): string {
-    // 如果是字节跳动的API，确保使用正确的路径
-    if (url.includes('ark.cn-beijing.volces.com')) {
-      if (url.includes('/bots/chat/completions')) {
-        return url
-      }
-      const baseUrl = url.replace('/api/v3/chat/completions', '').replace('/api/v3', '')
-      return `${baseUrl}/api/v3/bots/chat/completions`
-    }
-
-    // 其他API的处理
     if (url.includes('/chat/completions')) {
       return url
     }

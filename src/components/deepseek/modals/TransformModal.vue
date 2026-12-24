@@ -171,7 +171,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import { ElMessage } from 'element-plus';
 import type { TransformResult } from '@/services/keywordTransformService';
 
@@ -219,6 +219,19 @@ const emit = defineEmits<{
 
 // 已追加的建议
 const appliedSuggestions = ref<Set<string>>(new Set());
+
+watch(
+  () => props.transformResult?.originalText,
+  () => {
+    appliedSuggestions.value.clear();
+  },
+);
+watch(
+  () => props.isTransforming,
+  (running) => {
+    if (running) appliedSuggestions.value.clear();
+  },
+);
 
 // 追加建议到优化结果
 const appendSuggestion = (suggestion: string) => {

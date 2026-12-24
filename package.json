@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.2",
+    "@huggingface/transformers": "^4.3.2",
     "@lobehub/icons-static-svg": "^1.107.0",
     "@mlc-ai/web-llm": "^0.2.89",
     "@supabase/supabase-js": "^2.121.0",

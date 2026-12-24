@@ -42,7 +42,6 @@ export function useHotTopics() {
 
   const hotTopics = ref<string[]>([]);
   const isLoading = ref(false);
-  let useAIGeneration = false; // 是否使用 AI 生成
 
   /**
    * 随机选取话题
@@ -70,6 +69,7 @@ export function useHotTopics() {
 
     try {
       const response = await aiGateway.chat({
+        provider: 'cloud',
         apiKey,
         model,
         temperature: 1.0, // 高温度增加随机性
@@ -119,7 +119,7 @@ export function useHotTopics() {
     const key = apiKey || API_CONFIG.apiKey;
     const modelName = model || API_CONFIG.model;
 
-    if (key && useAIGeneration) {
+    if (key) {
       try {
         const aiTopics = await generateTopicsWithAI(key, modelName);
         if (aiTopics.length >= 3) {
@@ -136,9 +136,6 @@ export function useHotTopics() {
     await new Promise(resolve => setTimeout(resolve, 300));
     selectRandomTopics(6);
     isLoading.value = false;
-    
-    // 下次刷新尝试使用 AI
-    useAIGeneration = true;
   };
 
   return {

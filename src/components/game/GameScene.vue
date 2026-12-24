@@ -10,8 +10,10 @@
         :details="apiError.details"
         :show-close="true"
         :show-retry="true"
+        :show-settings="true"
         @close="emit('clearApiError')"
         @retry="emit('retryCurrentScene')"
+        @settings="emit('openSettings')"
       />
     </transition>
 
@@ -32,7 +34,7 @@
             <svg class="w-3.5 h-3.5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
             </svg>
-            <span>{{ isThinking ? 'DeepSeek 正在推演逻辑...' : '推演完成' }}</span>
+            <span>{{ isThinking ? 'AI 正在推演逻辑...' : '推演完成' }}</span>
           </span>
           <span v-if="reasoningWordCount > 0" class="text-xs text-zinc-500 font-medium tabular-nums px-1.5 py-0.5 rounded-xs border border-zinc-200/80 bg-zinc-50/50">
             {{ reasoningWordCount }} 字
@@ -195,6 +197,7 @@ const emit = defineEmits<{
   switchTab: [tab: string]
   clearApiError: []
   retryCurrentScene: []
+  openSettings: []
 }>()
 
 const isReasoningExpanded = ref(false)

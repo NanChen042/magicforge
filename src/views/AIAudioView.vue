@@ -456,6 +456,14 @@
 
                 <audio :src="recordedAudioUrl" controls class="w-full h-10 rounded-lg" />
 
+                <div
+                  v-if="localAsrStatus"
+                  class="flex items-center gap-2 rounded-xl border border-teal-200/80 bg-teal-50/70 px-3.5 py-2 text-xs text-teal-700"
+                >
+                  <span class="w-3.5 h-3.5 border-[1.5px] border-teal-600 border-t-transparent rounded-full animate-spin shrink-0" />
+                  <span>{{ localAsrStatus }}</span>
+                </div>
+
                 <div class="flex justify-end">
                   <button
                     type="button"
@@ -525,6 +533,14 @@
                   <div class="text-sm font-medium text-slate-700">点击或拖拽音频文件到此处</div>
                   <div class="text-xs text-slate-400">支持 MP3、WAV、M4A、OGG、AAC、FLAC，最大 50MB</div>
                 </div>
+              </div>
+
+              <div
+                v-if="localAsrStatus"
+                class="flex items-center gap-2 rounded-xl border border-teal-200/80 bg-teal-50/70 px-3.5 py-2 text-xs text-teal-700"
+              >
+                <span class="w-3.5 h-3.5 border-[1.5px] border-teal-600 border-t-transparent rounded-full animate-spin shrink-0" />
+                <span>{{ localAsrStatus }}</span>
               </div>
 
               <div class="flex justify-end">
@@ -731,7 +747,7 @@
           <section class="p-5 sm:p-6 border-b border-slate-200/75 space-y-3">
             <div class="flex items-center justify-between">
               <h2 class="text-xs font-semibold text-slate-800">识别模型</h2>
-              <span class="text-[11px] text-slate-400">2 个可用</span>
+              <span class="text-[11px] text-slate-400">{{ asrModelOptions.length }} 个可用</span>
             </div>
 
             <div class="space-y-2">
@@ -775,19 +791,37 @@
               <div class="flex items-start justify-between gap-4">
                 <dt class="text-slate-400 shrink-0">支持语种</dt>
                 <dd class="text-slate-700 text-right">
-                  {{ transcriptionModel === 'FunAudioLLM/SenseVoiceSmall' ? '中 / 英 / 粤 / 日 / 韩' : '普通话 / 英文 / 60+ 方言' }}
+                  {{
+                    transcriptionModel === 'local/whisper-tiny'
+                      ? '中 / 英 / 99+ 语言'
+                      : transcriptionModel === 'FunAudioLLM/SenseVoiceSmall'
+                        ? '中 / 英 / 粤 / 日 / 韩'
+                        : '普通话 / 英文 / 60+ 方言'
+                  }}
                 </dd>
               </div>
               <div class="flex items-start justify-between gap-4">
                 <dt class="text-slate-400 shrink-0">核心能力</dt>
                 <dd class="text-slate-700 text-right">
-                  {{ transcriptionModel === 'FunAudioLLM/SenseVoiceSmall' ? '多情感与声学事件识别' : '抗噪混合方言稳健转写' }}
+                  {{
+                    transcriptionModel === 'local/whisper-tiny'
+                      ? '纯浏览器本地推理 · 数据不上传'
+                      : transcriptionModel === 'FunAudioLLM/SenseVoiceSmall'
+                        ? '多情感与声学事件识别'
+                        : '抗噪混合方言稳健转写'
+                  }}
                 </dd>
               </div>
               <div class="flex items-start justify-between gap-4">
-                <dt class="text-slate-400 shrink-0">典型延迟</dt>
+                <dt class="text-slate-400 shrink-0">{{ transcriptionModel === 'local/whisper-tiny' ? '运行方式' : '典型延迟' }}</dt>
                 <dd class="font-mono text-slate-700 text-right">
-                  {{ transcriptionModel === 'FunAudioLLM/SenseVoiceSmall' ? '~70ms 级响应' : '工业级长语音' }}
+                  {{
+                    transcriptionModel === 'local/whisper-tiny'
+                      ? '首次下载 ~40MB · 离线缓存'
+                      : transcriptionModel === 'FunAudioLLM/SenseVoiceSmall'
+                        ? '~70ms 级响应'
+                        : '工业级长语音'
+                  }}
                 </dd>
               </div>
             </dl>
@@ -806,7 +840,9 @@ import { ref, computed, nextTick, onMounted, onUnmounted } from 'vue';
 import { useRoute } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { useApiStore } from '@/stores/api';
-import { SiliconFlowClient } from '@/services/siliconFlowClient';
+import { aiGateway } from '@/core/ai/gateway';
+import { copyToClipboard } from '@/utils/clipboard';
+import { transcribeAudioLocal } from '@/services/hfLocalAi';
 import AnimateIcon from '@/components/ui/AnimateIcon.vue';
 import ParticleAgent from '@/components/ui/ParticleAgent.vue';
 import type { ParticleAgentState } from '@/utils/particleAgentEngine';
@@ -820,6 +856,9 @@ onMounted(() => {
   if (typeof route.query.text === 'string' && route.query.text.trim()) {
     activeTab.value = 'speech';
     speechText.value = route.query.text.trim();
+  }
+  if (!apiStore.mediaApiKey.trim()) {
+    transcriptionModel.value = 'local/whisper-tiny';
   }
 });
 
@@ -910,6 +949,7 @@ const audioFile = ref<File | null>(null);
 const isDragging = ref(false);
 const transcriptionModel = ref('FunAudioLLM/SenseVoiceSmall');
 const transcriptionLoading = ref(false);
+const localAsrStatus = ref('');
 const transcription = ref('');
 const copied = ref(false);
 
@@ -984,6 +1024,13 @@ const asrModelOptions = [
     badge: '多方言抗噪',
     desc: '支持中英文及 60+ 方言自由混说，嘈杂环境抗噪识别',
     free: false,
+  },
+  {
+    id: 'local/whisper-tiny',
+    name: 'Whisper Tiny (浏览器离线)',
+    badge: '完全离线 · 免 Key',
+    desc: 'Hugging Face 开源模型，首次加载 ~40MB 后本地缓存，断网无 Key 也能转写',
+    free: true,
   },
 ];
 
@@ -1247,18 +1294,19 @@ const generateSpeech = async () => {
   }
 
   try {
-    const client = new SiliconFlowClient({
-      apiUrl: apiStore.mediaApiUrl,
-      apiKey: apiStore.mediaApiKey,
-    });
-
-    const audioBlob = await client.createSpeech({
-      model: speechModel.value,
-      input: speechText.value.trim(),
-      voice: voice.value,
-      response_format: 'mp3',
-      speed: speed.value,
-    });
+    const audioBlob = await aiGateway.createSpeech(
+      {
+        model: speechModel.value,
+        input: speechText.value.trim(),
+        voice: voice.value,
+        response_format: 'mp3',
+        speed: speed.value,
+      },
+      {
+        apiUrl: apiStore.mediaApiUrl,
+        apiKey: apiStore.mediaApiKey,
+      },
+    );
 
     speechUrl.value = URL.createObjectURL(audioBlob);
     ElMessage.success('语音合成成功');
@@ -1279,41 +1327,59 @@ const transcribe = async () => {
     ElMessage.warning('请先录制语音或上传音频文件');
     return;
   }
-  if (!apiStore.mediaApiKey.trim()) {
-    ElMessage.warning('请先配置图像/语音媒体厂商 API Key');
+
+  const useLocalWhisper = transcriptionModel.value === 'local/whisper-tiny';
+  if (!useLocalWhisper && !apiStore.mediaApiKey.trim()) {
+    ElMessage.warning('云端转写需配置 API Key，已自动建议切换「Whisper Tiny (浏览器离线)」');
     apiStore.openSettingsModal('cloud');
     return;
   }
 
   transcriptionLoading.value = true;
+  localAsrStatus.value = '';
   transcription.value = '';
 
   try {
-    const client = new SiliconFlowClient({
-      apiUrl: apiStore.mediaApiUrl,
-      apiKey: apiStore.mediaApiKey,
-    });
-
-    const result = await client.transcribeAudio(audioFile.value, transcriptionModel.value);
-    transcription.value = result.text;
-    ElMessage.success('音频转写完成');
+    if (useLocalWhisper) {
+      localAsrStatus.value = '正在准备本地 Whisper 模型…';
+      const result = await transcribeAudioLocal(audioFile.value, {
+        language: 'chinese',
+        onProgress: (p) => {
+          localAsrStatus.value = p.message;
+        },
+      });
+      transcription.value = result.text;
+      ElMessage.success('浏览器离线转写完成');
+    } else {
+      const result = await aiGateway.transcribeAudio(
+        audioFile.value,
+        transcriptionModel.value,
+        {
+          apiUrl: apiStore.mediaApiUrl,
+          apiKey: apiStore.mediaApiKey,
+        },
+      );
+      transcription.value = result.text;
+      ElMessage.success('音频转写完成');
+    }
   } catch (err: any) {
     console.error('音频转写失败:', err);
     ElMessage.error(err.message || '音频转写失败，请检查文件格式或网络');
   } finally {
     transcriptionLoading.value = false;
+    localAsrStatus.value = '';
   }
 };
 
 const copyTranscription = async () => {
   if (!transcription.value) return;
-  try {
-    await navigator.clipboard.writeText(transcription.value);
+  const ok = await copyToClipboard(transcription.value);
+  if (ok) {
     copied.value = true;
-    setTimeout(() => {
+    window.setTimeout(() => {
       copied.value = false;
     }, 1800);
-  } catch {
+  } else {
     ElMessage.error('复制失败，请手动选择复制');
   }
 };
@@ -1325,6 +1391,14 @@ const sendToTts = () => {
 };
 
 onUnmounted(() => {
+  isRecordingCancelled = true;
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+    try {
+      mediaRecorder.stop();
+    } catch {
+      // Ignore teardown errors
+    }
+  }
   if (speechUrl.value) {
     URL.revokeObjectURL(speechUrl.value);
   }

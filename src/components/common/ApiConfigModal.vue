@@ -7,7 +7,7 @@
     :show-close="false"
     class="api-config-dialog"
   >
-    <div class="flex flex-col sm:flex-row h-[min(82vh,600px)] sm:h-[min(78vh,580px)] w-full bg-white text-left font-sans overflow-hidden">
+    <div class="flex flex-col sm:flex-row h-[min(85dvh,580px)] sm:h-[min(78vh,580px)] w-full bg-white text-left font-sans overflow-hidden">
       <!-- ==================== Desktop Left Sidebar ==================== -->
       <aside class="hidden sm:flex sm:w-[196px] shrink-0 flex-col justify-between bg-[#f8fafc] border-r border-slate-200/70 p-3 select-none">
         <div>
@@ -94,7 +94,7 @@
           <svg class="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
             <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
           </svg>
-          <span>密钥仅留当前浏览器，绝不同步至云端</span>
+          <span>密钥仅存本机，不上传云端</span>
         </div>
       </aside>
 
@@ -170,7 +170,7 @@
         </header>
 
         <!-- Scrollable Body -->
-        <div class="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 py-5 custom-scrollbar">
+        <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 sm:px-6 py-5 custom-scrollbar">
           <!-- ==================== TAB 1: 云端接口 ==================== -->
           <div v-if="activeTab === 'cloud'" class="space-y-0">
             <!-- Provider Segmented Pill Bar -->
@@ -205,26 +205,37 @@
                   ? 'bg-blue-50 border-blue-200/80 text-blue-600'
                   : 'bg-white border-slate-200 text-slate-600 hover:border-blue-300 hover:text-blue-600'"
               >
-                {{ draftActiveCloudId === selectedProviderId ? '✓ 当前对话' : '设为当前对话厂商' }}
+                {{ draftActiveCloudId === selectedProviderId ? '✓ 当前对话' : '设为当前' }}
               </button>
             </div>
 
             <!-- Credentials Form -->
             <div class="space-y-3.5 pt-4">
               <div class="space-y-1.5">
-                <div class="flex items-center justify-between">
+                <div class="flex items-center justify-between gap-2">
                   <label :for="`api-key-${selectedProviderId}`" class="text-[12.5px] font-medium text-slate-700">
                     API Key
                   </label>
-                  <a
-                    v-if="editingPreset?.keyUrl"
-                    :href="editingPreset.keyUrl"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="text-[11.5px] text-blue-600 hover:text-blue-700 font-medium"
-                  >
-                    获取密钥 ↗
-                  </a>
+                  <div class="flex items-center gap-3 shrink-0">
+                    <a
+                      v-if="selectedProviderId === 'siliconflow'"
+                      href="https://cloud.siliconflow.cn/expensebill"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="text-[11.5px] text-slate-400 hover:text-blue-600 font-medium transition-colors"
+                    >
+                      账单余额 ↗
+                    </a>
+                    <a
+                      v-if="editingPreset?.keyUrl"
+                      :href="editingPreset.keyUrl"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="text-[11.5px] text-blue-600 hover:text-blue-700 font-medium"
+                    >
+                      获取密钥 ↗
+                    </a>
+                  </div>
                 </div>
                 <div class="relative">
                   <input
@@ -272,30 +283,6 @@
               </div>
             </div>
 
-            <!-- SiliconFlow Live Balance Strip -->
-            <div
-              v-if="selectedProviderId === 'siliconflow' && (sfBalanceLoading || sfUserInfo)"
-              class="mt-3.5 px-3.5 py-2.5 rounded-xl bg-slate-50/90 border border-slate-200/75 flex flex-wrap items-center justify-between gap-2 text-[11.5px]"
-            >
-              <div v-if="sfBalanceLoading && !sfUserInfo" class="flex items-center gap-2 text-slate-400">
-                <span class="w-3 h-3 border-2 border-slate-300 border-t-blue-500 rounded-full animate-spin" />
-                <span>正在查询账户余额…</span>
-              </div>
-              <div v-else-if="sfUserInfo" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-600 font-mono tabular-nums">
-                <span class="text-slate-900 font-semibold">总余额 ¥{{ sfUserInfo.totalBalance }}</span>
-                <span class="text-slate-400">赠送 ¥{{ sfUserInfo.balance }}</span>
-                <span class="text-slate-400">充值 ¥{{ sfUserInfo.chargeBalance }}</span>
-              </div>
-              <button
-                type="button"
-                :disabled="sfBalanceLoading"
-                @click="fetchSiliconFlowBalance"
-                class="text-[11px] font-medium text-blue-600 hover:text-blue-700 disabled:opacity-45 cursor-pointer shrink-0"
-              >
-                {{ sfBalanceLoading ? '刷新中…' : '刷新余额' }}
-              </button>
-            </div>
-
             <!-- Test Result Banner -->
             <div
               v-if="testStatus !== 'idle'"
@@ -309,76 +296,114 @@
               {{ testMessage }}
             </div>
 
-            <!-- Hairline Divider + Preferences -->
+            <!-- Hairline Divider + Collapsible Advanced Preferences -->
             <div class="border-t border-slate-100 my-5" />
 
-            <div class="space-y-4">
-              <div class="text-[11.5px] font-semibold text-slate-400 uppercase tracking-wider">扩展与偏好</div>
-
-              <!-- Media Provider Row -->
-              <div class="flex items-center justify-between gap-4">
-                <div class="flex-1 min-w-0">
-                  <div class="text-[13px] font-medium text-slate-800">图像 / 语音媒体厂商</div>
-                  <div class="text-[11.5px] text-slate-400 mt-0.5">切换对话厂商时，画板与语音可保持独立接口</div>
-                </div>
-                <el-select
-                  v-model="draftMediaCloudId"
-                  class="mf-select shrink-0"
-                  style="width: 148px"
-                  popper-class="mf-select-popper"
-                  :teleported="true"
-                >
-                  <el-option
-                    v-for="p in CLOUD_PROVIDER_PRESETS"
-                    :key="p.id"
-                    :label="p.name"
-                    :value="p.id"
-                  />
-                </el-select>
-              </div>
-
-              <!-- Tavily Key Row -->
-              <div class="space-y-1.5 pt-1">
-                <div class="flex items-center justify-between gap-2">
-                  <label for="tavily-api-key" class="text-[13px] font-medium text-slate-800">
-                    联网搜索增强 <span class="text-slate-400 font-normal">（Tavily · 可选）</span>
-                  </label>
-                  <a
-                    href="https://app.tavily.com/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="text-[11.5px] text-blue-600 hover:text-blue-700 font-medium shrink-0"
+            <div>
+              <button
+                type="button"
+                @click="showAdvanced = !showAdvanced"
+                class="w-full flex items-center justify-between gap-2 py-1 text-left cursor-pointer group"
+                :aria-expanded="showAdvanced"
+              >
+                <span class="text-[12.5px] font-medium text-slate-700 group-hover:text-slate-900 transition-colors">
+                  高级与扩展设置
+                </span>
+                <span class="inline-flex items-center gap-1.5 text-[11.5px] text-slate-400 shrink-0">
+                  <span class="hidden sm:inline">媒体厂商 · 搜索 · 镜像</span>
+                  <svg
+                    class="w-3.5 h-3.5 text-slate-400 transition-transform duration-200"
+                    :class="{ 'rotate-180': showAdvanced }"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
                   >
-                    获取免费 Key ↗
-                  </a>
-                </div>
-                <input
-                  id="tavily-api-key"
-                  v-model="draftTavilyKey"
-                  :type="showKey ? 'text' : 'password'"
-                  autocomplete="off"
-                  placeholder="tvly-..."
-                  class="w-full rounded-xl border border-slate-200/85 bg-slate-50/60 px-3.5 py-2 text-[12.5px] font-mono text-slate-900 placeholder-slate-400 outline-none transition-all hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-3 focus:ring-blue-500/10"
-                />
-                <p class="text-[11px] text-slate-400 leading-snug">
-                  留空时默认走边缘代理免费聚合搜索与配图；填入 Tavily Key 可升级全网实时检索
-                </p>
-              </div>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" />
+                  </svg>
+                </span>
+              </button>
 
-              <!-- Remember Keys Row -->
-              <div class="flex items-center justify-between gap-4 pt-1">
-                <div class="min-w-0">
-                  <div class="text-[13px] font-medium text-slate-800">在本机浏览器记住 API 密钥</div>
-                  <div class="text-[11.5px] text-slate-400 mt-0.5">
-                    {{ draftRememberKeys
-                      ? '仅保存至当前设备 localStorage，刷新后免重填'
-                      : '当前仅暂存本次页面内存，关闭即清除' }}
+              <div v-if="showAdvanced" class="space-y-4 pt-4">
+                <!-- Media Provider Row -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4">
+                  <div class="flex-1 min-w-0">
+                    <div class="text-[13px] font-medium text-slate-800">图像 / 语音媒体厂商</div>
+                    <div class="text-[11.5px] text-slate-400 mt-0.5">切换对话厂商时，画板与语音可保持独立接口</div>
                   </div>
+                  <el-select
+                    v-model="draftMediaCloudId"
+                    class="mf-select shrink-0 w-full sm:w-[148px]"
+                    popper-class="mf-select-popper"
+                    :teleported="true"
+                  >
+                    <el-option
+                      v-for="p in CLOUD_PROVIDER_PRESETS"
+                      :key="p.id"
+                      :label="p.name"
+                      :value="p.id"
+                    />
+                  </el-select>
                 </div>
-                <el-switch
-                  v-model="draftRememberKeys"
-                  class="app-switch shrink-0"
-                />
+
+                <!-- Tavily Key Row -->
+                <div class="space-y-1.5 pt-1">
+                  <div class="flex items-center justify-between gap-2">
+                    <label for="tavily-api-key" class="text-[13px] font-medium text-slate-800">
+                      联网搜索增强 <span class="text-slate-400 font-normal">（Tavily · 可选）</span>
+                    </label>
+                    <a
+                      href="https://app.tavily.com/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="text-[11.5px] text-blue-600 hover:text-blue-700 font-medium shrink-0"
+                    >
+                      获取免费 Key ↗
+                    </a>
+                  </div>
+                  <input
+                    id="tavily-api-key"
+                    v-model="draftTavilyKey"
+                    :type="showKey ? 'text' : 'password'"
+                    autocomplete="off"
+                    placeholder="tvly-..."
+                    class="w-full rounded-xl border border-slate-200/85 bg-slate-50/60 px-3.5 py-2 text-[12.5px] font-mono text-slate-900 placeholder-slate-400 outline-none transition-all hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-3 focus:ring-blue-500/10"
+                  />
+                  <p class="text-[11px] text-slate-400 leading-snug">
+                    留空时默认走边缘代理免费聚合搜索与配图；填入 Tavily Key 可升级全网实时检索
+                  </p>
+                </div>
+
+                <!-- Hugging Face Mirror Row -->
+                <div class="space-y-1.5 pt-1">
+                  <label for="hf-mirror-host" class="text-[13px] font-medium text-slate-800 block">
+                    Hugging Face 镜像源 <span class="text-slate-400 font-normal">（可选 · 本地 RAG / 抠图 / Whisper）</span>
+                  </label>
+                  <input
+                    id="hf-mirror-host"
+                    v-model="draftHfMirror"
+                    type="text"
+                    autocomplete="off"
+                    placeholder="默认官方源，国内可填 https://hf-mirror.com"
+                    class="w-full rounded-xl border border-slate-200/85 bg-slate-50/60 px-3.5 py-2 text-[12.5px] font-mono text-slate-900 placeholder-slate-400 outline-none transition-all hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-3 focus:ring-blue-500/10"
+                  />
+                </div>
+
+                <!-- Remember Keys Row -->
+                <div class="flex items-center justify-between gap-4 pt-1">
+                  <div class="min-w-0">
+                    <div class="text-[13px] font-medium text-slate-800">在本机浏览器记住 API 密钥</div>
+                    <div class="text-[11.5px] text-slate-400 mt-0.5">
+                      {{ draftRememberKeys
+                        ? '仅保存至当前设备 localStorage，刷新后免重填'
+                        : '当前仅暂存本次页面内存，关闭即清除' }}
+                    </div>
+                  </div>
+                  <el-switch
+                    v-model="draftRememberKeys"
+                    class="app-switch shrink-0"
+                  />
+                </div>
               </div>
             </div>
           </div>
@@ -745,8 +770,10 @@ import {
   type CloudProviderId,
   type CloudProviderPreset,
 } from '@/constants/modelConfig'
-import { SiliconFlowClient, type SiliconFlowUserInfo } from '@/services/siliconFlowClient'
+import { SiliconFlowClient } from '@/services/siliconFlowClient'
 import { useLocalModels } from '@/services/localModelService'
+import { getHfMirrorHost, setHfMirrorHost } from '@/services/hfLocalAi'
+import { copyToClipboard } from '@/utils/clipboard'
 
 const apiStore = useApiStore()
 const {
@@ -776,8 +803,10 @@ const draftProviders = reactive<Record<CloudProviderId, { baseUrl: string; apiKe
 const draftOllamaUrl = ref('http://localhost:11434')
 const draftLmStudioUrl = ref('http://localhost:1234')
 const draftTavilyKey = ref('')
+const draftHfMirror = ref('')
 const draftRememberKeys = ref(true)
 const showKey = ref(false)
+const showAdvanced = ref(false)
 const showCorsHelp = ref(false)
 const testStatus = ref<'idle' | 'testing' | 'success' | 'error'>('idle')
 const testMessage = ref('')
@@ -785,29 +814,6 @@ const testMessage = ref('')
 const managerSearch = ref('')
 const managerLoading = ref(false)
 const managerError = ref('')
-
-const sfUserInfo = ref<SiliconFlowUserInfo | null>(null)
-const sfBalanceLoading = ref(false)
-
-const fetchSiliconFlowBalance = async () => {
-  const key = draftProviders.siliconflow.apiKey.trim()
-  if (!key) {
-    sfUserInfo.value = null
-    return
-  }
-  sfBalanceLoading.value = true
-  try {
-    const client = new SiliconFlowClient({
-      apiUrl: draftProviders.siliconflow.baseUrl || 'https://api.siliconflow.cn/v1',
-      apiKey: key,
-    })
-    sfUserInfo.value = await client.getUserInfo()
-  } catch {
-    sfUserInfo.value = null
-  } finally {
-    sfBalanceLoading.value = false
-  }
-}
 
 const winCorsCmd = '[Environment]::SetEnvironmentVariable("OLLAMA_ORIGINS", "*", "User")'
 const macCorsCmd = 'launchctl setenv OLLAMA_ORIGINS "*"'
@@ -899,9 +905,6 @@ const selectProviderTab = (id: CloudProviderId) => {
   testStatus.value = 'idle'
   testMessage.value = ''
   managerError.value = ''
-  if (id === 'siliconflow' && draftProviders.siliconflow.apiKey.trim()) {
-    void fetchSiliconFlowBalance()
-  }
 }
 
 watch(
@@ -919,16 +922,14 @@ watch(
       draftOllamaUrl.value = apiStore.ollamaUrl || 'http://localhost:11434'
       draftLmStudioUrl.value = apiStore.lmStudioUrl || 'http://localhost:1234'
       draftTavilyKey.value = apiStore.tavilyApiKey || ''
+      draftHfMirror.value = getHfMirrorHost()
       draftRememberKeys.value = apiStore.rememberKeysLocally
       showKey.value = false
+      showAdvanced.value = false
       testStatus.value = 'idle'
       testMessage.value = ''
       managerSearch.value = ''
       managerError.value = ''
-      sfUserInfo.value = null
-      if (selectedProviderId.value === 'siliconflow' && draftProviders.siliconflow.apiKey.trim()) {
-        void fetchSiliconFlowBalance()
-      }
     }
   },
 )
@@ -951,18 +952,8 @@ const handleTestConnection = async () => {
     })
     const models = await client.listModels()
     apiStore.setCloudModelCache(targetId, models)
-    let balanceSuffix = ''
-    if (targetId === 'siliconflow') {
-      try {
-        const info = await client.getUserInfo()
-        sfUserInfo.value = info
-        balanceSuffix = ` · 总余额 ¥${info.totalBalance}`
-      } catch {
-        // ignore optional balance fetch failure
-      }
-    }
     testStatus.value = 'success'
-    testMessage.value = `连接成功！已检测到 ${models.length} 个可用模型，并同步至「模型管理」${balanceSuffix}。`
+    testMessage.value = `连接成功！已检测到 ${models.length} 个可用模型，并同步至「模型管理」。`
   } catch (err) {
     testStatus.value = 'error'
     testMessage.value = err instanceof Error ? `连接失败：${err.message}` : '连接失败，请检查地址与密钥'
@@ -995,17 +986,15 @@ const handleFetchModelsForManager = async () => {
 }
 
 const copyCmd = async (cmd: string) => {
-  try {
-    await navigator.clipboard.writeText(cmd)
-    ElMessage.success('已复制命令')
-  } catch {
-    ElMessage.warning('复制失败，请手动复制')
-  }
+  const ok = await copyToClipboard(cmd)
+  if (ok) ElMessage.success('已复制命令')
+  else ElMessage.warning('复制失败，请手动复制')
 }
 
 const handleSave = () => {
   apiStore.setRememberKeysLocally(draftRememberKeys.value)
   apiStore.setTavilyApiKey(draftTavilyKey.value)
+  setHfMirrorHost(draftHfMirror.value)
   for (const id of ['siliconflow', 'deepseek', 'openrouter', 'custom'] as CloudProviderId[]) {
     apiStore.setCloudProviderConfig(id, {
       baseUrl: draftProviders[id].baseUrl,

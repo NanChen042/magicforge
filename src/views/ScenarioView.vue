@@ -154,7 +154,7 @@
           <!-- Start Game Action Button -->
           <button 
             @click="startGame"
-            :disabled="enableAI && !apiStore.apiKey"
+            :disabled="enableAI && apiStore.activeProvider === 'cloud' && !apiStore.apiKey"
             class="w-full py-3.5 px-6 rounded-xs bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-bold text-sm tracking-wide shadow-md shadow-blue-600/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -426,7 +426,7 @@
           <!-- Ending / Reboot Screen -->
           <div v-if="currentSceneData?.isEnding && !isTyping" class="pt-4 text-center space-y-3">
             <div class="text-sm font-bold tracking-widest font-mono" :class="isBadEnding ? 'text-rose-600' : 'text-emerald-600'">
-              {{ isBadEnding ? '时间循环中断 · 探索失败' : '终极真结局解锁 · 成功逃离循环' }}
+              {{ isBadEnding ? '时间循环中断 · 探索失败' : (currentSceneData?.id === 'ending_true_dawn' ? '终极真结局解锁 · 成功逃离循环' : '常规结局达成 · 循环暂歇') }}
             </div>
             <button
               @click.stop="restartGame"
@@ -645,7 +645,7 @@
           <div
             v-for="(scene, id) in activeScriptData"
             :key="id"
-            class="p-3 rounded-xs border transition-all cursor-pointer"
+            class="p-3 rounded-xs border transition-all"
             :class="currentSceneId === id 
               ? 'bg-blue-50 border-blue-600 ring-1 ring-blue-600/30' 
               : visitedScenes.includes(id) 
@@ -694,7 +694,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick, onMounted, onUnmounted, h } from "vue";
 import { useApiStore } from "@/stores/api";
-import { generateSceneText, type GameContext, type ScenePromptConfig } from "@/services/scenarioAIService";
+import { generateSceneText, type ScenePromptConfig } from "@/services/scenarioAIService";
 import { MODEL_CONFIGS } from "@/constants/modelConfig";
 import { ElMessage } from "element-plus";
 import ScenarioBackgroundCG from "@/components/game/ScenarioBackgroundCG.vue";
@@ -785,7 +785,7 @@ const getSpeakerRoleName = (speaker?: string) => {
   if (speaker === '电子广播' || speaker === 'ORACLE') return 'ORACLE 广播';
   if (speaker === '阿哲') return '实验样本';
   if (speaker === '林') return '记忆残留 404';
-  if (speaker === '老人') return '旧乘务长';
+  if (speaker === '老人' || speaker === '神秘老者') return '旧乘务长';
   if (speaker === '乘务长') return '执行程序';
   return '通讯对端';
 };
@@ -795,7 +795,7 @@ const getSpeakerAvatarStyle = (speaker?: string) => {
   if (speaker === '电子广播' || speaker === 'ORACLE') return 'bg-indigo-50 text-indigo-600 border-indigo-200';
   if (speaker === '阿哲') return 'bg-blue-50 text-blue-600 border-blue-200';
   if (speaker === '林') return 'bg-rose-50 text-rose-600 border-rose-200';
-  if (speaker === '老人') return 'bg-amber-50 text-amber-600 border-amber-200';
+  if (speaker === '老人' || speaker === '神秘老者') return 'bg-amber-50 text-amber-600 border-amber-200';
   return 'bg-blue-50 text-blue-600 border-blue-200';
 };
 
@@ -804,7 +804,7 @@ const getSpeakerBadgeStyle = (speaker?: string) => {
   if (speaker === '电子广播' || speaker === 'ORACLE') return 'bg-indigo-50 text-indigo-700 border-indigo-200/80';
   if (speaker === '阿哲') return 'bg-blue-50 text-blue-700 border-blue-200/80';
   if (speaker === '林') return 'bg-rose-50 text-rose-700 border-rose-200/80';
-  if (speaker === '老人') return 'bg-amber-50 text-amber-700 border-amber-200/80';
+  if (speaker === '老人' || speaker === '神秘老者') return 'bg-amber-50 text-amber-700 border-amber-200/80';
   return 'bg-blue-50 text-blue-700 border-blue-200/80';
 };
 
@@ -1303,7 +1303,13 @@ let typingTimer: number | null = null;
 
 const currentSceneData = computed(() => activeScriptData.value[currentSceneId.value] || activeScriptData.value.start_01);
 const isLinearScene = computed(() => currentSceneData.value?.options?.length === 1);
-const isBadEnding = computed(() => currentSceneData.value?.isEnding && currentSceneData.value?.id !== 'ending_true_dawn');
+const isBadEnding = computed(() =>
+  Boolean(
+    currentSceneData.value?.isEnding &&
+      currentSceneData.value?.id !== 'ending_true_dawn' &&
+      currentSceneData.value?.id !== 'ending_normal',
+  ),
+);
 const canClickNext = computed(() => isLinearScene.value && !isTyping.value && !currentSceneData.value?.isEnding);
 
 const currentOptions = computed(() => {
@@ -1432,15 +1438,29 @@ const goToScene = async (nextSceneId: string) => {
     ElMessage.success(`解锁线索碎片：【${scene.unlockFragment.name}】`);
   }
 
-  if (enableAI.value && apiStore.apiKey && scene.aiPrompt) {
+  const canRunAi = apiStore.activeProvider !== 'cloud' || Boolean(apiStore.apiKey.trim());
+  const promptConfig: ScenePromptConfig | null =
+    scene.aiPrompt ||
+    (scene.text
+      ? {
+          situation: scene.text.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').trim(),
+          mood: scene.isEnding ? (scene.id === 'ending_true_dawn' ? '希望' : '绝望') : '神秘',
+          speaker: scene.speaker && scene.speaker !== '旁白' ? scene.speaker : undefined,
+        }
+      : null);
+  if (enableAI.value && canRunAi && promptConfig) {
     isAIGenerating.value = true;
     try {
       const generated = await generateSceneText(
-        scene.aiPrompt,
-        { loopCount: loopCount.value, fragments: collectedFragments.value, visitedScenes: visitedScenes.value },
-        apiStore.apiKey,
-        apiStore.apiUrl,
-        selectedModel.value
+        promptConfig,
+        {
+          loopCount: loopCount.value,
+          fragments: collectedFragments.value.map((id) => getFragmentName(id)),
+          visitedScenes: visitedScenes.value,
+        },
+        apiStore.activeProvider === 'cloud' ? apiStore.apiKey : '',
+        apiStore.activeProvider === 'cloud' ? apiStore.apiUrl : '',
+        apiStore.activeProvider === 'cloud' ? selectedModel.value : apiStore.modelName
       );
       const finalText = generated || scene.text;
       if (dialogueHistory.value.length > 0) {

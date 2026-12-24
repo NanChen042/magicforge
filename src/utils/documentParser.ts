@@ -91,35 +91,39 @@ async function extractPdfText(file: File): Promise<{ text: string; pageCount: nu
 
   const buffer = await file.arrayBuffer();
   const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(buffer) });
-  const pdf = await loadingTask.promise;
-  const pageCount = pdf.numPages;
 
-  const pages: string[] = [];
-  for (let i = 1; i <= pageCount; i++) {
-    const page = await pdf.getPage(i);
-    const textContent = await page.getTextContent();
-    const parts: string[] = [];
-    for (const item of textContent.items) {
-      if ('str' in item && typeof item.str === 'string') {
-        parts.push(item.str);
-        if ('hasEOL' in item && item.hasEOL) {
-          parts.push('\n');
-        } else {
-          parts.push(' ');
+  try {
+    const pdf = await loadingTask.promise;
+    const pageCount = pdf.numPages;
+    const pages: string[] = [];
+    for (let i = 1; i <= pageCount; i++) {
+      const page = await pdf.getPage(i);
+      const textContent = await page.getTextContent();
+      const parts: string[] = [];
+      for (const item of textContent.items) {
+        if ('str' in item && typeof item.str === 'string') {
+          parts.push(item.str);
+          if ('hasEOL' in item && item.hasEOL) {
+            parts.push('\n');
+          } else {
+            parts.push(' ');
+          }
         }
       }
+      const pageText = parts.join('').replace(/[ \t]+\n/g, '\n').trim();
+      if (pageText) {
+        pages.push(`[第 ${i} 页]\n${pageText}`);
+      }
     }
-    const pageText = parts.join('').replace(/[ \t]+\n/g, '\n').trim();
-    if (pageText) {
-      pages.push(`[第 ${i} 页]\n${pageText}`);
-    }
-  }
 
-  const combined = normalizeExtractedText(pages.join('\n\n'));
-  if (!combined) {
-    throw new Error(`「${file.name}」未提取到可选中文本，可能是纯扫描图片 PDF（可截图后使用视觉模型识图）`);
+    const combined = normalizeExtractedText(pages.join('\n\n'));
+    if (!combined) {
+      throw new Error(`「${file.name}」未提取到可选中文本，可能是纯扫描图片 PDF（可截图后使用视觉模型识图）`);
+    }
+    return { text: combined, pageCount };
+  } finally {
+    await loadingTask.destroy();
   }
-  return { text: combined, pageCount };
 }
 
 async function extractDocxText(file: File): Promise<string> {
@@ -134,7 +138,7 @@ async function extractDocxText(file: File): Promise<string> {
   return text;
 }
 
-export async function parseDocumentFile(file: File, maxChars = 24000): Promise<ParsedDocumentAttachment> {
+export async function parseDocumentFile(file: File, maxChars = 120000): Promise<ParsedDocumentAttachment> {
   if (file.size > MAX_DOCUMENT_BYTES) {
     throw new Error(`「${file.name}」超过 20MB 大小限制`);
   }

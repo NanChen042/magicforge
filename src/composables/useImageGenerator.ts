@@ -1,6 +1,6 @@
 import { ref, reactive, onMounted, watch } from "vue";
 import { ElMessage } from "element-plus";
-import { imageService, ImageSize, type ImageGenerationResponse } from "../services/imageService";
+import { imageService, ImageSize } from "../services/imageService";
 import { errorMessageMap, normalizeImageSizeForModel } from "../constants/imageGeneratorConfig";
 import { useApiStore } from "@/stores/api";
 import { DEFAULT_FREE_IMAGE_MODEL, isImageModel, pickPreferredImageModel, type SiliconFlowModel } from "@/services/siliconFlowClient";
@@ -36,7 +36,10 @@ export function useImageGenerator() {
     image: undefined,
   });
 
+  let imageModelSeq = 0;
+
   const loadImageModels = async () => {
+    const seq = ++imageModelSeq;
     if (!apiStore.mediaApiKey.trim()) {
       imageModels.value = [];
       modelLoadError.value = '请先配置图像/语音媒体厂商 API Key';
@@ -49,6 +52,7 @@ export function useImageGenerator() {
         apiKey: apiStore.mediaApiKey,
         subType: 'text-to-image',
       });
+      if (seq !== imageModelSeq) return;
       imageModels.value = models.filter((model) => isImageModel(model.id));
       let preferred = pickPreferredImageModel(imageModels.value);
       if (!preferred && apiStore.mediaApiUrl.toLowerCase().includes('siliconflow')) {
@@ -63,6 +67,7 @@ export function useImageGenerator() {
       }
       modelLoadError.value = imageModels.value.length ? '' : '当前 API Key 没有可用的图像模型';
     } catch (error) {
+      if (seq !== imageModelSeq) return;
       imageModels.value = [];
       modelLoadError.value = error instanceof Error ? error.message : '无法获取图像模型列表';
     }
@@ -76,17 +81,15 @@ export function useImageGenerator() {
   });
   onMounted(() => { void loadImageModels(); });
 
-  // 生成状态
   const loading = ref(false);
-  const generatedImages = ref<{ url: string }[]>([]);
   const lastSeed = ref<number | null>(null);
-  const generationTime = ref<number | null>(null);
   const progress = ref(0);
   const estimatedTime = ref(15);
   let progressTimer: number | null = null;
+  let finishLoadingTimer: number | null = null;
 
-  // 启动进度定时器
   const startProgressTimer = () => {
+    stopProgressTimer();
     progress.value = 0;
     estimatedTime.value = 15;
     const startTime = Date.now();
@@ -127,7 +130,6 @@ export function useImageGenerator() {
     }
 
     loading.value = true;
-    generationTime.value = null;
     startProgressTimer();
 
     try {
@@ -149,9 +151,7 @@ export function useImageGenerator() {
 
       const endTime = Date.now();
       const duration = parseFloat(((endTime - startTime) / 1000).toFixed(1));
-      generationTime.value = duration;
 
-      generatedImages.value = result.images;
       lastSeed.value = result.seed;
       progress.value = 100;
 
@@ -195,42 +195,38 @@ export function useImageGenerator() {
       return null;
     } finally {
       stopProgressTimer();
-      setTimeout(() => {
+      if (finishLoadingTimer !== null) {
+        clearTimeout(finishLoadingTimer);
+      }
+      finishLoadingTimer = window.setTimeout(() => {
+        finishLoadingTimer = null;
         loading.value = false;
       }, 500);
     }
   };
 
-  // 随机化种子
   const randomizeSeed = () => {
     formData.seed = Math.floor(Math.random() * 1000000000);
   };
 
-  // 使用相同参数和种子重新生成
-  const regenerateWithSeed = async (seed: number | null): Promise<void> => {
-    if (seed === null) return;
-    formData.seed = seed;
-    await generateImage();
-  };
-
-  // 清理函数
   const cleanup = () => {
     stopProgressTimer();
+    if (finishLoadingTimer !== null) {
+      clearTimeout(finishLoadingTimer);
+      finishLoadingTimer = null;
+    }
   };
 
   return {
     formData,
     loading,
-    generatedImages,
     lastSeed,
-    generationTime,
     progress,
     estimatedTime,
     imageModels,
     modelLoadError,
     generateImage,
     randomizeSeed,
-    regenerateWithSeed,
     cleanup,
   };
 }

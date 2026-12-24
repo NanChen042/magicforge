@@ -1,15 +1,25 @@
 import { ref, reactive, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { aiGateway, extractThinkFromMessage, splitInlineThinkTags, type GatewayMessage } from '@/core/ai/gateway';
-import { API_CONFIG, updateApiConfig } from '../services/deepseekService';
+import { API_CONFIG } from '../services/deepseekService';
 import { useApiStore } from '@/stores/api';
 import { resolveModelProfile, type ReasoningEffort } from '@/constants/modelConfig';
-import { chatToolRegistry, extractTextToolCalls, stripStreamingToolMarkup, type ToolCallTrace, type WebSourceItem } from '@/core/ai/tools';
+import { isImageEditModel } from '@/services/siliconFlowClient';
 import {
-  buildDocumentContextBlock,
+  chatToolRegistry,
+  extractHallucinatedDocumentCall,
+  extractHallucinatedImageCall,
+  extractTextToolCalls,
+  sanitizeAssistantToolOutput,
+  stripStreamingToolMarkup,
+  type ToolCallTrace,
+  type WebSourceItem,
+} from '@/core/ai/tools';
+import {
   type DocumentAttachmentMeta,
   type ParsedDocumentAttachment,
 } from '@/utils/documentParser';
+import { buildRagDocumentContext, getRagCharThreshold } from '@/utils/documentRag';
 import type { GeneratedDocumentArtifact } from '@/utils/documentGenerator';
 
 export interface GeneratedImageArtifact {
@@ -46,20 +56,119 @@ export interface ChatMessage {
   };
 }
 
-function buildVisualSystemGuide(allowWebSearch: boolean): string {
+const DEFAULT_CHAT_STYLE_PROMPT = `你是 MagicForge 智能助手。回答请遵循以下准则：
+- 开篇直奔核心结论，不写“当然可以”“这是一个很好的问题”等客套开场白与空洞总结。
+- 按问题复杂度自适应篇幅：简单问题 1–3 句答清；复杂问题用清晰的小标题、要点或对比表呈现，给出具体例子、关键权衡与可执行步骤。
+- 事实严谨，缺乏把握时坦诚说明，绝不编造数据、链接或接口；默认使用与用户一致的语言。`;
+
+const COMPACT_LOCAL_STYLE_PROMPT =
+  '你是 MagicForge 助手。直接给出准确、清晰、精炼的回答，避免客套废话；不确定时坦诚说明。';
+
+function buildEffectiveSystemPrompt(params: {
+  provider: string;
+  customPrompt?: string;
+  canUseTools: boolean;
+  allowWebSearch: boolean;
+  previousImage?: { url: string; prompt: string; imageSize?: string; seed?: number | null };
+}): string {
+  const parts: string[] = [
+    params.provider === 'webllm' ? COMPACT_LOCAL_STYLE_PROMPT : DEFAULT_CHAT_STYLE_PROMPT,
+  ];
+  const custom = (params.customPrompt || '').trim();
+  if (custom) {
+    parts.push(`[用户自定义偏好，优先遵循]\n${custom}`);
+  }
+  if (params.canUseTools) {
+    parts.push(buildVisualSystemGuide(params.allowWebSearch, params.previousImage));
+  }
+  return parts.join('\n\n');
+}
+
+function buildVisualSystemGuide(
+  allowWebSearch: boolean,
+  previousImage?: { url: string; prompt: string; imageSize?: string; seed?: number | null },
+): string {
   const searchRule = allowWebSearch
     ? `2. 事实性、最新进展、对比评测或科普研究问题：需要外部信息时主动调用 web_search，并在正文中用 Markdown 链接 [来源标题](url) 引用真实来源。\n`
     : `2. 当前已关闭联网搜索，请不要调用或声称已联网查询，直接基于已有知识清晰作答。\n`;
   const imageSourceHint = allowWebSearch
     ? '不要编造图片 URL，仅使用 web_search 实际返回的 imageUrl'
     : '不要编造图片 URL';
+  const prevImgNote = previousImage?.prompt
+    ? `\n5. 当前对话最近生成的图片提示词为「${previousImage.prompt}」（尺寸 ${previousImage.imageSize || '1024x1024'}）。若用户要求修改该图的动作、细节、风格或比例，必须通过工具调用 generate_image（设 based_on_previous: true），并将 prompt 重写为完整、无冲突的新画面描述（删除被替换的旧背景/旧动作词），绝不要口头声称“已生成新图片”而不调用工具，也不要复述本提示。`
+    : '';
   return `你正在 MagicForge 多模态工作台中协助用户。遵循以下简洁准则：
 1. 普通寒暄或简单问答：直接用自然中文简短回复，不要调用工具，也不要输出可视化代码块。
 ${searchRule}3. 排版原则：普通推荐清单、要点罗列或日常问答请优先使用简洁流畅的原生 Markdown，获得最快的流式阅读体验；仅在确实需要直观结构图、横向对比或精选图文展示时，才使用以下可视化代码块（内含合法 JSON，${imageSourceHint}）：
    - 分层架构图 \`\`\`layers：{"title":"可选标题","layers":[{"title":"层名","subtitle":"补充说明","tone":"blue|indigo|emerald|amber|violet|slate","arrow":"down|both"}]}
    - 对比卡片 \`\`\`compare：{"columns":[{"title":"对象名","image":"可选真实URL","badge":"可选标签","points":["要点1","要点2"]}]}
    - 精选图文清单 \`\`\`showcase：{"items":[{"title":"标题","description":"说明","image":"可选真实URL","badge":"01"}]}
-4. 需要画图时调用 generate_image；需要导出/生成 Word、Markdown、TXT、CSV、HTML 或 PDF 文档时调用 create_document。`;
+4. 需要画图或修改/调整已有图片（如改比例、改长方形/竖图、换风格）时，必须调用 generate_image 工具，绝不要自己编造 Markdown 图片语法、base64 编码或假图片链接；若基于上一张图修改，请设置 based_on_previous: true 并在 prompt 中保留完整主体描述。工具执行后界面已自动渲染真实图片，只需简短文字说明。需要导出/生成 PDF、Word、Markdown、TXT、CSV 或 HTML 文档时，必须调用 create_document 工具（把完整正文直接放进 content 参数，不要在聊天正文里重复贴出整篇文档或 markdown 代码块，也不要写“请稍等、正在创建”、“点击这里下载”或 [这里](#) 等假链接）；用户要 PDF 时传 format: "pdf"，前端会在回复下方生成可点击的文件标签，文件生成后只需 1 句简短说明。${prevImgNote}`;
+}
+
+function findLastAssistantText(slice: ChatMessage[]): string {
+  for (let i = slice.length - 1; i >= 0; i -= 1) {
+    const m = slice[i];
+    if (m.role !== 'assistant' || m.isError) continue;
+    const cleaned = sanitizeAssistantToolOutput(m.content || '', {
+      hasGeneratedDocuments: Boolean(m.generatedDocuments && m.generatedDocuments.length > 0),
+    });
+    if (cleaned.trim()) return cleaned;
+  }
+  return '';
+}
+
+function findLastGeneratedImage(slice: ChatMessage[]): {
+  url: string;
+  prompt: string;
+  imageSize?: string;
+  seed?: number | null;
+} | undefined {
+  for (let i = slice.length - 1; i >= 0; i -= 1) {
+    const m = slice[i];
+    if (m.role !== 'assistant' || m.isError) continue;
+    if (m.generatedImages && m.generatedImages.length > 0) {
+      const last = m.generatedImages[m.generatedImages.length - 1];
+      if (last?.url) {
+        return { url: last.url, prompt: last.prompt, imageSize: last.imageSize, seed: last.seed };
+      }
+    }
+    if (m.generatedImage?.url) {
+      return {
+        url: m.generatedImage.url,
+        prompt: m.generatedImage.prompt,
+        imageSize: m.generatedImage.imageSize,
+        seed: m.generatedImage.seed,
+      };
+    }
+  }
+  return undefined;
+}
+
+function buildHistoryMessages(slice: ChatMessage[]): GatewayMessage[] {
+  return slice
+    .filter((m) => {
+      if (m.isError) return false;
+      if (m.role === 'assistant' && ((m.generatedImages && m.generatedImages.length > 0) || m.generatedImage)) {
+        return true;
+      }
+      return typeof m.content === 'string' ? m.content.trim() !== '' : true;
+    })
+    .map((m) => {
+      if (m.role === 'assistant') {
+        const imgs = m.generatedImages && m.generatedImages.length > 0
+          ? m.generatedImages
+          : (m.generatedImage ? [m.generatedImage] : []);
+        const cleaned = sanitizeAssistantToolOutput(m.content || '', {
+          hasGeneratedImages: imgs.length > 0,
+        });
+        return { role: m.role, content: cleaned };
+      }
+      return {
+        role: m.role,
+        content: m.documentContext ? `${m.documentContext}\n\n${m.content}` : m.content,
+      };
+    });
 }
 
 /**
@@ -72,54 +181,18 @@ export function useDeepseekApi() {
   const { apiKey, apiUrl, activeProvider } = storeToRefs(apiStore);
   const isProcessing = ref(false);
   const error = ref('');
-  const streamProgress = ref(0);
   const isThinking = ref(false);
 
-  // 聊天历史
   const conversationHistory = reactive<Array<ChatMessage>>([]);
-
-  // 思维链内容
   const reasoningContent = ref('');
-
-  // 添加控制器引用，用于中止请求
   const abortController = ref<AbortController | null>(null);
+  let completeTimerId: number | null = null;
 
-  // 跟踪最近一条消息是否被手动停止
-  const isLastMessageStopped = ref(false);
-
-  // 同步API配置变化
-  watch(apiUrl, (newUrl) => {
-    if (newUrl && newUrl !== API_CONFIG.baseUrl) {
-      apiStore.setApiUrl(newUrl);
-      console.log('API Hooks: 已更新API地址', newUrl);
+  const clearCompleteTimer = () => {
+    if (completeTimerId !== null) {
+      window.clearTimeout(completeTimerId);
+      completeTimerId = null;
     }
-  });
-
-  watch(apiKey, (newKey) => {
-    if (newKey !== API_CONFIG.apiKey) {
-      apiStore.setApiKey(newKey);
-      console.log('API Hooks: 已更新API Key');
-    }
-  });
-
-  // 统一委托给 aiGateway（支持云端 / Ollama / LM Studio / WebLLM）
-
-  // 更新配置
-  const updateConfig = (newConfig: {
-    apiKey?: string;
-    apiUrl?: string;
-    temperature?: number;
-    maxTokens?: number;
-  }) => {
-    if (newConfig.apiUrl) {
-      apiStore.setApiUrl(newConfig.apiUrl);
-    }
-
-    if (newConfig.apiKey) {
-      apiStore.setApiKey(newConfig.apiKey);
-    }
-
-    updateApiConfig(newConfig);
   };
 
   // 发送聊天消息（非流式）
@@ -152,17 +225,33 @@ export function useDeepseekApi() {
       isProcessing.value = true;
       reasoningContent.value = '';
       isThinking.value = true;
-      // 重置停止状态
-      isLastMessageStopped.value = false;
+      clearCompleteTimer();
+      abortController.value = new AbortController();
 
       const docMetas: DocumentAttachmentMeta[] | undefined =
         options?.documents && options.documents.length > 0
           ? options.documents.map(({ content: _content, ...meta }) => meta)
           : undefined;
-      const documentContext =
-        options?.documents && options.documents.length > 0
-          ? buildDocumentContextBlock(options.documents)
-          : undefined;
+      const toolTraces: ToolCallTrace[] = [];
+      let documentContext: string | undefined;
+      if (options?.documents && options.documents.length > 0) {
+        const ragStart = performance.now();
+        const ragRes = await buildRagDocumentContext(options.documents, message, {
+          provider: activeProvider.value,
+        });
+        documentContext = ragRes.contextBlock;
+        if (ragRes.usedRag) {
+          toolTraces.push({
+            id: `local_rag_${Date.now()}`,
+            name: 'local_doc_rag',
+            label: '本地文档检索',
+            target: options.documents.map((d) => d.name).join(', '),
+            status: 'complete',
+            duration: chatToolRegistry.formatDuration(performance.now() - ragStart),
+            detail: `${ragRes.mode === 'semantic' ? '语义检索' : '关键词检索'} · 精选 ${ragRes.selectedChunks}/${ragRes.totalChunks} 段`,
+          });
+        }
+      }
       const currentPromptText = documentContext ? `${documentContext}\n\n${message}` : message;
 
       // 构建用户消息内容（支持图片）
@@ -191,30 +280,17 @@ export function useDeepseekApi() {
         documentContext,
       });
 
-      // 准备消息列表（过滤掉历史中错误的记录，并为历史带文档的消息补回 documentContext）
-      const historyMessages = conversationHistory
-        .slice(0, -1)
-        .filter(m => !m.isError && (typeof m.content === 'string' ? m.content.trim() !== '' : true));
-
-      const messages: GatewayMessage[] = 
-        historyMessages.map(m => ({
-          role: m.role,
-          content: m.documentContext ? `${m.documentContext}\n\n${m.content}` : m.content,
-        }));
+      // 准备消息列表（过滤掉历史中错误的记录，并为历史带文档/出图的消息补回上下文）
+      const previousSlice = conversationHistory.slice(0, -1);
+      const previousGeneratedImage = findLastGeneratedImage(previousSlice);
+      const previousAssistantText = findLastAssistantText(previousSlice);
+      const messages: GatewayMessage[] = buildHistoryMessages(previousSlice);
       
       // 添加当前用户消息（可能包含图片）
       messages.push({
         role: 'user',
         content: userContent
       });
-
-      // 如果有系统提示，添加到最前面
-      if (options?.systemPrompt) {
-        messages.unshift({
-          role: 'system',
-          content: options.systemPrompt
-        });
-      }
 
       const isToolUnsupportedError = (err: any) => {
         const msg = String(err?.message || '').toLowerCase();
@@ -236,17 +312,18 @@ export function useDeepseekApi() {
         .map((t) => t.name);
       const toolDefs = canUseTools ? chatToolRegistry.getOpenAiTools(enabledToolNames) : [];
 
-      if (canUseTools) {
-        const guide = buildVisualSystemGuide(allowWebSearch);
-        if (messages[0]?.role === 'system') {
-          messages[0].content = `${messages[0].content}\n\n${guide}`;
-        } else {
-          messages.unshift({ role: 'system', content: guide });
-        }
-      }
+      messages.unshift({
+        role: 'system',
+        content: buildEffectiveSystemPrompt({
+          provider: activeProvider.value,
+          customPrompt: options?.systemPrompt,
+          canUseTools,
+          allowWebSearch,
+          previousImage: previousGeneratedImage,
+        }),
+      });
 
       let response: any = null;
-      const toolTraces: ToolCallTrace[] = [];
       let pendingGenImage: GeneratedImageArtifact | undefined;
       const pendingGenImages: GeneratedImageArtifact[] = [];
       const pendingGenDocs: GeneratedDocumentArtifact[] = [];
@@ -268,6 +345,7 @@ export function useDeepseekApi() {
             presencePenalty: options?.presencePenalty ?? API_CONFIG.presencePenalty,
             reasoningEffort: options?.reasoningEffort,
             enableThinking: options?.enableThinking,
+            signal: abortController.value.signal,
             ...(roundTools.length > 0 ? { tools: roundTools, toolChoice: 'auto' as const } : {}),
           });
         } catch (toolErr) {
@@ -286,6 +364,7 @@ export function useDeepseekApi() {
               presencePenalty: options?.presencePenalty ?? API_CONFIG.presencePenalty,
               reasoningEffort: options?.reasoningEffort,
               enableThinking: options?.enableThinking,
+              signal: abortController.value.signal,
             });
           } else {
             throw toolErr;
@@ -296,6 +375,8 @@ export function useDeepseekApi() {
         const incomingOpenAiCalls = Array.isArray(msgObj?.tool_calls) ? msgObj.tool_calls : [];
         let incomingToolCalls = incomingOpenAiCalls;
         let fromFallbackText = false;
+        let fromRescuedImage = false;
+        let fromRescuedDocument = false;
         let cleanedMsgText = typeof msgObj?.content === 'string' ? msgObj.content : '';
 
         if (incomingToolCalls.length === 0 && toolDefs.length > 0 && cleanedMsgText.trim()) {
@@ -304,6 +385,30 @@ export function useDeepseekApi() {
             incomingToolCalls = fallback.calls;
             fromFallbackText = true;
             cleanedMsgText = fallback.cleanText;
+          } else if (
+            pendingGenImages.length === 0 &&
+            toolDefs.some((t) => t.function.name === 'generate_image')
+          ) {
+            const rescued = extractHallucinatedImageCall(cleanedMsgText, message, previousGeneratedImage);
+            if (rescued.calls.length > 0) {
+              incomingToolCalls = rescued.calls;
+              fromFallbackText = true;
+              fromRescuedImage = true;
+              cleanedMsgText = rescued.cleanText;
+            }
+          }
+          if (
+            incomingToolCalls.length === 0 &&
+            pendingGenDocs.length === 0 &&
+            toolDefs.some((t) => t.function.name === 'create_document')
+          ) {
+            const rescuedDoc = extractHallucinatedDocumentCall(cleanedMsgText, message, previousAssistantText);
+            if (rescuedDoc.calls.length > 0) {
+              incomingToolCalls = rescuedDoc.calls;
+              fromFallbackText = true;
+              fromRescuedDocument = true;
+              cleanedMsgText = rescuedDoc.cleanText;
+            }
           }
         }
 
@@ -360,6 +465,12 @@ export function useDeepseekApi() {
               const execRes = await registered.execute(parsedArgs, {
                 preferredImageModel: options?.preferredImageModel,
                 defaultImageSize: options?.defaultImageSize,
+                userMessage: message,
+                chatModel: targetModel,
+                chatApiKey: activeProvider.value === 'cloud' ? apiKey.value : '',
+                chatApiUrl: activeProvider.value === 'cloud' ? apiUrl.value : '',
+                previousGeneratedImage,
+                signal: abortController.value?.signal,
                 onProgressDetail: (detail) => {
                   trace.detail = detail;
                 },
@@ -403,6 +514,40 @@ export function useDeepseekApi() {
           }
         }
 
+        if (fromRescuedImage) {
+          if (pendingGenImages.length > 0) {
+            const baseReply = cleanedMsgText || '已为你生成图片。';
+            const usedModel = pendingGenImages[pendingGenImages.length - 1]?.model || options?.preferredImageModel || '';
+            const notice = previousGeneratedImage && !isImageEditModel(usedModel) && !/不支持|重绘/.test(baseReply)
+              ? '\n\n> 提示：当前免费生图模型暂不支持直接在原图上局部修改，已根据你的要求重写画面描述重新生成。'
+              : '';
+            if (msgObj) {
+              msgObj.content = `${baseReply}${notice}`;
+            }
+          } else {
+            const failedTrace = toolTraces.find((t) => t.name === 'generate_image' && t.status === 'error');
+            if (msgObj) {
+              msgObj.content = failedTrace?.detail ? `图像生成失败：${failedTrace.detail}` : '图像生成失败，请稍后重试。';
+            }
+          }
+          break;
+        }
+
+        if (fromRescuedDocument) {
+          const lastDoc = pendingGenDocs[pendingGenDocs.length - 1];
+          if (lastDoc) {
+            if (msgObj) {
+              msgObj.content = `已为你生成文档《${lastDoc.title}》，点击下方文件即可${lastDoc.format === 'pdf' ? '导出 PDF' : '下载保存'}。`;
+            }
+          } else {
+            const failedTrace = toolTraces.find((t) => t.name === 'create_document' && t.status === 'error');
+            if (msgObj) {
+              msgObj.content = failedTrace?.detail ? `文档生成失败：${failedTrace.detail}` : '文档生成失败，请稍后重试。';
+            }
+          }
+          break;
+        }
+
         if (fromFallbackText) {
           messages.push({
             role: 'user',
@@ -418,7 +563,10 @@ export function useDeepseekApi() {
           response.choices[0].message.content || '',
           response.choices[0].message.reasoning_content || '',
         );
-        const assistantMessage = extracted.content;
+        const assistantMessage = sanitizeAssistantToolOutput(extracted.content, {
+          hasGeneratedImages: pendingGenImages.length > 0,
+          hasGeneratedDocuments: pendingGenDocs.length > 0,
+        });
         const reasoning = extracted.reasoning;
 
         // 更新思维链内容
@@ -458,13 +606,11 @@ export function useDeepseekApi() {
       const isRateLimit = errMsg.includes('429') || errMsg.toLowerCase().includes('rate');
       const errorCode = isBalance ? '402' : isAuth ? '401' : isRateLimit ? '429' : '500';
 
-      if (errorCode === '500') {
-        // 对于 500 或未知 JS 异常，仅依赖右侧 Notification，不污染对话列表
-        if (conversationHistory[conversationHistory.length - 1]?.role === 'assistant' && 
-            !conversationHistory[conversationHistory.length - 1].content) {
-          conversationHistory.pop();
-        }
-      } else {
+      if (err?.name === 'AbortError') {
+        return null;
+      }
+
+      if (errorCode !== '500') {
         conversationHistory.push({
           role: 'assistant',
           content: '',
@@ -478,16 +624,16 @@ export function useDeepseekApi() {
       console.error('API请求失败:', err);
       return null;
     } finally {
+      abortController.value = null;
       isProcessing.value = false;
       isThinking.value = false;
     }
   };
 
-  // 添加终止生成的方法
   const stopGeneration = () => {
+    clearCompleteTimer();
     if (isProcessing.value) {
       isProcessing.value = false;
-      isLastMessageStopped.value = true;
 
       aiGateway.interrupt();
 
@@ -509,7 +655,6 @@ export function useDeepseekApi() {
         }
       }
 
-      streamProgress.value = 100;
       isThinking.value = false;
     }
   };
@@ -549,9 +694,8 @@ export function useDeepseekApi() {
       error.value = '';
       isProcessing.value = true;
       reasoningContent.value = '';
-      streamProgress.value = 0;
       isThinking.value = true;
-      isLastMessageStopped.value = false;
+      clearCompleteTimer();
 
       abortController.value = new AbortController();
 
@@ -559,10 +703,63 @@ export function useDeepseekApi() {
         options?.documents && options.documents.length > 0
           ? options.documents.map(({ content: _content, ...meta }) => meta)
           : undefined;
-      const documentContext =
-        options?.documents && options.documents.length > 0
-          ? buildDocumentContextBlock(options.documents)
-          : undefined;
+
+      // 添加用户消息到历史（可见气泡仅存干净文本 + 文档元数据）
+      const userMsgIndex = conversationHistory.length;
+      conversationHistory.push({
+        role: 'user',
+        content: message,
+        images: options?.imageUrls,
+        documents: docMetas,
+      });
+
+      // 添加AI响应占位（长文档 RAG 检索时先展示实时进度工具行）
+      const aiResponseIndex = conversationHistory.length;
+      conversationHistory.push({
+        role: 'assistant',
+        content: '',
+        reasoning: ''
+      });
+
+      let documentContext: string | undefined;
+      if (options?.documents && options.documents.length > 0) {
+        const totalDocChars = options.documents.reduce((sum, d) => sum + (d.content?.length || 0), 0);
+        const shouldShowRagTrace = totalDocChars > getRagCharThreshold(activeProvider.value);
+        let ragTrace: ToolCallTrace | null = null;
+        const ragStart = performance.now();
+        if (shouldShowRagTrace) {
+          isThinking.value = false;
+          ragTrace = {
+            id: `local_rag_${Date.now()}`,
+            name: 'local_doc_rag',
+            label: '本地文档检索',
+            target: options.documents.map((d) => d.name).join(', '),
+            status: 'running',
+            detail: '准备本地向量检索…',
+          };
+          conversationHistory[aiResponseIndex].toolCalls = [ragTrace];
+        }
+        const ragRes = await buildRagDocumentContext(options.documents, message, {
+          provider: activeProvider.value,
+          onProgress: (detail) => {
+            if (ragTrace) {
+              ragTrace.detail = detail;
+            }
+          },
+        });
+        documentContext = ragRes.contextBlock;
+        conversationHistory[userMsgIndex].documentContext = documentContext;
+        if (ragTrace) {
+          if (ragRes.usedRag) {
+            ragTrace.status = 'complete';
+            ragTrace.duration = chatToolRegistry.formatDuration(performance.now() - ragStart);
+            ragTrace.detail = `${ragRes.mode === 'semantic' ? '语义检索' : '关键词检索'} · 精选 ${ragRes.selectedChunks}/${ragRes.totalChunks} 段`;
+          } else {
+            conversationHistory[aiResponseIndex].toolCalls = undefined;
+          }
+          isThinking.value = true;
+        }
+      }
       const currentPromptText = documentContext ? `${documentContext}\n\n${message}` : message;
 
       // 构建用户消息内容（支持图片）
@@ -580,45 +777,16 @@ export function useDeepseekApi() {
         ];
       }
 
-      // 添加用户消息到历史（可见气泡仅存干净文本 + 文档元数据）
-      conversationHistory.push({
-        role: 'user',
-        content: message,
-        images: options?.imageUrls,
-        documents: docMetas,
-        documentContext,
-      });
-
-      // 添加AI响应占位
-      const aiResponseIndex = conversationHistory.length;
-      conversationHistory.push({
-        role: 'assistant',
-        content: '',
-        reasoning: ''
-      });
-
-      // 准备消息列表（过滤掉历史中错误的记录，并为历史带文档的消息补回 documentContext）
-      const historyMessages = conversationHistory
-        .slice(0, -2)
-        .filter(m => !m.isError && (typeof m.content === 'string' ? m.content.trim() !== '' : true));
-
-      const messages: GatewayMessage[] = 
-        historyMessages.map(m => ({
-          role: m.role,
-          content: m.documentContext ? `${m.documentContext}\n\n${m.content}` : m.content,
-        }));
+      // 准备消息列表（过滤掉历史中错误的记录，并为历史带文档/出图的消息补回上下文）
+      const previousSlice = conversationHistory.slice(0, -2);
+      const previousGeneratedImage = findLastGeneratedImage(previousSlice);
+      const previousAssistantText = findLastAssistantText(previousSlice);
+      const messages: GatewayMessage[] = buildHistoryMessages(previousSlice);
       
       messages.push({
         role: 'user',
         content: userContent
       });
-
-      if (options?.systemPrompt) {
-        messages.unshift({
-          role: 'system',
-          content: options.systemPrompt
-        });
-      }
 
       const isToolUnsupportedError = (err: any) => {
         const msg = String(err?.message || '').toLowerCase();
@@ -642,14 +810,16 @@ export function useDeepseekApi() {
         .map((t) => t.name);
       const activeToolDefs = canUseTools ? chatToolRegistry.getOpenAiTools(enabledToolNames) : [];
 
-      if (canUseTools) {
-        const guide = buildVisualSystemGuide(allowWebSearch);
-        if (messages[0]?.role === 'system') {
-          messages[0].content = `${messages[0].content}\n\n${guide}`;
-        } else {
-          messages.unshift({ role: 'system', content: guide });
-        }
-      }
+      messages.unshift({
+        role: 'system',
+        content: buildEffectiveSystemPrompt({
+          provider,
+          customPrompt: options?.systemPrompt,
+          canUseTools,
+          allowWebSearch,
+          previousImage: previousGeneratedImage,
+        }),
+      });
 
       let committedContent = '';
       let rawContent = '';
@@ -657,6 +827,8 @@ export function useDeepseekApi() {
       let fullReasoning = '';
       let hasExplicitReasoning = false;
       let isFirstContent = true;
+      let hasTurnGeneratedImages = false;
+      let hasTurnGeneratedDocs = false;
 
       for (let round = 0; round < 3; round++) {
         const roundTools = round < 2 ? activeToolDefs : [];
@@ -772,12 +944,17 @@ export function useDeepseekApi() {
               }
             }
 
-            // 2. 正文增量（实时屏蔽裸露工具 XML 标签，并在无显式 reasoning_content 时拆解内联 <think> 标签）
+            // 2. 正文增量（实时屏蔽裸露工具 XML 标签/泄露闭合标签/假 base64，并在无显式 reasoning_content 时拆解内联 <think> 标签）
             if (contentDelta) {
               roundRawContent += contentDelta;
-              const visibleRound = activeToolDefs.length > 0
-                ? stripStreamingToolMarkup(roundRawContent)
-                : roundRawContent;
+              const visibleRound = sanitizeAssistantToolOutput(
+                activeToolDefs.length > 0 ? stripStreamingToolMarkup(roundRawContent) : roundRawContent,
+                {
+                  hasGeneratedImages: hasTurnGeneratedImages,
+                  hasGeneratedDocuments: hasTurnGeneratedDocs,
+                  streaming: true,
+                },
+              );
               const hasVisibleText = visibleRound.trim().length > 0;
               const combinedRaw = committedContent + visibleRound;
               rawContent = combinedRaw;
@@ -862,6 +1039,8 @@ export function useDeepseekApi() {
           .filter((tc) => Boolean(tc.function.name));
 
         let fromFallbackText = false;
+        let fromRescuedImage = false;
+        let fromRescuedDocument = false;
         let cleanedRoundText = roundRawContent;
         if (assembledCalls.length === 0 && activeToolDefs.length > 0 && roundRawContent.trim()) {
           const fallback = extractTextToolCalls(roundRawContent);
@@ -869,17 +1048,50 @@ export function useDeepseekApi() {
             assembledCalls = fallback.calls;
             fromFallbackText = true;
             cleanedRoundText = fallback.cleanText;
+          } else if (
+            !hasTurnGeneratedImages &&
+            activeToolDefs.some((t) => t.function.name === 'generate_image')
+          ) {
+            const rescued = extractHallucinatedImageCall(roundRawContent, message, previousGeneratedImage);
+            if (rescued.calls.length > 0) {
+              assembledCalls = rescued.calls;
+              fromFallbackText = true;
+              fromRescuedImage = true;
+              cleanedRoundText = rescued.cleanText;
+            }
+          }
+          if (
+            assembledCalls.length === 0 &&
+            !hasTurnGeneratedDocs &&
+            activeToolDefs.some((t) => t.function.name === 'create_document')
+          ) {
+            const rescuedDoc = extractHallucinatedDocumentCall(roundRawContent, message, previousAssistantText);
+            if (rescuedDoc.calls.length > 0) {
+              assembledCalls = rescuedDoc.calls;
+              fromFallbackText = true;
+              fromRescuedDocument = true;
+              cleanedRoundText = rescuedDoc.cleanText;
+            }
           }
         }
 
         if (assembledCalls.length === 0 || !isProcessing.value || round >= 2) {
-          const finalCombined = committedContent + roundRawContent;
+          const finalCombined = sanitizeAssistantToolOutput(
+            committedContent + roundRawContent,
+            {
+              hasGeneratedImages: hasTurnGeneratedImages,
+              hasGeneratedDocuments: hasTurnGeneratedDocs,
+            },
+          );
           rawContent = finalCombined;
           if (!hasExplicitReasoning && finalCombined.includes('<think>')) {
             const parsed = splitInlineThinkTags(finalCombined);
             if (parsed) {
               fullReasoning = parsed.reasoning;
-              fullContent = parsed.content;
+              fullContent = sanitizeAssistantToolOutput(parsed.content, {
+                hasGeneratedImages: hasTurnGeneratedImages,
+                hasGeneratedDocuments: hasTurnGeneratedDocs,
+              });
               reasoningContent.value = fullReasoning;
               conversationHistory[aiResponseIndex].reasoning = fullReasoning;
               conversationHistory[aiResponseIndex].content = fullContent;
@@ -895,6 +1107,10 @@ export function useDeepseekApi() {
         }
 
         isThinking.value = false;
+        cleanedRoundText = sanitizeAssistantToolOutput(cleanedRoundText, {
+          hasGeneratedImages: hasTurnGeneratedImages,
+          hasGeneratedDocuments: hasTurnGeneratedDocs,
+        });
         committedContent = (committedContent + cleanedRoundText).trimEnd();
         rawContent = committedContent;
         fullContent = committedContent;
@@ -918,6 +1134,7 @@ export function useDeepseekApi() {
         }
 
         const fallbackResultLines: string[] = [];
+        let docGeneratedThisRound = false;
 
         for (const tc of assembledCalls) {
           let parsedArgs: Record<string, any> = {};
@@ -962,6 +1179,11 @@ export function useDeepseekApi() {
               const execRes = await registered.execute(parsedArgs, {
                 preferredImageModel: options?.preferredImageModel,
                 defaultImageSize: options?.defaultImageSize,
+                userMessage: message,
+                chatModel: targetModel,
+                chatApiKey: activeProvider.value === 'cloud' ? apiKey.value : '',
+                chatApiUrl: activeProvider.value === 'cloud' ? apiUrl.value : '',
+                previousGeneratedImage,
                 signal: abortController.value?.signal,
                 onProgressDetail: (detail) => {
                   traceRef.detail = detail;
@@ -972,6 +1194,7 @@ export function useDeepseekApi() {
                   conversationHistory[aiResponseIndex].pendingImageSize = imageSize;
                 },
                 onImageGenerated: (artifact) => {
+                  hasTurnGeneratedImages = true;
                   conversationHistory[aiResponseIndex].isGeneratingImage = false;
                   if (!conversationHistory[aiResponseIndex].generatedImage) {
                     conversationHistory[aiResponseIndex].generatedImage = artifact;
@@ -982,6 +1205,8 @@ export function useDeepseekApi() {
                   conversationHistory[aiResponseIndex].generatedImages!.push(artifact);
                 },
                 onDocumentGenerated: (doc) => {
+                  hasTurnGeneratedDocs = true;
+                  docGeneratedThisRound = true;
                   if (!conversationHistory[aiResponseIndex].generatedDocuments) {
                     conversationHistory[aiResponseIndex].generatedDocuments = [];
                   }
@@ -1025,6 +1250,53 @@ export function useDeepseekApi() {
           }
         }
 
+        if (fromRescuedImage) {
+          if (hasTurnGeneratedImages) {
+            const baseReply = committedContent || '已为你生成图片。';
+            const imgs = conversationHistory[aiResponseIndex].generatedImages || [];
+            const usedModel = imgs[imgs.length - 1]?.model || options?.preferredImageModel || '';
+            const notice = previousGeneratedImage && !isImageEditModel(usedModel) && !/不支持|重绘/.test(baseReply)
+              ? '\n\n> 提示：当前免费生图模型暂不支持直接在原图上局部修改，已根据你的要求重写画面描述重新生成。'
+              : '';
+            fullContent = `${baseReply}${notice}`;
+            rawContent = fullContent;
+            conversationHistory[aiResponseIndex].content = fullContent;
+          } else {
+            const traces = conversationHistory[aiResponseIndex].toolCalls || [];
+            const failedTrace = traces.find((t) => t.name === 'generate_image' && t.status === 'error');
+            fullContent = failedTrace?.detail ? `图像生成失败：${failedTrace.detail}` : '图像生成失败，请稍后重试。';
+            rawContent = fullContent;
+            conversationHistory[aiResponseIndex].content = fullContent;
+          }
+          break;
+        }
+
+        if (fromRescuedDocument) {
+          const docs = conversationHistory[aiResponseIndex].generatedDocuments || [];
+          const lastDoc = docs[docs.length - 1];
+          if (lastDoc) {
+            fullContent = `已为你生成文档《${lastDoc.title}》，点击下方文件即可${lastDoc.format === 'pdf' ? '导出 PDF' : '下载保存'}。`;
+          } else {
+            const traces = conversationHistory[aiResponseIndex].toolCalls || [];
+            const failedTrace = traces.find((t) => t.name === 'create_document' && t.status === 'error');
+            fullContent = failedTrace?.detail ? `文档生成失败：${failedTrace.detail}` : '文档生成失败，请稍后重试。';
+          }
+          rawContent = fullContent;
+          conversationHistory[aiResponseIndex].content = fullContent;
+          break;
+        }
+
+        // Clean redundant pre-tool markdown blocks / filler sentences when create_document succeeded
+        if (
+          docGeneratedThisRound &&
+          (round === 0 || /(?:```|请稍等|稍候|正在为您?(?:创建|生成)|我将为您?(?:生成|创建)|点击这里|\[这里\]|以下是[^\r\n]{0,20}(?:内容)?示例)/i.test(committedContent))
+        ) {
+          committedContent = '';
+          rawContent = '';
+          fullContent = '';
+          conversationHistory[aiResponseIndex].content = '';
+        }
+
         if (fromFallbackText) {
           messages.push({
             role: 'user',
@@ -1052,20 +1324,22 @@ export function useDeepseekApi() {
         const parsed = splitInlineThinkTags(rawContent);
         if (parsed) {
           fullReasoning = parsed.reasoning;
-          fullContent = parsed.content;
+          fullContent = sanitizeAssistantToolOutput(parsed.content, {
+            hasGeneratedImages: hasTurnGeneratedImages,
+          });
           reasoningContent.value = fullReasoning;
           conversationHistory[aiResponseIndex].reasoning = fullReasoning;
           conversationHistory[aiResponseIndex].content = fullContent;
         }
       }
 
-      streamProgress.value = 100;
       isProcessing.value = false;
       isThinking.value = false;
 
       if (callbacks?.onComplete) {
         if (fullReasoning && fullReasoning.length > 0) {
-          setTimeout(() => {
+          completeTimerId = window.setTimeout(() => {
+            completeTimerId = null;
             callbacks.onComplete?.();
           }, 500);
         } else {
@@ -1095,9 +1369,7 @@ export function useDeepseekApi() {
         }
       }
 
-      if (err.name === 'AbortError') {
-        console.log('请求被用户中止');
-      } else {
+      if (err.name !== 'AbortError') {
         console.error('Stream请求出错:', err);
         error.value = `请求失败: ${errMsg}`;
 
@@ -1116,25 +1388,20 @@ export function useDeepseekApi() {
 
   // 清空历史
   const clearHistory = () => {
+    clearCompleteTimer();
     conversationHistory.splice(0, conversationHistory.length);
     reasoningContent.value = '';
     error.value = '';
   };
 
   return {
-    // 状态
     apiKey,
     apiUrl,
     isProcessing,
     error,
-    streamProgress,
     isThinking,
-    isLastMessageStopped,
     conversationHistory,
     reasoningContent,
-
-    // 方法
-    updateConfig,
     sendChatMessage: chatMessage,
     streamChatMessage,
     stopGeneration,

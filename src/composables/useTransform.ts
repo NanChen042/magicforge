@@ -1,7 +1,7 @@
 import { ref } from 'vue';
 import { ElMessage } from 'element-plus';
 import keywordTransformService, { type TransformResult } from '@/services/keywordTransformService';
-import { API_CONFIG } from '@/services/deepseekService';
+import { useApiStore } from '@/stores/api';
 
 /**
  * 关键词转换管理
@@ -12,9 +12,6 @@ export function useTransform() {
   const transformResult = ref<TransformResult | null>(null);
   const selectedTransformMode = ref<'dialogue' | 'professional' | 'creative' | 'analytical'>('dialogue');
 
-  /**
-   * 执行关键词转换
-   */
   const performTransform = async (
     userInput: string,
     apiKey: string,
@@ -22,41 +19,24 @@ export function useTransform() {
   ) => {
     if (!userInput.trim() || isTransforming.value) return;
 
-    if (!apiKey) {
-      console.error('转换失败: API Key 未配置');
-      ElMessage.warning('请先配置 SiliconFlow API Key');
+    const apiStore = useApiStore();
+    if (apiStore.activeProvider === 'cloud' && !apiKey) {
+      ElMessage.warning('请先配置云端 API Key，或切换至本地/离线模型');
       return;
     }
 
     isTransforming.value = true;
     try {
-      console.log('开始关键词转换:', {
-        query: userInput,
-        mode: selectedTransformMode.value,
-        model: modelName
-      });
-
       const result = await keywordTransformService.transformKeywords(userInput, {
         mode: selectedTransformMode.value,
-        apiKey,
-        apiUrl: API_CONFIG.baseUrl,
+        ...(apiStore.activeProvider === 'cloud' ? { apiKey, apiUrl: apiStore.apiUrl } : {}),
         model: modelName
       });
 
       transformResult.value = result;
-      console.log('关键词转换完成:', result);
     } catch (error: any) {
       console.error('转换失败:', error);
-
-      let errorMessage = '关键词转换失败: ';
-      if (error.message) {
-        errorMessage += error.message;
-      } else if (error.response?.data?.error?.message) {
-        errorMessage += error.response.data.error.message;
-      } else {
-        errorMessage += '未知错误';
-      }
-
+      const errorMessage = '关键词转换失败: ' + (error?.message || error?.response?.data?.error?.message || '未知错误');
       ElMessage.error(errorMessage);
     } finally {
       isTransforming.value = false;

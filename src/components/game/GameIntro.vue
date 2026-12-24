@@ -18,7 +18,7 @@
           交互叙事推演工坊
         </h1>
         <p class="text-xs sm:text-sm text-zinc-500 mt-0.5">
-          选择剧情世界线并创建你的主角，由 DeepSeek 智能引擎推演专属于你的因果结局。
+          选择剧情世界线并创建你的主角，由多引擎 AI 推演专属于你的因果结局。
         </p>
       </div>
 
@@ -36,10 +36,31 @@
           <span>导入剧本</span>
         </button>
 
-        <!-- 现代化模型选择器 (与智能对话 100% 一致) -->
         <ModelSelector
+          compact
           :model-value="apiStore.modelName"
+          :active-provider="apiStore.activeProvider"
+          :available-models="availableModels"
+          :ollama-models="ollamaModels"
+          :ollama-status="ollamaStatus"
+          :lm-studio-models="lmStudioModels"
+          :lm-studio-status="lmStudioStatus"
+          :web-llm-models="webLlmModels"
+          :web-gpu-supported="webGpuSupported"
+          :web-llm-loaded-id="webLlmLoadedId"
+          :web-llm-loading-id="webLlmLoadingId"
+          :web-llm-load-progress="webLlmLoadProgress"
+          :web-llm-load-text="webLlmLoadText"
+          :web-llm-load-error="webLlmLoadError"
+          :web-llm-cached-ids="webLlmCachedIds"
           placement="right"
+          @select-model="$emit('selectModel', $event)"
+          @refresh-models="$emit('refreshModels')"
+          @refresh-local="$emit('refreshLocal')"
+          @open-cloud-config="apiStore.openSettingsModal('cloud')"
+          @open-local-config="apiStore.openSettingsModal('local')"
+          @open-model-manager="apiStore.openSettingsModal('models')"
+          @load-webllm="$emit('loadWebllm', $event)"
           @update:model-value="apiStore.setModelName($event)"
         />
       </div>
@@ -357,8 +378,42 @@ import { useGameStore, getTraitInitialStats } from '@/stores/game'
 import { getModelConfig } from '@/constants/modelConfig'
 import ModelSelector from '@/components/deepseek/ModelSelector.vue'
 
+const props = withDefaults(defineProps<{
+  availableModels?: Array<{ id: string; name?: string }>;
+  ollamaModels?: any[];
+  ollamaStatus?: any;
+  lmStudioModels?: any[];
+  lmStudioStatus?: any;
+  webLlmModels?: any[];
+  webGpuSupported?: boolean;
+  webLlmLoadedId?: string | null;
+  webLlmLoadingId?: string | null;
+  webLlmLoadProgress?: number;
+  webLlmLoadText?: string;
+  webLlmLoadError?: string;
+  webLlmCachedIds?: string[];
+}>(), {
+  availableModels: () => [],
+  ollamaModels: () => [],
+  ollamaStatus: 'idle',
+  lmStudioModels: () => [],
+  lmStudioStatus: 'idle',
+  webLlmModels: () => [],
+  webGpuSupported: false,
+  webLlmLoadedId: null,
+  webLlmLoadingId: null,
+  webLlmLoadProgress: 0,
+  webLlmLoadText: '',
+  webLlmLoadError: '',
+  webLlmCachedIds: () => [],
+})
+
 const emit = defineEmits<{
   (e: 'startGame', name: string, trait: string, scriptId: string): void
+  (e: 'selectModel', payload: { modelId: string; provider: any }): void
+  (e: 'refreshModels'): void
+  (e: 'refreshLocal'): void
+  (e: 'loadWebllm', modelId: string): void
 }>()
 
 const apiStore = useApiStore()
@@ -411,13 +466,13 @@ const currentStatColors: Record<string, string> = {
   other: 'bg-purple-600'
 }
 
-// 格式化加成展示文案
 const formatTraitBonus = (bonus: Record<string, number | undefined>) => {
+  const names = currentScript.value?.attributeNames || { gaming: '行动', study: '解析', social: '关系', other: '感知' }
   const parts: string[] = []
-  if (bonus.gaming) parts.push(`+${bonus.gaming} 行动`)
-  if (bonus.study) parts.push(`+${bonus.study} 解析`)
-  if (bonus.social) parts.push(`+${bonus.social} 关系`)
-  if (bonus.other) parts.push(`+${bonus.other} 感知`)
+  if (bonus.gaming) parts.push(`+${bonus.gaming} ${names.gaming}`)
+  if (bonus.study) parts.push(`+${bonus.study} ${names.study}`)
+  if (bonus.social) parts.push(`+${bonus.social} ${names.social}`)
+  if (bonus.other) parts.push(`+${bonus.other} ${names.other}`)
   return parts.length > 0 ? parts.join(' / ') : '全属性均衡'
 }
 

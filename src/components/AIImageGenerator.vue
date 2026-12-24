@@ -70,11 +70,11 @@
           </div>
 
           <button
-            v-if="!apiStore.apiKey"
+            v-if="!apiStore.mediaApiKey"
             type="button"
-            @click="apiStore.openSettingsModal()"
+            @click="apiStore.openSettingsModal('cloud')"
             class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-slate-200/85 bg-white hover:border-blue-300 hover:bg-blue-50/40 text-xs text-slate-500 hover:text-blue-600 transition-colors cursor-pointer shrink-0"
-            title="点击配置全局 API Key"
+            title="点击配置媒体厂商 API Key"
           >
             <span class="w-1.5 h-1.5 rounded-full bg-amber-500" aria-hidden="true" />
             <span>配置 API 密钥</span>
@@ -106,11 +106,14 @@
         :pending-target="pendingTarget"
         :pending-prompt="formData.prompt"
         :pending-resolution="formData.image_size"
+        :removing-bg-node-id="removingBgNodeId"
+        :remove-bg-progress="removeBgProgress"
         @select="handleSelectNode"
         @move-node="handleMoveNode"
         @delete-node="handleDeleteNode"
         @derive-img2-img="handleDeriveImg2Img"
         @derive-seed-variant="handleDeriveSeedVariant"
+        @remove-bg-node="handleRemoveBgNode"
         @preview-node="handlePreviewNode"
         @download-node="handleDownloadNode"
         @upload-reference="handleUploadReference"
@@ -208,6 +211,15 @@
 
             <button
               type="button"
+              :disabled="Boolean(removingBgNodeId)"
+              @click="handleRemoveBgFromPreview"
+              class="px-3.5 py-2 rounded-lg border border-teal-200 bg-teal-50 hover:bg-teal-100 disabled:opacity-50 text-xs font-semibold text-teal-700 transition-colors cursor-pointer"
+            >
+              {{ removingBgNodeId === '__preview__' ? (removeBgProgress || '抠图中…') : '一键抠图' }}
+            </button>
+
+            <button
+              type="button"
               @click="downloadCurrentPreview(activePreviewSeed)"
               class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 active:scale-95 text-xs font-semibold text-white transition-all flex items-center gap-1.5 cursor-pointer shadow-sm shadow-blue-600/25"
             >
@@ -237,6 +249,7 @@ import { useImageActions } from "../composables/useImageActions";
 import { useApiStore } from "@/stores/api";
 import { imageService } from "@/services/imageService";
 import { workspaceStorage } from "@/core/storage/repository";
+import { removeImageBackgroundLocal } from "@/services/hfLocalAi";
 
 const apiStore = useApiStore();
 
@@ -286,7 +299,12 @@ const hydrateCanvasNodes = async (selectLatest = false) => {
   }
 };
 
+const handleCanvasCloudSynced = () => {
+  void hydrateCanvasNodes(false);
+};
+
 onMounted(() => {
+  window.addEventListener("magicforge:cloud-synced", handleCanvasCloudSynced);
   if (typeof route.query.prompt === "string" && route.query.prompt.trim()) {
     formData.prompt = route.query.prompt.trim();
   }
@@ -313,6 +331,8 @@ watch(
 );
 const previewSeedOverride = ref<number | null>(null);
 const pendingTarget = ref<PendingTarget | null>(null);
+const removingBgNodeId = ref<string | null>(null);
+const removeBgProgress = ref("");
 
 const derivationContext = ref<{
   nodeId: string;
@@ -323,13 +343,30 @@ const derivationContext = ref<{
 
 const activePreviewSeed = computed(() => previewSeedOverride.value ?? lastSeed.value);
 
+let canvasSaveTimer: number | null = null;
+let canvasDirty = false;
+
+const flushCanvasSave = () => {
+  if (canvasSaveTimer !== null) {
+    window.clearTimeout(canvasSaveTimer);
+    canvasSaveTimer = null;
+  }
+  if (!canvasHydrated.value || !canvasDirty) return;
+  canvasDirty = false;
+  void workspaceStorage.saveCanvasNodes(canvasNodes.value).catch((err) => {
+    console.warn("保存画布节点到 IndexedDB 失败:", err);
+  });
+};
+
 watch(
   canvasNodes,
-  (nodes) => {
+  () => {
     if (!canvasHydrated.value) return;
-    void workspaceStorage.saveCanvasNodes(nodes).catch((err) => {
-      console.warn("保存画布节点到 IndexedDB 失败:", err);
-    });
+    canvasDirty = true;
+    if (canvasSaveTimer !== null) {
+      window.clearTimeout(canvasSaveTimer);
+    }
+    canvasSaveTimer = window.setTimeout(flushCanvasSave, 400);
   },
   { deep: true },
 );
@@ -493,6 +530,66 @@ const handleDownloadNode = (node: CanvasNode) => {
   downloadImage(node.url, node.seed, 0);
 };
 
+const handleRemoveBgNode = async (node: CanvasNode) => {
+  if (removingBgNodeId.value) return;
+  removingBgNodeId.value = node.id;
+  removeBgProgress.value = "准备模型…";
+  try {
+    const cutoutUrl = await removeImageBackgroundLocal(node.url, (p) => {
+      removeBgProgress.value = p.message;
+    });
+    const siblingCount = canvasNodes.value.filter((n) => n.parentId === node.id).length;
+    const id = createNodeId();
+    canvasNodes.value.push({
+      id,
+      kind: "generated",
+      url: cutoutUrl,
+      x: node.x + node.width + 110,
+      y: node.y + siblingCount * (node.height + 56),
+      width: node.width,
+      height: node.height,
+      prompt: node.prompt,
+      model: "RMBG-1.4 (本地)",
+      seed: null,
+      imageSize: "透明 PNG",
+      parentId: node.id,
+      relation: "bg-removed",
+      createdAt: Date.now(),
+    });
+    selectedNodeId.value = id;
+    ElMessage.success("本地抠图完成，已生成透明 PNG 节点");
+  } catch (err: any) {
+    ElMessage.error(err?.message || "本地抠图失败，请检查网络或重试");
+  } finally {
+    removingBgNodeId.value = null;
+    removeBgProgress.value = "";
+  }
+};
+
+const handleRemoveBgFromPreview = async () => {
+  if (!previewImage.value || removingBgNodeId.value) return;
+  const matchedNode = canvasNodes.value.find((n) => n.url === previewImage.value);
+  if (matchedNode) {
+    previewVisible.value = false;
+    await handleRemoveBgNode(matchedNode);
+    return;
+  }
+  removingBgNodeId.value = "__preview__";
+  removeBgProgress.value = "准备模型…";
+  try {
+    const cutoutUrl = await removeImageBackgroundLocal(previewImage.value, (p) => {
+      removeBgProgress.value = p.message;
+    });
+    previewImage.value = cutoutUrl;
+    ElMessage.success("本地抠图完成，点击「下载原图」即可保存透明 PNG");
+  } catch (err: any) {
+    ElMessage.error(err?.message || "本地抠图失败");
+  } finally {
+    removingBgNodeId.value = null;
+    removeBgProgress.value = "";
+  }
+};
+
 const handleUploadReference = async (file: File, worldX: number, worldY: number) => {
   try {
     const base64 = await imageService.fileToBase64(file);
@@ -595,9 +692,8 @@ const handleClearCanvas = () => {
   canvasNodes.value = [];
   selectedNodeId.value = null;
   clearDerivation();
-  void workspaceStorage.saveCanvasNodes([]).catch((err) => {
-    console.warn("清空 IndexedDB 画布节点失败:", err);
-  });
+  canvasDirty = true;
+  flushCanvasSave();
 };
 
 const handleApplyInspiration = (
@@ -614,27 +710,8 @@ const handleApplyInspiration = (
 };
 
 onUnmounted(() => {
+  window.removeEventListener("magicforge:cloud-synced", handleCanvasCloudSynced);
+  flushCanvasSave();
   cleanup();
 });
 </script>
-
-<style>
-.custom-preview-dialog {
-  border-radius: 12px !important;
-  overflow: hidden !important;
-  padding: 0 !important;
-  background: #ffffff !important;
-  border: 1px solid #e2e8f0 !important;
-  box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25) !important;
-}
-.custom-preview-dialog .el-dialog__header {
-  padding: 0 !important;
-  margin: 0 !important;
-}
-.custom-preview-dialog .el-dialog__body {
-  padding: 0 !important;
-}
-.custom-preview-dialog .el-dialog__footer {
-  padding: 0 !important;
-}
-</style>

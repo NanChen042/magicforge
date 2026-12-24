@@ -12,7 +12,7 @@
       "
     />
 
-    <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-16 pb-24 md:pb-7 flex flex-col justify-between min-h-0 sm:min-h-[400px]">
+    <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-16 pb-8 md:pb-7 flex flex-col justify-between min-h-0 sm:min-h-[400px]">
 
       <!-- 上半部分：品牌短句 + 3 列导航 -->
       <div class="grid grid-cols-1 md:grid-cols-12 gap-6 sm:gap-10">
@@ -134,6 +134,9 @@
               <li>
                 <a href="#" @click.prevent="showContactModal = true" class="text-white/75 hover:text-white transition-colors">邮件联系我们</a>
               </li>
+              <li>
+                <router-link to="/privacy" class="text-white/75 hover:text-white transition-colors">隐私政策</router-link>
+              </li>
             </ul>
           </div>
 
@@ -150,7 +153,9 @@
           <div class="text-[11px] text-white/65 font-mono flex items-center gap-2">
             <span>多模态 AI 工作台与工作流平台</span>
             <span class="text-white/35">·</span>
-            <span>Cloud · Local · WebGPU</span>
+            <router-link to="/privacy" class="text-white/75 hover:text-white transition-colors underline underline-offset-2">
+              隐私政策 (Privacy)
+            </router-link>
           </div>
         </div>
 

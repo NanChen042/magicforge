@@ -1,6 +1,6 @@
 import type { GameScene, StoryProgress } from '../stores/game'
 import { GAME_SCRIPTS, type GameScript } from '../constants/gameScripts'
-import CheckpointService from './CheckpointService'
+import { aiGateway, extractThinkFromMessage, splitInlineThinkTags } from '@/core/ai/gateway'
 
 // API配置 - 优先从 localStorage 读取，其次从 Vite 环境变量 .env 中读取，最后为系统默认值
 export const API_CONFIG = {
@@ -301,26 +301,47 @@ ${recentContext || '故事第一幕展开'}
         { role: 'user', content: userPrompt }
       ]
 
-      // 流式生成处理
+      // 流式生成处理（统一通过 aiGateway，自动兼容云端 / Ollama / LM Studio / WebGPU）
       if (params.streamCallbacks?.onReasoningUpdate || params.streamCallbacks?.onDialogUpdate) {
-        const aiModel = this.createModel()
-        const res = await aiModel.streamText({ messages })
+        const stream = await aiGateway.chat({
+          messages,
+          stream: true,
+          temperature: API_CONFIG.temperature,
+          maxTokens: API_CONFIG.maxTokens,
+        })
 
         let completeResponse = ''
         let reasoningContent = ''
+        let rawContent = ''
 
-        for await (const data of res.dataStream) {
-          const think = data?.choices?.[0]?.delta?.reasoning_content
+        for await (const data of stream) {
+          const delta = data?.choices?.[0]?.delta
+          const think = delta?.reasoning_content
           if (think && params.streamCallbacks?.onReasoningUpdate) {
             reasoningContent += think
             params.streamCallbacks.onReasoningUpdate(think)
           }
 
-          const text = data?.choices?.[0]?.delta?.content
+          const text = delta?.content
           if (text) {
-            completeResponse += text
-            if (params.streamCallbacks?.onDialogUpdate) {
-              params.streamCallbacks.onDialogUpdate(text)
+            rawContent += text
+            const inline = !think ? splitInlineThinkTags(rawContent) : null
+            if (inline) {
+              const newR = inline.reasoning.slice(reasoningContent.length)
+              if (newR && params.streamCallbacks?.onReasoningUpdate) {
+                reasoningContent = inline.reasoning
+                params.streamCallbacks.onReasoningUpdate(newR)
+              }
+              const newC = inline.content.slice(completeResponse.length)
+              if (newC && params.streamCallbacks?.onDialogUpdate) {
+                completeResponse = inline.content
+                params.streamCallbacks.onDialogUpdate(newC)
+              }
+            } else {
+              completeResponse += text
+              if (params.streamCallbacks?.onDialogUpdate) {
+                params.streamCallbacks.onDialogUpdate(text)
+              }
             }
           }
         }
@@ -329,26 +350,20 @@ ${recentContext || '故事第一幕展开'}
         if (reasoningContent) {
           scene.reasoning = reasoningContent
         }
-
-        try {
-          const checkpointId = await CheckpointService.saveCheckpoint(scene)
-          if (checkpointId) scene.checkpointId = checkpointId
-        } catch (e) {
-          console.warn('检查点保存跳过:', e)
-        }
-
         return scene
       } else {
-        const response = await this.sendRequest(messages)
-        const scene = this.parseResponse(response.choices[0].message.content, nextSceneId, script, params.playerName)
-
-        try {
-          const checkpointId = await CheckpointService.saveCheckpoint(scene)
-          if (checkpointId) scene.checkpointId = checkpointId
-        } catch (e) {
-          console.warn('检查点保存跳过:', e)
-        }
-
+        const response = await aiGateway.chat({
+          messages,
+          stream: false,
+          temperature: API_CONFIG.temperature,
+          maxTokens: API_CONFIG.maxTokens,
+        })
+        const extracted = extractThinkFromMessage(
+          response?.choices?.[0]?.message?.content || '',
+          response?.choices?.[0]?.message?.reasoning_content || '',
+        )
+        const scene = this.parseResponse(extracted.content, nextSceneId, script, params.playerName)
+        if (extracted.reasoning) scene.reasoning = extracted.reasoning
         return scene
       }
     } catch (error) {

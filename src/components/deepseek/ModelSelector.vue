@@ -7,8 +7,8 @@
       class="group inline-flex items-center transition-colors cursor-pointer select-none"
       :class="compact
         ? (isOpen
-          ? 'gap-1.5 h-8 px-2.5 rounded-lg bg-[#f1f2f4] text-slate-900 text-[13px] font-medium'
-          : 'gap-1.5 h-8 px-2.5 rounded-lg text-slate-700 hover:bg-[#f4f5f7] hover:text-slate-950 text-[13px] font-medium')
+          ? 'gap-1 sm:gap-1.5 h-8 px-1.5 sm:px-2.5 rounded-lg bg-[#f1f2f4] text-slate-900 text-[12.5px] sm:text-[13px] font-medium'
+          : 'gap-1 sm:gap-1.5 h-8 px-1.5 sm:px-2.5 rounded-lg text-slate-700 hover:bg-[#f4f5f7] hover:text-slate-950 text-[12.5px] sm:text-[13px] font-medium')
         : [
           'gap-2 min-h-[38px] sm:min-h-0 px-3 py-1.5 bg-white hover:bg-slate-50 border rounded-lg text-xs font-semibold shadow-2xs',
           isOpen ? 'border-blue-400 ring-2 ring-blue-500/10 text-blue-700 bg-blue-50/40' : 'border-slate-200 hover:border-blue-300 text-zinc-800',
@@ -54,8 +54,11 @@
       </span>
 
       <!-- Model Name -->
-      <span class="max-w-[132px] sm:max-w-[196px] truncate" :class="compact ? 'font-medium' : 'font-semibold'">
-        {{ currentDisplayName }}
+      <span
+        class="truncate"
+        :class="compact ? 'max-w-[104px] sm:max-w-[180px] font-medium' : 'max-w-[132px] sm:max-w-[196px] font-semibold'"
+      >
+        {{ compact ? compactDisplayName : currentDisplayName }}
       </span>
 
       <!-- Provider / Loading / Feature Badge -->
@@ -1029,6 +1032,12 @@ const currentDisplayName = computed(() => {
   return activeConfig.value?.name || getModelDisplayName(props.modelValue) || '选择模型';
 });
 
+const compactDisplayName = computed(() => {
+  const raw = currentDisplayName.value;
+  const short = raw.includes('/') ? (raw.split('/').pop() || raw) : raw;
+  return short.length > 14 ? short.replace(/-(?:Instruct|Chat)$/i, '') : short;
+});
+
 const activeType = computed<ModelType>(() => {
   if (props.activeProvider === 'webllm') {
     return props.webLlmModels.find((m) => m.id === props.modelValue)?.type || inferLocalModelType(props.modelValue);
@@ -1268,9 +1277,7 @@ const selectModel = (modelId: string, provider: ChatProvider) => {
 const handleSelectWebLlm = (modelId: string) => {
   if (!props.webGpuSupported) return;
   emit('select-model', { modelId, provider: 'webllm' });
-  if (props.webLlmLoadedId !== modelId) {
-    emit('load-webllm', modelId);
-  } else {
+  if (props.webLlmLoadedId === modelId) {
     isOpen.value = false;
   }
 };

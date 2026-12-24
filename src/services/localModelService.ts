@@ -44,7 +44,7 @@ interface LmStudioModelItem {
   owned_by?: string;
 }
 
-export function formatBytes(bytes?: number): string {
+function formatBytes(bytes?: number): string {
   if (!bytes || bytes <= 0 || !Number.isFinite(bytes)) return '';
   const gb = bytes / (1024 * 1024 * 1024);
   if (gb >= 1) return `${gb.toFixed(1)} GB`;
@@ -68,7 +68,7 @@ function formatConnectionError(err: unknown, serviceName: string): string {
   return err instanceof Error ? err.message : `连接 ${serviceName} 失败`;
 }
 
-export async function detectOllama(
+async function detectOllama(
   baseUrl = 'http://localhost:11434',
   timeoutMs = 1800,
 ): Promise<LocalModelInfo[]> {
@@ -109,7 +109,7 @@ export async function detectOllama(
   }
 }
 
-export async function detectLmStudio(
+async function detectLmStudio(
   baseUrl = 'http://localhost:1234',
   timeoutMs = 1800,
 ): Promise<LocalModelInfo[]> {
@@ -143,7 +143,7 @@ export async function detectLmStudio(
   }
 }
 
-export async function pullOllamaModel(
+async function pullOllamaModel(
   baseUrl: string,
   modelName: string,
   onProgress: (state: Partial<PullProgressState>) => void,
@@ -221,7 +221,7 @@ export async function pullOllamaModel(
   }
 }
 
-export async function deleteOllamaModel(baseUrl: string, modelName: string): Promise<void> {
+async function deleteOllamaModel(baseUrl: string, modelName: string): Promise<void> {
   const cleanUrl = normalizeRootUrl(baseUrl, 'http://localhost:11434');
   const response = await fetch(`${cleanUrl}/api/delete`, {
     method: 'DELETE',
@@ -299,13 +299,17 @@ export function useLocalModels() {
     ]);
   };
 
+  let pullGeneration = 0;
+
   const startPullOllamaModel = async (url: string, modelName: string) => {
     const target = modelName.trim();
     if (!target) return false;
+    const gen = ++pullGeneration;
     if (pullState.active && pullAbortController) {
       pullAbortController.abort();
     }
-    pullAbortController = new AbortController();
+    const ctrl = new AbortController();
+    pullAbortController = ctrl;
     pullState.active = true;
     pullState.modelName = target;
     pullState.status = '正在连接 Ollama 仓库...';
@@ -319,18 +323,21 @@ export function useLocalModels() {
         url,
         target,
         (partial) => {
+          if (gen !== pullGeneration) return;
           if (partial.status !== undefined) pullState.status = partial.status;
           if (partial.completed !== undefined) pullState.completed = partial.completed;
           if (partial.total !== undefined) pullState.total = partial.total;
           if (partial.percent !== undefined) pullState.percent = partial.percent;
         },
-        pullAbortController.signal,
+        ctrl.signal,
       );
+      if (gen !== pullGeneration) return false;
       pullState.status = '下载完成';
       pullState.percent = 100;
       await refreshOllama(url);
       return true;
     } catch (err) {
+      if (gen !== pullGeneration) return false;
       if (err instanceof DOMException && err.name === 'AbortError') {
         pullState.status = '已取消下载';
         pullState.error = '';
@@ -339,12 +346,15 @@ export function useLocalModels() {
       }
       return false;
     } finally {
-      pullState.active = false;
-      pullAbortController = null;
+      if (gen === pullGeneration) {
+        pullState.active = false;
+        pullAbortController = null;
+      }
     }
   };
 
   const cancelPullOllamaModel = () => {
+    pullGeneration += 1;
     if (pullAbortController) {
       pullAbortController.abort();
       pullAbortController = null;

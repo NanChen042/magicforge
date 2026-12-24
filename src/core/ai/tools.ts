@@ -1,9 +1,9 @@
 import { useApiStore } from '@/stores/api';
 import { getEdgeFunctionUrl, isSupabaseConfigured, SUPABASE_PUBLISHABLE_KEY } from '@/services/supabaseClient';
-import { DEFAULT_FREE_IMAGE_MODEL, isTextToImageModel, pickPreferredImageModel } from '@/services/siliconFlowClient';
+import { DEFAULT_FREE_IMAGE_MODEL, isImageEditModel, isTextToImageModel, pickPreferredImageModel } from '@/services/siliconFlowClient';
 import { normalizeImageSizeForModel } from '@/constants/imageGeneratorConfig';
 import { persistGeneratedImageUrl } from '@/utils/imagePersistence';
-import { aiGateway, type OpenAiToolDefinition } from '@/core/ai/gateway';
+import { aiGateway, extractThinkFromMessage, type OpenAiToolDefinition } from '@/core/ai/gateway';
 import {
   buildDocumentFilename,
   type GeneratedDocumentArtifact,
@@ -34,6 +34,16 @@ export interface WebSourceItem {
 export interface ToolExecutionContext {
   preferredImageModel?: string;
   defaultImageSize?: string;
+  userMessage?: string;
+  chatModel?: string;
+  chatApiKey?: string;
+  chatApiUrl?: string;
+  previousGeneratedImage?: {
+    url: string;
+    prompt: string;
+    imageSize?: string;
+    seed?: number | null;
+  };
   signal?: AbortSignal;
   onProgressDetail?: (detail: string) => void;
   onImageGenerating?: (prompt: string, imageSize: string) => void;
@@ -238,43 +248,430 @@ export function extractTextToolCalls(text: string): ExtractedTextToolCalls {
 }
 
 /**
- * Strips trailing raw tool-call markup during streaming so users do not see
- * flashing `seed:tool_call`, `<tool_call>`, or registered `<function=...>` XML.
+ * Infers an appropriate aspect ratio / resolution string from user & alt-text hints.
+ */
+function inferImageSizeFromHints(userHint: string, altText: string): string {
+  const combined = `${userHint} ${altText}`;
+  if (/1\s*[:：]\s*2|长竖|超长/i.test(combined)) return '720x1440';
+  if (/9\s*[:：]\s*16|手机壁纸|全面屏/i.test(combined)) return '720x1280';
+  if (/长方形|竖版|竖图|竖屏|海报|3\s*[:：]\s*4|立绘/i.test(combined)) return '960x1280';
+  if (/16\s*[:：]\s*9|宽屏|横版|横图|横屏/i.test(combined)) return '1536x1024';
+  return '1024x1024';
+}
+
+function mergePromptWithPrevious(basePrompt: string, editHint: string): string {
+  const base = (basePrompt || '').trim();
+  const edit = (editHint || '').trim();
+  if (!base) return edit;
+  if (!edit) return base;
+  if (base.includes(edit)) return base;
+  const baseHead = base.slice(0, Math.min(8, base.length));
+  if (edit.includes(baseHead) && edit.length >= base.length * 0.6) return edit;
+  return `${base}，${edit}`;
+}
+
+async function rewriteImagePromptForEdit(
+  previousPrompt: string,
+  editRequest: string,
+  ctx: ToolExecutionContext,
+): Promise<string> {
+  const prev = (previousPrompt || '').trim();
+  const edit = (editRequest || '').trim();
+  if (!prev) return edit;
+  if (!edit) return prev;
+  if (!ctx.chatModel || !ctx.chatApiKey?.trim()) {
+    return mergePromptWithPrevious(prev, edit);
+  }
+  try {
+    const res = await aiGateway.chat({
+      model: ctx.chatModel,
+      provider: 'cloud',
+      apiKey: ctx.chatApiKey,
+      baseUrl: ctx.chatApiUrl,
+      stream: false,
+      enableThinking: false,
+      toolChoice: 'none',
+      maxTokens: 160,
+      temperature: 0.3,
+      messages: [
+        {
+          role: 'system',
+          content:
+            '你是文生图提示词重写助手。用户想在上一张图的基础上做修改，但底层绘图模型仅支持纯文生图。请把「原图描述」和「用户的修改要求」融合并重写为一段完整、自然、无冲突的中文画面描述：保留核心主体（如人物/动物/物品），彻底删除与新要求冲突的旧背景或旧动作（例如原图是站着/沙滩，新要求是纯天空飞行，就完全删掉站着和沙滩），直接描述最终画面。只输出重写后的画面描述本身，不要引号、解释或客套话。',
+        },
+        {
+          role: 'user',
+          content: `原图描述：${prev}\n修改要求：${edit}`,
+        },
+      ],
+    });
+    const raw = String(res?.choices?.[0]?.message?.content || '');
+    const { content } = extractThinkFromMessage(raw);
+    const cleaned = content
+      .split(/\r?\n/)[0]
+      .replace(/^(?:重写后的?(?:提示词|画面描述)?|提示词|画面描述)\s*[:：]\s*/i, '')
+      .replace(/^["'“”‘’「」]+|["'“”‘’「」]+$/g, '')
+      .trim();
+    if (cleaned.length >= 4) return cleaned;
+  } catch (err) {
+    console.debug('重写文生图提示词失败，回退合并:', err);
+  }
+  return mergePromptWithPrevious(prev, edit);
+}
+
+/**
+ * Rescues hallucinated image responses emitted by smaller models like Qwen2.5 7B
+ * instead of invoking `generate_image`:
+ *   1. Truncated inline `data:image/...` or placeholder Markdown images
+ *   2. Parroted `[系统记录：...提示词「...」...]` lines
+ *   3. Verbal false-claims ("已为您生成新图片") when a previous image exists
+ */
+export function extractHallucinatedImageCall(
+  text: string,
+  userHint = '',
+  previousImage?: { url: string; prompt: string; imageSize?: string; seed?: number | null },
+): { calls: ExtractedTextToolCalls['calls']; cleanText: string } {
+  if (!text) return { calls: [], cleanText: text };
+
+  const imgRegex = /!\[([^\]]*)\]\(\s*([^)\r\n]+)(?:\)|$)/gi;
+  let matchedAlt = '';
+  let foundFakeImg = false;
+  let match: RegExpExecArray | null;
+
+  while ((match = imgRegex.exec(text)) !== null) {
+    const alt = (match[1] || '').trim();
+    const rawSrc = (match[2] || '').trim();
+    const isBase64 = /^data:image\//i.test(rawSrc);
+    const isValidRemote = /^https?:\/\//i.test(rawSrc);
+    const isPlaceholder = /(example\.com|placeholder|localhost|your[_-]?image|image[_-]?url|path\/to)/i.test(rawSrc);
+
+    if (isBase64 || !isValidRemote || isPlaceholder) {
+      foundFakeImg = true;
+      if (alt.length > matchedAlt.length) {
+        matchedAlt = alt;
+      }
+    }
+  }
+
+  // Case 2: Parroted `[系统记录：...提示词「...」...]`
+  const parrotMatch = text.match(/\[系统记录[：:][^\r\n]*?提示词[「"']([^」"']+)[」"'](?:[^\r\n]*?尺寸\s*(\d+\s*x\s*\d+))?[^\r\n]*\]/i);
+  const parrotPrompt = parrotMatch?.[1]?.trim() || '';
+  const parrotSize = parrotMatch?.[2]?.replace(/\s+/g, '') || '';
+
+  // Case 3: Verbal false claim of generating a new image when iterating on a previous image
+  const claimsGenerated =
+    Boolean(previousImage?.prompt) &&
+    /(?:(?:已经?为|已为|为你|帮你|我为你|我已|已重新)(?:你|您)?(?:重新)?(?:生成|绘制|画|更新|创作|重绘)|(?:已|已经)(?:重新)?(?:生成|绘制|画出|更新|重绘)(?:了|出|为))[^，。！？\r\n]{0,14}(?:图片|图像|插图|插画|画作|画面|照片|图案|配图|新图|壁纸|海报|草图|图)/.test(text);
+
+  if (!foundFakeImg && !parrotPrompt && !claimsGenerated) {
+    return { calls: [], cleanText: text };
+  }
+
+  const trimmedHint = userHint.trim();
+  let prompt = '';
+  let basedOnPrevious = false;
+
+  if (parrotPrompt) {
+    prompt = parrotPrompt;
+    basedOnPrevious = Boolean(previousImage?.url);
+  } else if (foundFakeImg) {
+    prompt = matchedAlt.length >= 4 ? matchedAlt : (trimmedHint || matchedAlt);
+    if (previousImage?.prompt) {
+      basedOnPrevious = true;
+      const isBareEditAlt = matchedAlt.length < 6 || /^(需要|改成|做成|换成|调整)/.test(matchedAlt);
+      if (isBareEditAlt) {
+        prompt = mergePromptWithPrevious(previousImage.prompt, trimmedHint || matchedAlt);
+      }
+    }
+  } else if (previousImage?.prompt) {
+    basedOnPrevious = true;
+    prompt = mergePromptWithPrevious(previousImage.prompt, trimmedHint);
+  }
+
+  if (!prompt) {
+    return { calls: [], cleanText: text };
+  }
+
+  const size = parrotSize || inferImageSizeFromHints(trimmedHint, parrotPrompt || matchedAlt);
+  const cleanText = sanitizeAssistantToolOutput(text, { hasGeneratedImages: true }).replace(/[:：]\s*$/, '。');
+
+  return {
+    calls: [
+      {
+        id: `call_rescue_${Date.now()}`,
+        type: 'function',
+        function: {
+          name: 'generate_image',
+          arguments: JSON.stringify({
+            prompt,
+            size,
+            ...(basedOnPrevious ? { based_on_previous: true, edit_request: trimmedHint } : {}),
+          }),
+        },
+      },
+    ],
+    cleanText,
+  };
+}
+
+const GENERIC_DOC_TITLES = new Set([
+  '示例pdf文档',
+  '示例word文档',
+  '示例文档',
+  '点击下载',
+  '下载链接',
+  '文档下载',
+  '文档',
+  '文件',
+  'pdf文档',
+  'word文档',
+  'ai 生成文档',
+  'magicforge-document',
+]);
+
+function inferDocumentFormat(
+  userHint: string,
+  linkLabel = '',
+  mime = '',
+): GeneratedDocumentFormat {
+  const combined = `${userHint} ${linkLabel}`;
+  if (/\bpdf\b/i.test(combined) || /\bpdf\b/i.test(mime)) return 'pdf';
+  if (/\bcsv\b|表格数据/i.test(combined) || /\bcsv\b/i.test(mime)) return 'csv';
+  if (/markdown|\.md\b/i.test(combined) || /markdown/i.test(mime)) return 'md';
+  if (/\bhtml\b|网页文档/i.test(combined) || /\bhtml\b/i.test(mime)) return 'html';
+  if (/\btxt\b|纯文本/i.test(combined) || /^plain$/i.test(mime)) return 'txt';
+  return 'docx';
+}
+
+function extractHeadingTitle(markdown: string): string {
+  const match = markdown.match(/^#{1,2}\s+([^\r\n#]+)$/m);
+  return match ? match[1].trim().replace(/[*_`]/g, '').slice(0, 40) : '';
+}
+
+function isGenericDocumentTitle(title: string): boolean {
+  const normalized = title.trim().toLowerCase().replace(/\s+/g, '');
+  if (!normalized) return true;
+  if (GENERIC_DOC_TITLES.has(title.trim().toLowerCase())) return true;
+  return /^(?:示例)?(?:pdf|word|docx?|md|txt|csv|html)?(?:文档|文件|下载链接)?$/.test(normalized);
+}
+
+function deriveTitleFromUserHint(userHint: string): string {
+  const cleaned = userHint
+    .replace(/^(?:请|麻烦|帮我|给我|你能|可以|试着|现在|直接)+\s*/g, '')
+    .replace(/(?:生成|创建|导出|制作|做成|保存|转为|转换为|输出|下载|写)\s*(?:一个|一份|这个|该|成|为)?/g, ' ')
+    .replace(/(?:pdf|word|docx?|markdown|\.md|csv|html|txt|文档|文件|格式|版|的)/gi, ' ')
+    .replace(/[。！!？?，,、:：;；"'“”‘’()（）\[\]]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (cleaned.length < 2) return '';
+  return cleaned.length > 24 ? cleaned.slice(0, 24).trim() : cleaned;
+}
+
+function stripDocumentBoilerplate(raw: string): string {
+  return raw
+    .replace(/\[[^\]]*\]\(\s*data:(?:application|text)\/[^)\r\n]*(?:\)[^\r\n]*)?/gi, '')
+    .replace(/\[[^\]]*\]\(\s*(?:sandbox|file):\/\/?[^)\r\n]*(?:\)[^\r\n]*)?/gi, '')
+    .replace(/\[[^\]]*\]\(\s*https?:\/\/(?:example\.com|localhost|placeholder)[^)\r\n]*\.(?:pdf|docx?|md|txt|csv|html?)(?:\)[^\r\n]*)?/gi, '')
+    .replace(/^[ \t]*(?:现在)?(?:我将|我来|正在|开始)(?:为您|为你|帮你)?(?:创建|生成|制作|导出)[^\r\n]{0,36}(?:请稍等|稍候)[^\r\n]*$/gm, '')
+    .replace(/^[ \t]*(?:您的|你的|该)?[^\r\n]{0,16}(?:pdf|word|docx?|文档|文件)[^\r\n]{0,16}(?:已生成|生成成功|已创建|已准备好)[^\r\n]*$/gim, '')
+    .replace(/^[ \t]*(?:您可以|你可以)?(?:点击|通过)(?:下方|以下|上面)链接(?:即可)?下载[^\r\n]*$/gm, '')
+    .replace(/^[ \t]*请注意[，,]\s*这是?一个\s*(?:Word|PDF|docx?|Markdown|HTML|TXT|CSV)[^\r\n]*$/gim, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/**
+ * Rescues hallucinated document generation responses emitted by smaller models
+ * (e.g. Qwen2.5 7B printing `[示例PDF文档](data:application/vnd...;base64,...)`)
+ * instead of invoking `create_document`.
+ */
+export function extractHallucinatedDocumentCall(
+  text: string,
+  userHint = '',
+  previousAssistantText = '',
+): { calls: ExtractedTextToolCalls['calls']; cleanText: string } {
+  if (!text) return { calls: [], cleanText: text };
+
+  // Case 1: Fabricated inline data: document/file link
+  const dataLinkMatch = text.match(/\[([^\]]+)\]\(\s*data:(?:application|text)\/([^;,\s)]+)[^)\r\n]*(?:\)|$)/i);
+  // Case 2: Fabricated sandbox:/file:/placeholder remote file link
+  const fakeRemoteMatch = text.match(
+    /\[([^\]]+)\]\(\s*(?:(?:sandbox|file):\/\/?[^)\r\n]+|https?:\/\/(?:example\.com|localhost|placeholder)[^)\r\n]*\.(?:pdf|docx?|md|txt|csv|html?))(?:\)|$)/i,
+  );
+  // Case 3: Verbal false claim when the user explicitly asked for a document/file
+  const userWantsDoc = /(?:生成|创建|导出|制作|做成|保存|转为|下载|给我一个|写一份).{0,16}(?:pdf|word|docx?|markdown|\.md|csv|html|txt|文档|文件)/i.test(userHint);
+  const claimsDocCreated =
+    userWantsDoc &&
+    /(?:(?:您的|你的|该)?(?:pdf|word|docx?|markdown|csv|html|txt)?(?:文档|文件).{0,12}(?:已生成|生成成功|已创建|已准备好)|(?:点击|通过)(?:下方|以下|上面)链接(?:即可)?下载|(?:已为|已经为|为你|帮你)(?:你|您)?(?:生成|创建|导出)(?:了)?[^，。！？\r\n]{0,12}(?:pdf|word|docx?|文档|文件))/i.test(text);
+
+  if (!dataLinkMatch && !fakeRemoteMatch && !claimsDocCreated) {
+    return { calls: [], cleanText: text };
+  }
+
+  const linkLabel = (dataLinkMatch?.[1] || fakeRemoteMatch?.[1] || '').trim();
+  const mime = (dataLinkMatch?.[2] || '').trim();
+  const format = inferDocumentFormat(userHint, linkLabel, mime);
+
+  const currentBody = stripDocumentBoilerplate(text);
+  const hasStructure = /(?:^#{1,3}\s+|^[-*+]\s+|^\d+\.\s+|\|.+\|)/m.test(currentBody);
+  const cleanPrevBody = previousAssistantText
+    ? stripDocumentBoilerplate(sanitizeAssistantToolOutput(previousAssistantText, { hasGeneratedDocuments: true }))
+    : '';
+
+  let content = '';
+  let synthesize = false;
+  if (currentBody.length >= 120 || (currentBody.length >= 80 && hasStructure)) {
+    content = currentBody;
+  } else if (cleanPrevBody.length >= 60) {
+    content = cleanPrevBody;
+  } else {
+    synthesize = true;
+  }
+
+  const headingTitle = content ? extractHeadingTitle(content) : '';
+  let title = headingTitle;
+  if (!title && linkLabel && !isGenericDocumentTitle(linkLabel)) {
+    title = linkLabel;
+  }
+  if (!title) {
+    title = deriveTitleFromUserHint(userHint);
+  }
+  if (!title) {
+    title = linkLabel || 'AI 生成文档';
+  }
+
+  const cleanText = sanitizeAssistantToolOutput(text, { hasGeneratedDocuments: true });
+
+  return {
+    calls: [
+      {
+        id: `call_rescue_doc_${Date.now()}`,
+        type: 'function',
+        function: {
+          name: 'create_document',
+          arguments: JSON.stringify({
+            title,
+            format,
+            content,
+            ...(synthesize ? { _synthesize: true } : {}),
+          }),
+        },
+      },
+    ],
+    cleanText,
+  };
+}
+
+/**
+ * Sanitizes assistant text by stripping leaked tool-call XML/closing braces
+ * (e.g. vLLM/SiliconFlow Qwen leaking `}\n</tool_call>` into `delta.content`)
+ * and hallucinated fake/truncated base64 or non-HTTP Markdown images/links.
+ */
+export function sanitizeAssistantToolOutput(
+  text: string,
+  options?: { hasGeneratedImages?: boolean; hasGeneratedDocuments?: boolean; streaming?: boolean },
+): string {
+  if (!text) return '';
+  let cleaned = text;
+
+  // 1. Remove complete raw tool XML blocks if any slipped through
+  cleaned = cleaned.replace(/<tool_call>[\s\S]*?<\/tool_call>/gi, '');
+  cleaned = cleaned.replace(/<seed:tool_call>[\s\S]*?<\/seed:tool_call>/gi, '');
+
+  // 2. Remove stray closing tool fragments (including orphaned `}` / `]` right before the tag)
+  cleaned = cleaned.replace(
+    /(?:^|\r?\n)\s*[}\]]*\s*\r?\n?\s*<\/(?:tool_call|seed:tool_call|function)>\s*/gi,
+    '\n',
+  );
+  cleaned = cleaned.replace(/[}\]]*\s*<\/(?:tool_call|seed:tool_call|function)>/gi, '');
+
+  // 2.5 Strip any leaked/parroted `[系统记录：...]` lines
+  cleaned = cleaned.replace(/^[ \t]*\[系统记录[：:][^\r\n]*\][ \t]*$/gm, '');
+
+  // 3. Strip hallucinated / truncated inline base64 Markdown image syntax
+  let strippedFakeImg = false;
+  cleaned = cleaned.replace(
+    /!\[[^\]]*\]\(\s*data:image\/[^)\r\n]*(?:\)[^\r\n]*)?/gi,
+    () => {
+      strippedFakeImg = true;
+      return '';
+    },
+  );
+
+  // 3.5 Strip fabricated inline data: document/file links and sandbox:/file: links
+  cleaned = cleaned.replace(/\[[^\]]*\]\(\s*data:(?:application|text)\/[^)\r\n]*(?:\)[^\r\n]*)?/gi, '');
+  cleaned = cleaned.replace(/\[[^\]]*\]\(\s*(?:sandbox|file):\/\/?[^)\r\n]*(?:\)[^\r\n]*)?/gi, '');
+
+  // Also strip fake/non-HTTP Markdown images when this turn already rendered real images
+  if (options?.hasGeneratedImages) {
+    cleaned = cleaned.replace(/!\[[^\]]*\]\(([^)]*)\)/g, (match, rawUrl: string) => {
+      const url = String(rawUrl || '').trim();
+      const isValidRemote = /^https?:\/\//i.test(url) && !/(example\.com|placeholder|localhost)/i.test(url);
+      if (!isValidRemote) {
+        strippedFakeImg = true;
+        return '';
+      }
+      return match;
+    });
+  }
+
+  // Strip placeholder remote document links & hallucinated download sentences when this turn already rendered real document chips
+  if (options?.hasGeneratedDocuments) {
+    // Strip lines containing fake/non-HTTP download links paired with download/export phrasing
+    cleaned = cleaned.replace(
+      /^[ \t]*[^\r\n]*\[[^\]]+\]\(\s*(?:#[^)\r\n]*|(?:https?:\/\/(?:example\.com|localhost|placeholder)[^)\r\n]*)|(?!(?:https?:\/\/|mailto:))[^)\r\n]+)\)[^\r\n]*(?:下载|导出|PDF|Word|文档|文件)[^\r\n]*$/gim,
+      '',
+    );
+    cleaned = cleaned.replace(
+      /\[[^\]]*\]\(\s*https?:\/\/(?:example\.com|localhost|placeholder)[^)\r\n]*\.(?:pdf|docx?|md|txt|csv|html?)(?:\)[^\r\n]*)?/gi,
+      '',
+    );
+    cleaned = cleaned.replace(
+      /\[([^\]]+)\]\(\s*(?:#[^)\r\n]*|(?!(?:https?:\/\/|mailto:))[^)\r\n]+)\)/gi,
+      (match, label: string) => {
+        if (/(?:这里|此处|下载|导出|链接|文档|pdf|word)/i.test(String(label || ''))) {
+          return '';
+        }
+        return match;
+      },
+    );
+    cleaned = cleaned.replace(/^[ \t]*(?:点击|通过)\s*(?:下载|导出)[^\r\n]*$/gm, '');
+    cleaned = cleaned.replace(/^[ \t]*请稍等[，,。]?\s*(?:我)?正在为您?(?:创建|生成)[^\r\n]*$/gm, '');
+  }
+
+  if (strippedFakeImg) {
+    cleaned = cleaned.replace(/^[ \t]*请在浏览器中查看图片以获取最佳效果[。.]?[ \t]*$/gm, '');
+  }
+
+  cleaned = cleaned.replace(/\n{3,}/g, '\n\n');
+  return options?.streaming ? cleaned.trimStart() : cleaned.trim();
+}
+
+/**
+ * Strips trailing raw tool-call markup and stray closing fragments during streaming
+ * so users do not see flashing `seed:tool_call`, `<tool_call>`, `}\n</tool_call>`,
+ * or registered `<function=...>` XML.
  */
 export function stripStreamingToolMarkup(text: string): string {
   if (!text) return text;
+  let result = text;
   const toolNames = chatToolRegistry.listTools().map((t) => escapeRegExp(t.name));
   const fnPart = toolNames.length > 0 ? `|<function=(?:${toolNames.join('|')})(?:>|\\b)` : '';
   const pattern = new RegExp(`(?:^|\\r?\\n)\\s*(?:<?seed:tool_call\\b|<tool_call\\b${fnPart})`, 'i');
-  const match = pattern.exec(text);
-  if (!match) return text;
-  return text.slice(0, match.index).trimEnd();
+  const match = pattern.exec(result);
+  if (match) {
+    result = result.slice(0, match.index).trimEnd();
+  }
+  result = result.replace(
+    /(?:^|\r?\n)\s*[}\]]*\s*\r?\n?\s*<\/(?:tool_call|seed:tool_call|function)>\s*/gi,
+    '\n',
+  );
+  result = result.replace(/[}\]]*\s*<\/(?:tool_call|seed:tool_call|function)>/gi, '');
+  return result;
 }
 
 const IMAGE_GENERATION_TIMEOUT_MS = 90_000;
-const KOLORS_SUPPORTED_SIZES = ['1024x1024', '960x1280', '768x1024', '720x1440', '720x1280'] as const;
-const KOLORS_SIZE_SET = new Set<string>(KOLORS_SUPPORTED_SIZES);
-const ALLOWED_IMAGE_SIZES = new Set(['1024x1024', '960x1280', '768x1024', '1024x768', '720x1440', '720x1280', '1024x576', '576x1024']);
-
-function resolveImageSizeForModel(modelId: string, requested?: string, fallback?: string): string {
-  const raw = (requested || fallback || '1024x1024').trim();
-  if (/kolors/i.test(modelId)) {
-    if (KOLORS_SIZE_SET.has(raw)) return raw;
-    const match = /^(\d+)x(\d+)$/i.exec(raw);
-    if (match) {
-      const w = Number(match[1]);
-      const h = Number(match[2]);
-      if (w > 0 && h > w) {
-        const ratio = h / w;
-        if (ratio >= 1.65) return '720x1440';
-        if (ratio >= 1.45) return '720x1280';
-        return '960x1280';
-      }
-    }
-    return '1024x1024';
-  }
-  return ALLOWED_IMAGE_SIZES.has(raw) ? raw : '1024x1024';
-}
+const ALLOWED_IMAGE_SIZES = new Set(['1024x1024', '960x1280', '768x1024', '1024x768', '720x1440', '720x1280', '1536x1024', '1024x576', '576x1024']);
 
 function shortModelName(modelId: string): string {
   const parts = (modelId || '').split('/');
@@ -301,13 +698,17 @@ chatToolRegistry.register({
           size: {
             type: 'string',
             enum: ['1024x1024', '960x1280', '768x1024', '720x1440', '720x1280'],
-            description: 'Image aspect ratio / resolution. Defaults to 1024x1024.',
+            description: 'Image aspect ratio / resolution. Use 1024x1024 for square, 960x1280 (3:4) or 720x1280 (9:16) or 720x1440 (1:2) for portrait/vertical/rectangle requests. Defaults to 1024x1024.',
           },
           count: {
             type: 'integer',
             minimum: 1,
             maximum: 3,
             description: 'Number of image variations to generate (1 to 3). Use 3 when the user asks for multiple angles, variants, or a set of images. Defaults to 1.',
+          },
+          based_on_previous: {
+            type: 'boolean',
+            description: 'Set true when the user wants to adjust, resize, restyle, or iterate on the most recently generated image in this conversation.',
           },
         },
         required: ['prompt'],
@@ -353,12 +754,44 @@ chatToolRegistry.register({
       typeof args?.size === 'string' ? args.size : ctx.defaultImageSize,
     );
 
+    const prev = ctx.previousGeneratedImage;
+    const isShortModPrompt =
+      prompt.length <= 24 &&
+      /(长方形|竖版|竖图|横版|宽屏|改成|做成|换成|调整|再画|同款|这张|上张|背景|风格|比例|尺寸)/.test(prompt);
+    const wantsPrevious = Boolean(args?.based_on_previous) || (Boolean(prev) && isShortModPrompt);
+    const supportsInPlaceEdit = isImageEditModel(modelId);
+    const isPureT2iFollowUp = wantsPrevious && Boolean(prev?.prompt) && !supportsInPlaceEdit;
     const label = shortModelName(modelId);
     const batchSize = Math.max(1, Math.min(3, Math.round(Number(args?.count) || 1)));
     const steps = /schnell/i.test(modelId) ? 4 : /turbo/i.test(modelId) ? 8 : 20;
 
-    ctx.onProgressDetail?.(`调用模型 ${label} · ${size}${batchSize > 1 ? ` · ${batchSize} 张` : ''}`);
-    ctx.onImageGenerating?.(prompt, size);
+    let effectivePrompt = prompt;
+    if (isPureT2iFollowUp && prev?.prompt) {
+      const hasMetaEditVerb = /(换成|改成|做成|调整为|替换为|背景换|去掉|删掉|改为|修改为|让它|让他|给她|加上)/.test(prompt);
+      const needsRewrite =
+        prompt.length < 10 ||
+        hasMetaEditVerb ||
+        prompt === prev.prompt;
+      if (needsRewrite) {
+        const editReq = String(args?.edit_request || ctx.userMessage || prompt).trim();
+        ctx.onProgressDetail?.(`正在按修改要求重写画面描述…`);
+        effectivePrompt = await rewriteImagePromptForEdit(prev.prompt, editReq, ctx);
+      }
+    }
+
+    const refUrl = supportsInPlaceEdit && wantsPrevious && prev?.url && /^(data:image\/|https?:\/\/)/i.test(prev.url.trim())
+      ? prev.url.trim()
+      : '';
+
+    const progressSuffix = refUrl
+      ? ' · 原图编辑'
+      : isPureT2iFollowUp
+        ? ' · 按新描述重绘'
+        : '';
+    ctx.onProgressDetail?.(
+      `调用模型 ${label} · ${size}${progressSuffix}${batchSize > 1 ? ` · ${batchSize} 张` : ''}`,
+    );
+    ctx.onImageGenerating?.(effectivePrompt, size);
 
     const localCtrl = new AbortController();
     let timedOut = false;
@@ -374,17 +807,40 @@ chatToolRegistry.register({
 
     let res: { images?: Array<{ url: string }>; seed?: number | null };
     try {
-      res = await aiGateway.generateImage<{
-        images?: Array<{ url: string }>;
-        seed?: number | null;
-      }>({
+      const basePayload = {
         model: modelId,
-        prompt,
+        prompt: effectivePrompt,
         image_size: size,
         batch_size: batchSize,
         num_inference_steps: steps,
         signal: localCtrl.signal,
-      });
+      };
+      if (refUrl) {
+        try {
+          res = await aiGateway.generateImage<{
+            images?: Array<{ url: string }>;
+            seed?: number | null;
+          }>({
+            ...basePayload,
+            images: [{ url: refUrl }],
+          });
+        } catch (refErr) {
+          const refMsg = String((refErr as Error)?.message || '').toLowerCase();
+          if (refMsg.includes('400') || refMsg.includes('422') || refMsg.includes('images') || refMsg.includes('image')) {
+            res = await aiGateway.generateImage<{
+              images?: Array<{ url: string }>;
+              seed?: number | null;
+            }>(basePayload);
+          } else {
+            throw refErr;
+          }
+        }
+      } else {
+        res = await aiGateway.generateImage<{
+          images?: Array<{ url: string }>;
+          seed?: number | null;
+        }>(basePayload);
+      }
     } catch (err) {
       if (timedOut) {
         throw new Error('图像生成超时（超过 90 秒），请重试或在「灵感画板」测试可用生图模型');
@@ -411,7 +867,7 @@ chatToolRegistry.register({
     for (const url of validUrls) {
       ctx.onImageGenerated?.({
         url,
-        prompt,
+        prompt: effectivePrompt,
         model: modelId,
         seed,
         imageSize: size,
@@ -422,12 +878,18 @@ chatToolRegistry.register({
       output: JSON.stringify({
         success: true,
         model: modelId,
+        prompt: effectivePrompt,
         size,
         count: validUrls.length,
         seed,
-        note: `Rendered ${validUrls.length} generated image(s) in the chat UI. Reply briefly to the user.`,
+        in_place_edit_supported: supportsInPlaceEdit,
+        regenerated_from_prompt: isPureT2iFollowUp,
+        based_on_previous: Boolean(refUrl),
+        note: isPureT2iFollowUp
+          ? 'The generated image is ALREADY displayed above in the chat UI. Briefly inform the user that the current image model is text-to-image only and does not support direct in-place editing of the previous image, so a new image was generated from the updated description. Reply in 1-2 short natural sentences ONLY. NEVER output Markdown image syntax, base64, or tool_call tags.'
+          : 'The generated image is ALREADY displayed above in the chat UI. Reply in 1-2 short natural sentences ONLY. NEVER output Markdown image syntax (![...](...)), base64 data URIs, fake image URLs, or tool_call tags.',
       }),
-      detail: `${label} · ${size}${validUrls.length > 1 ? ` · ${validUrls.length} 张` : ''}${seed !== null ? ` · #${seed}` : ''}`,
+      detail: `${label} · ${size}${refUrl ? ' · 原图编辑' : isPureT2iFollowUp ? ' · 重绘（不支持原图直改）' : ''}${validUrls.length > 1 ? ` · ${validUrls.length} 张` : ''}${seed !== null ? ` · #${seed}` : ''}`,
     };
   },
 });
@@ -492,9 +954,9 @@ chatToolRegistry.register({
   },
 });
 
-const VALID_DOC_FORMATS = new Set<GeneratedDocumentFormat>(['docx', 'md', 'txt', 'csv', 'html']);
+const VALID_DOC_FORMATS = new Set<GeneratedDocumentFormat>(['pdf', 'docx', 'md', 'txt', 'csv', 'html']);
 
-// Built-in Tool 3: Pure-frontend downloadable document generator (.docx / .md / .txt / .csv / .html + PDF print)
+// Built-in Tool 3: Pure-frontend downloadable document generator (.pdf / .docx / .md / .txt / .csv / .html)
 chatToolRegistry.register({
   name: 'create_document',
   label: '生成文档',
@@ -503,7 +965,7 @@ chatToolRegistry.register({
     function: {
       name: 'create_document',
       description:
-        'Create a real downloadable document file (.docx Word, .md Markdown, .txt, .csv, or .html; users can also export it to PDF with one click) directly in the chat UI. Call this tool whenever the user asks to create, export, convert, or save an essay, report, plan, table, or article as a document/file/Word/PDF. Put the complete, well-structured Markdown content inside `content`.',
+        'Create a real downloadable document file (.pdf, .docx Word, .md Markdown, .txt, .csv, or .html) rendered as a compact clickable file chip below your reply. Call this tool whenever the user asks to create, export, convert, or save an essay, report, plan, table, or article as a document/file/Word/PDF. Put the complete structured Markdown body directly inside `content` — do NOT repeat the document body or paste a ```markdown code block in chat text, and do NOT write filler like "请稍等".',
       parameters: {
         type: 'object',
         properties: {
@@ -513,12 +975,12 @@ chatToolRegistry.register({
           },
           format: {
             type: 'string',
-            enum: ['docx', 'md', 'txt', 'csv', 'html'],
-            description: 'Output file format. Defaults to docx (best for Word/PDF).',
+            enum: ['pdf', 'docx', 'md', 'txt', 'csv', 'html'],
+            description: 'Output file format. Defaults to docx; use pdf when the user specifically asks for a PDF.',
           },
           content: {
             type: 'string',
-            description: 'Complete structured content (Markdown headings, paragraphs, lists, and tables are supported and converted to real Word formatting).',
+            description: 'Complete structured content (Markdown headings, paragraphs, lists, and tables are supported and converted to real Word/PDF formatting).',
           },
         },
         required: ['title', 'content'],
@@ -528,24 +990,62 @@ chatToolRegistry.register({
   formatTarget(args) {
     const title = String(args?.title || '未命名文档').trim();
     const rawFmt = String(args?.format || 'docx').toLowerCase().trim();
-    const fmt = rawFmt === 'pdf' || rawFmt === 'doc' ? 'docx' : (VALID_DOC_FORMATS.has(rawFmt as GeneratedDocumentFormat) ? rawFmt : 'docx');
+    const fmt = rawFmt === 'doc' ? 'docx' : (VALID_DOC_FORMATS.has(rawFmt as GeneratedDocumentFormat) ? rawFmt : 'docx');
     const shortTitle = title.length > 28 ? `${title.slice(0, 28)}…` : title;
     return `${shortTitle}.${fmt}`;
   },
   async execute(args, ctx) {
-    const title = String(args?.title || 'magicforge-document').trim() || 'magicforge-document';
-    const content = String(args?.content || '').trim();
-    if (!content) {
-      throw new Error('生成文档工具缺少 content 内容');
-    }
+    let title = String(args?.title || 'magicforge-document').trim() || 'magicforge-document';
+    let content = String(args?.content || '').trim();
+    const shouldSynthesize = !content || args?._synthesize === true;
 
     const rawFmt = String(args?.format || 'docx').toLowerCase().trim();
     const format: GeneratedDocumentFormat =
-      rawFmt === 'pdf' || rawFmt === 'doc'
+      rawFmt === 'doc'
         ? 'docx'
         : VALID_DOC_FORMATS.has(rawFmt as GeneratedDocumentFormat)
           ? (rawFmt as GeneratedDocumentFormat)
           : 'docx';
+
+    if (shouldSynthesize && ctx.userMessage && ctx.chatModel && ctx.chatApiKey?.trim()) {
+      ctx.onProgressDetail?.('正在整理文档正文…');
+      const res = await aiGateway.chat({
+        model: ctx.chatModel,
+        provider: 'cloud',
+        apiKey: ctx.chatApiKey,
+        baseUrl: ctx.chatApiUrl,
+        stream: false,
+        enableThinking: false,
+        toolChoice: 'none',
+        maxTokens: 1800,
+        temperature: 0.4,
+        signal: ctx.signal,
+        messages: [
+          {
+            role: 'system',
+            content:
+              '你是专业文档撰稿助手。请根据用户需求和文档标题/格式，直接输出完整、结构清晰的 Markdown 文档正文（包含一级标题、章节小标题、段落、要点或表格）。不要输出任何下载链接、base64、data: URI，也不要输出“文档已生成”“请点击下载”等客套话。',
+          },
+          {
+            role: 'user',
+            content: `文档标题：${title}\n目标格式：${format}\n用户需求：${ctx.userMessage}`,
+          },
+        ],
+      });
+      const raw = String(res?.choices?.[0]?.message?.content || '');
+      const { content: extracted } = extractThinkFromMessage(raw);
+      content = stripDocumentBoilerplate(
+        sanitizeAssistantToolOutput(extracted, { hasGeneratedDocuments: true }),
+      );
+      if (isGenericDocumentTitle(title)) {
+        const headingTitle = extractHeadingTitle(content);
+        if (headingTitle) title = headingTitle;
+      }
+    }
+
+    if (!content) {
+      throw new Error('生成文档工具缺少 content 内容');
+    }
 
     const filename = buildDocumentFilename(title, format);
     const charCount = content.replace(/\s+/g, '').length;
@@ -567,7 +1067,7 @@ chatToolRegistry.register({
         filename,
         format,
         charCount,
-        note: 'A downloadable document card (with direct download and Export PDF buttons) has been rendered in the chat UI. Reply briefly to the user.',
+        note: 'File chip is ALREADY rendered below your reply. Reply in 1 short sentence (e.g. summarize the document topic) ONLY. NEVER write markdown links like [这里](#), NEVER say "点击这里下载", and NEVER repeat document content.',
       }),
       detail: `${filename} · ${charCount} 字`,
     };

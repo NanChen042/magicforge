@@ -68,6 +68,7 @@ export interface GatewayImageRequest {
   negative_prompt?: string;
   seed?: number;
   image?: string;
+  images?: Array<{ url: string }>;
   signal?: AbortSignal;
 }
 
@@ -80,7 +81,7 @@ export interface GatewayConnectionOverride {
 export interface AiTransportAdapter {
   chat(req: GatewayChatRequest): Promise<any>;
   generateImage<T = any>(req: GatewayImageRequest, override?: GatewayConnectionOverride): Promise<T>;
-  createSpeech(req: SpeechRequest, override?: GatewayConnectionOverride): Promise<Blob>;
+  createSpeech(req: SpeechRequest, override?: GatewayConnectionOverride, signal?: AbortSignal): Promise<Blob>;
   transcribeAudio(file: File, model: string, override?: GatewayConnectionOverride): Promise<{ text: string }>;
   listCloudModels(override?: GatewayConnectionOverride): Promise<SiliconFlowModel[]>;
   interrupt(): void;
@@ -250,8 +251,8 @@ class DirectBrowserTransport implements AiTransportAdapter {
     return this.getMediaCloudClient(override).generateImage<T>(body, signal);
   }
 
-  async createSpeech(req: SpeechRequest, override?: GatewayConnectionOverride): Promise<Blob> {
-    return this.getMediaCloudClient(override).createSpeech(req);
+  async createSpeech(req: SpeechRequest, override?: GatewayConnectionOverride, signal?: AbortSignal): Promise<Blob> {
+    return this.getMediaCloudClient(override).createSpeech(req, signal);
   }
 
   async transcribeAudio(file: File, model: string, override?: GatewayConnectionOverride): Promise<{ text: string }> {
@@ -296,8 +297,8 @@ class AiGateway {
     return this.transport.generateImage<T>(req, override);
   }
 
-  createSpeech(req: SpeechRequest, override?: GatewayConnectionOverride): Promise<Blob> {
-    return this.transport.createSpeech(req, override);
+  createSpeech(req: SpeechRequest, override?: GatewayConnectionOverride, signal?: AbortSignal): Promise<Blob> {
+    return this.transport.createSpeech(req, override, signal);
   }
 
   transcribeAudio(file: File, model: string, override?: GatewayConnectionOverride): Promise<{ text: string }> {

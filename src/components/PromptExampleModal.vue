@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onUnmounted, ref, watch } from 'vue'
+import { copyToClipboard } from '@/utils/clipboard'
 
 const props = defineProps<{
   isOpen: boolean
@@ -16,17 +17,36 @@ const emit = defineEmits<{
 }>()
 
 const isCopied = ref(false)
+let copyTimer: number | null = null
 
 const copyPrompt = async () => {
   if (!props.userPrompt) return
-  try {
-    await navigator.clipboard.writeText(props.userPrompt)
-    isCopied.value = true
-    setTimeout(() => { isCopied.value = false }, 2000)
-  } catch (err) {
-    console.error('复制失败:', err)
-  }
+  const ok = await copyToClipboard(props.userPrompt)
+  if (!ok) return
+  isCopied.value = true
+  if (copyTimer !== null) window.clearTimeout(copyTimer)
+  copyTimer = window.setTimeout(() => {
+    isCopied.value = false
+    copyTimer = null
+  }, 2000)
 }
+
+const handleKeyDown = (e: KeyboardEvent) => {
+  if (e.key === 'Escape') emit('close')
+}
+
+watch(
+  () => props.isOpen,
+  (open) => {
+    if (open) window.addEventListener('keydown', handleKeyDown)
+    else window.removeEventListener('keydown', handleKeyDown)
+  },
+)
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleKeyDown)
+  if (copyTimer !== null) window.clearTimeout(copyTimer)
+})
 
 const handleUsePrompt = () => {
   emit('use-prompt', props.userPrompt)

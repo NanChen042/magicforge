@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
 
@@ -19,6 +19,12 @@ function ghPagesFallbackPlugin(): Plugin {
       if (existsSync(indexHtml)) {
         copyFileSync(indexHtml, fallbackHtml)
       }
+      const privacyHtml = resolve(distDir, 'privacy.html')
+      if (existsSync(privacyHtml)) {
+        const privacyDir = resolve(distDir, 'privacy')
+        mkdirSync(privacyDir, { recursive: true })
+        copyFileSync(privacyHtml, resolve(privacyDir, 'index.html'))
+      }
     },
   }
 }
@@ -26,6 +32,9 @@ function ghPagesFallbackPlugin(): Plugin {
 // https://vite.dev/config/
 export default defineConfig({
   base: process.env.CF_PAGES === '1' ? '/' : (process.env.NODE_ENV === 'production' ? '/magicforge/' : '/'),
+  worker: {
+    format: 'es',
+  },
   plugins: [
     vue(),
     vueDevTools(),

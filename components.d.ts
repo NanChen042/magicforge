@@ -49,6 +49,7 @@ declare module 'vue' {
     ImageGeneratorResults: typeof import('./src/components/image-generator/ImageGeneratorResults.vue')['default']
     InfiniteImageCanvas: typeof import('./src/components/image-generator/InfiniteImageCanvas.vue')['default']
     LiquidGlass: typeof import('./src/components/ui/LiquidGlass.vue')['default']
+    MagicForgeLogoMark: typeof import('./src/components/ui/MagicForgeLogoMark.vue')['default']
     MainFooter: typeof import('./src/components/home/MainFooter.vue')['default']
     MessageItem: typeof import('./src/components/deepseek/chat/MessageItem.vue')['default']
     ModelBrandIcon: typeof import('./src/components/deepseek/ModelBrandIcon.vue')['default']

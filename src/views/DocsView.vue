@@ -210,10 +210,14 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                   <tr v-for="(row, rIdx) in block.rows" :key="rIdx" class="hover:bg-slate-50/60 transition-colors">
-                    <td class="p-3.5 font-sans text-blue-600 font-bold whitespace-nowrap">{{ row[0] }}</td>
-                    <td class="p-3.5 text-slate-700 font-medium whitespace-nowrap">{{ row[1] }}</td>
-                    <td class="p-3.5 text-slate-500 text-xs">{{ row[2] }}</td>
-                    <td class="p-3.5 text-slate-600 text-xs">{{ row[3] }}</td>
+                    <td
+                      v-for="(cell, cIdx) in row"
+                      :key="cIdx"
+                      class="p-3.5 text-xs"
+                      :class="cIdx === 0 ? 'font-sans text-blue-600 font-bold whitespace-nowrap' : (cIdx === 1 ? 'text-slate-700 font-medium whitespace-nowrap' : 'text-slate-600')"
+                    >
+                      {{ cell }}
+                    </td>
                   </tr>
                 </tbody>
               </table>
@@ -280,14 +284,11 @@
 import { ref, computed, watch, nextTick } from 'vue'
 import hljs from 'highlight.js/lib/core'
 import typescript from 'highlight.js/lib/languages/typescript'
-import python from 'highlight.js/lib/languages/python'
 import bash from 'highlight.js/lib/languages/bash'
-import json from 'highlight.js/lib/languages/json'
+import { copyToClipboard } from '@/utils/clipboard'
 
 hljs.registerLanguage('typescript', typescript)
-hljs.registerLanguage('python', python)
 hljs.registerLanguage('bash', bash)
-hljs.registerLanguage('json', json)
 
 const searchQuery = ref('')
 const mobileSidebarOpen = ref(false)
@@ -362,7 +363,7 @@ const docContents: Record<string, any> = {
     blocks: [
       { type: 'h2', id: 'cloud-api', content: '轨道一：云端 OpenAI 兼容接口' },
       { type: 'p', content: '点击顶部导航栏右侧的钥匙图标打开「模型与服务配置」弹窗，可选择 SiliconFlow、DeepSeek 官方、OpenRouter 或自定义 OpenAI 兼容网关，填入 API Key 后即可自动拉取该账号下真实可用的对话、图像与语音模型。' },
-      { type: 'tip', title: '隐私与安全说明', content: '您在界面输入的 API Key 仅驻留当前会话内存，不会写入 localStorage 持久化明文；浏览器直连目标接口，不经过任何第三方中转服务器。本地研发如需自动预填，可在 .env 中配置 VITE_DEEPSEEK_API_KEY。' },
+      { type: 'tip', title: '隐私与安全说明', content: 'API Key 默认仅保存在当前浏览器 localStorage（可在设置弹窗中关闭「记住密钥」改为纯内存暂存），永远不会上传或同步到云端账号。本地研发如需自动预填，可在 .env 中配置 VITE_DEEPSEEK_API_KEY。' },
       { type: 'h2', id: 'local-service', content: '轨道二：本机 Ollama / LM Studio' },
       { type: 'p', content: '在配置弹窗切换至「本地服务」标签，系统会自动探测本机 http://localhost:11434（Ollama）与 http://localhost:1234（LM Studio），并支持直接在界面中拉取或删除 Ollama 模型。' },
       { type: 'code', lang: 'bash', code: `# Windows PowerShell 允许浏览器跨域直连 Ollama（设置后重启 Ollama）
@@ -606,10 +607,11 @@ function highlightCode(code: string, lang: string) {
   }
 }
 
-function copyCode(code: string, index: number) {
-  navigator.clipboard.writeText(code)
+async function copyCode(code: string, index: number) {
+  const ok = await copyToClipboard(code)
+  if (!ok) return
   copiedIndex.value = index
-  setTimeout(() => {
+  window.setTimeout(() => {
     if (copiedIndex.value === index) copiedIndex.value = null
   }, 2000)
 }

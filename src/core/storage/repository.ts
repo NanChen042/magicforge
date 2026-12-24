@@ -56,6 +56,14 @@ export function sanitizeMessagesForPersistence(messages: ThreadMessageRecord[]):
       clean.generatedDocuments = m.generatedDocuments.map((doc) => ({ ...doc }));
     }
     if (m.usage) clean.usage = { ...m.usage };
+    if (m.images && m.images.length > 0) {
+      const persistedUserImages = m.images.filter(
+        (u) => typeof u === 'string' && u.length > 0 && !u.startsWith('blob:'),
+      );
+      if (persistedUserImages.length > 0) {
+        clean.images = persistedUserImages;
+      }
+    }
     if (m.generatedImage && m.generatedImage.url && !m.generatedImage.url.startsWith('blob:')) {
       clean.generatedImage = { ...m.generatedImage };
     }
@@ -212,7 +220,9 @@ class DexieStorageAdapter implements StorageAdapter {
 
   async saveCanvasNodes(nodes: CanvasNodeRecord[], canvasId = DEFAULT_CANVAS_ID): Promise<void> {
     await this.ensureMigrated();
-    const safeNodes = nodes.filter((n) => n && typeof n.id === 'string');
+    const safeNodes = nodes.filter(
+      (n) => n && typeof n.id === 'string' && (!n.url || !n.url.startsWith('blob:')),
+    );
     const record: CanvasRecord = {
       id: canvasId,
       projectId: DEFAULT_PROJECT_ID,

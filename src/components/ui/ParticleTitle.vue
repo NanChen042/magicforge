@@ -1,6 +1,6 @@
 <template>
   <div
-    class="relative isolate flex w-full items-center justify-center overflow-hidden select-none"
+    class="relative isolate flex w-full items-center justify-center overflow-visible select-none"
     :class="[className || 'h-[128px]', !reduced ? 'cursor-pointer' : '']"
     :title="!reduced ? '点击切换下一句欢迎语' : undefined"
     @click="handleClick"
@@ -12,21 +12,36 @@
       class="pointer-events-none absolute inset-0 h-full w-full"
     />
 
-    <h1
-      :class="
-        reduced
-          ? 'relative z-10 m-0 px-4 text-center text-2xl sm:text-[28px] font-semibold tracking-tight'
-          : 'sr-only'
-      "
-      :style="{ color: rgba(PALETTE.ink, 0.95) }"
+    <div
+      v-if="showBrandMark && !reduced && markLeftPx !== null"
+      class="pointer-events-none absolute top-1/2 z-10 flex items-center"
+      :style="brandMarkStyle"
+      aria-hidden="true"
     >
+      <MagicForgeLogoMark :size="renderedMarkSize" skip-entrance />
+    </div>
+
+    <div
+      v-if="reduced"
+      class="relative z-10 flex items-center justify-center gap-3 px-4"
+    >
+      <MagicForgeLogoMark v-if="showBrandMark" :size="brandMarkSize" :animated="false" />
+      <h1
+        class="m-0 text-center text-2xl sm:text-[28px] font-semibold tracking-tight"
+        :style="{ color: rgba(PALETTE.ink, 0.95) }"
+      >
+        {{ activeText }}
+      </h1>
+    </div>
+    <h1 v-else class="sr-only">
       {{ activeText }}
     </h1>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue';
+import MagicForgeLogoMark from './MagicForgeLogoMark.vue';
 
 type RGB = [number, number, number];
 type Box = { x: number; y: number; w: number; h: number };
@@ -58,6 +73,7 @@ type Cell = {
 };
 
 type Engine = {
+  start: () => void;
   setActive: (on: boolean) => void;
   resize: () => void;
   triggerNext: () => void;
@@ -71,6 +87,8 @@ const props = withDefaults(
     holdMs?: number;
     fieldMs?: number;
     travelMs?: number;
+    showBrandMark?: boolean;
+    brandMarkSize?: number;
   }>(),
   {
     texts: () => [
@@ -79,11 +97,16 @@ const props = withDefaults(
       '写下灵感，让想法即刻成形',
     ],
     className: '',
-    holdMs: 4800,
-    fieldMs: 900,
-    travelMs: 3400,
+    holdMs: 4600,
+    fieldMs: 40,
+    travelMs: 1350,
+    showBrandMark: false,
+    brandMarkSize: 32,
   },
 );
+
+const markWidth = computed(() => (props.showBrandMark ? Math.round(props.brandMarkSize * 1.48) : 0));
+const markGap = computed(() => (props.showBrandMark ? 12 : 0));
 
 const MODES: Mode[] = ['smoke', 'vortex', 'sand', 'burst', 'sweep', 'absorb'];
 const INTRO_LEAD = 0.08;
@@ -239,7 +262,17 @@ function createEngine(
   phrases: string[],
   pal: Palette,
   timing: { hold: number; field: number; travel: number },
+  showBrandMark: boolean,
+  brandMarkSize: number,
   onPhraseChange: (text: string) => void,
+  onLayoutChange?: (layout: {
+    textLeft: number;
+    textWidth: number;
+    markSize: number;
+    markWidth: number;
+    markGap: number;
+  }) => void,
+  autoStart = true,
 ): Engine | null {
   const ctx = cv.getContext('2d');
   if (!ctx || !phrases.length) return null;
@@ -260,6 +293,7 @@ function createEngine(
   let timer = 0;
   let intro = true;
   let active = true;
+  let started = autoStart;
   let destroyed = false;
 
   const currentText = () => phrases[phraseIndex] || phrases[0];
@@ -285,15 +319,16 @@ function createEngine(
     textCv.height = cv.height;
     ctx!.setTransform(1, 0, 0, 1, 0, 0);
 
-    const fs = W >= 720 ? 34 : Math.max(22, Math.min(32, W * 0.056));
+    let fs = W >= 720 ? 34 : Math.max(20, Math.min(30, Math.round(W * 0.056)));
+    const computeMarkMetrics = (fontSize: number) => {
+      if (!showBrandMark) return { size: 0, width: 0, gap: 0, reserve: 0 };
+      const size = Math.min(brandMarkSize, Math.max(20, Math.round(fontSize * 0.92)));
+      const width = Math.round(size * 1.48);
+      const gap = fontSize < 26 ? 8 : 12;
+      return { size, width, gap, reserve: width + gap };
+    };
     const ty = H / 2;
     box = { x: 0, y: 0, w: W, h: H };
-    field = {
-      cx: W / 2,
-      cy: H / 2,
-      rx: Math.min(360, W * 0.42),
-      ry: Math.min(68, H * 0.42),
-    };
 
     const o = textCv.getContext('2d') as CanvasRenderingContext2D;
     o.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -303,14 +338,42 @@ function createEngine(
     o.textBaseline = 'middle';
 
     const label = currentText();
-    const m = o.measureText(label);
-    const tx = W / 2 - (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2;
+    let m = o.measureText(label);
+    let mark = computeMarkMetrics(fs);
+    const maxTextW = Math.max(120, W - 24 - mark.reserve);
+    if (mark.reserve > 0 && m.width > maxTextW) {
+      fs = Math.max(18, Math.floor((fs * maxTextW) / Math.max(1, m.width)));
+      o.font = `600 ${fs}px ${FONT_STACK}`;
+      m = o.measureText(label);
+      mark = computeMarkMetrics(fs);
+    }
+
+    const tw = m.width;
+    const totalW = mark.reserve + tw;
+    const groupLeft = (W - totalW) / 2;
+    const textLeft = groupLeft + mark.reserve;
+    const textCenterX = textLeft + tw / 2;
+    const tx = textCenterX - (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2;
     o.fillStyle = rgba(pal.ink, 0.95);
     o.fillText(label, tx, ty);
 
-    const tw = m.width;
-    const X0 = Math.max(0, Math.floor((tx - tw / 2 - 6) * dpr));
-    const X1 = Math.min(cv.width, Math.ceil((tx + tw / 2 + 6) * dpr));
+    field = {
+      cx: textCenterX,
+      cy: H / 2,
+      rx: Math.min(320, Math.max(tw * 0.58, W * 0.34)),
+      ry: Math.min(64, H * 0.42),
+    };
+
+    onLayoutChange?.({
+      textLeft,
+      textWidth: tw,
+      markSize: mark.size,
+      markWidth: mark.width,
+      markGap: mark.gap,
+    });
+
+    const X0 = Math.max(0, Math.floor((textLeft - 8) * dpr));
+    const X1 = Math.min(cv.width, Math.ceil((textLeft + tw + 8) * dpr));
     const Y0 = Math.max(0, Math.floor((ty - fs) * dpr));
     const Y1 = Math.min(cv.height, Math.ceil((ty + fs) * dpr));
     const d = o.getImageData(0, 0, cv.width, cv.height).data;
@@ -417,7 +480,7 @@ function createEngine(
       const q = bowAt(a, b, out ? p.bend : -p.bend, lt);
       const e = out ? q[2] : 1 - q[2];
       let alpha = 0.12 + 0.88 * (1 - smooth((e - 0.45) / 0.55));
-      alpha *= out ? 1 - smooth((lt - 0.85) / 0.15) : smooth(lt / 0.15) * (1 - p.pa);
+      alpha *= out ? 1 - smooth((lt - 0.9) / 0.1) : smooth(lt / 0.1) * (1 - p.pa);
       if (alpha <= 0.004) continue;
       c.globalAlpha = Math.min(1, alpha);
       c.fillStyle = rgbStr(pal.ink, p.fc, smooth(e / 0.55));
@@ -483,12 +546,20 @@ function createEngine(
 
   onPhraseChange(currentText());
   build();
-  enter('gathering');
+  if (autoStart) {
+    enter('gathering');
+  }
 
   return {
+    start() {
+      if (destroyed || started) return;
+      started = true;
+      if (active) enter('gathering');
+    },
     setActive(on) {
       if (on === active || destroyed) return;
       active = on;
+      if (!started) return;
       if (on) enter(phase);
       else stopWork();
     },
@@ -496,11 +567,12 @@ function createEngine(
       if (destroyed) return;
       stopWork();
       build();
+      if (!started) return;
       if (active) enter(phase);
       else if (phase === 'text') drawRealText();
     },
     triggerNext() {
-      if (destroyed || !active) return;
+      if (destroyed || !active || !started) return;
       if (phase === 'text') {
         enter('dissolving');
       }
@@ -513,9 +585,43 @@ function createEngine(
   };
 }
 
+type IntroStage = 'entering' | 'centered' | 'docked';
+
 const canvasRef = ref<HTMLCanvasElement | null>(null);
 const reduced = ref(false);
 const activeText = ref(props.texts[0] || '');
+const markLeftPx = ref<number | null>(null);
+const renderedMarkSize = ref(props.brandMarkSize);
+const renderedMarkWidth = ref(markWidth.value);
+const introStage = ref<IntroStage>('docked');
+
+const brandMarkStyle = computed(() => {
+  const halfMark = Math.round(renderedMarkWidth.value / 2);
+  if (introStage.value === 'entering') {
+    return {
+      left: `calc(50% - ${halfMark}px)`,
+      opacity: 0,
+      transform: 'translateY(-50%) scale(1.82)',
+      transition: 'none',
+    };
+  }
+  if (introStage.value === 'centered') {
+    return {
+      left: `calc(50% - ${halfMark}px)`,
+      opacity: 1,
+      transform: 'translateY(-50%) scale(1.58)',
+      transition:
+        'opacity 380ms cubic-bezier(0.22, 1, 0.36, 1), transform 420ms cubic-bezier(0.22, 1, 0.36, 1)',
+    };
+  }
+  return {
+    left: `${markLeftPx.value ?? 0}px`,
+    opacity: 1,
+    transform: 'translateY(-50%) scale(1)',
+    transition:
+      'left 540ms cubic-bezier(0.22, 1, 0.36, 1), transform 540ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms ease',
+  };
+});
 
 const normalizedTexts = computed(() =>
   props.texts.length > 0 ? props.texts : ['今天想一起创作什么？'],
@@ -526,6 +632,9 @@ let io: IntersectionObserver | null = null;
 let ro: ResizeObserver | null = null;
 let mq: MediaQueryList | null = null;
 let rzTimer = 0;
+let introRaf = 0;
+let introDockTimer = 0;
+let introTextTimer = 0;
 let isVisible = true;
 let lastSize = '';
 
@@ -538,12 +647,20 @@ const handleMotionChange = () => {
   if (reduced.value) {
     teardownEngine();
   } else {
-    setupEngine();
+    void nextTick(() => setupEngine());
   }
 };
 
 const teardownEngine = () => {
   clearTimeout(rzTimer);
+  if (introRaf) {
+    cancelAnimationFrame(introRaf);
+    introRaf = 0;
+  }
+  clearTimeout(introDockTimer);
+  clearTimeout(introTextTimer);
+  introDockTimer = 0;
+  introTextTimer = 0;
   io?.disconnect();
   io = null;
   ro?.disconnect();
@@ -557,16 +674,44 @@ const setupEngine = () => {
   const cv = canvasRef.value;
   if (reduced.value || !cv) return;
 
+  const shouldPlayHeroIntro = props.showBrandMark;
+  introStage.value = shouldPlayHeroIntro ? 'entering' : 'docked';
+
   engine = createEngine(
     cv,
     normalizedTexts.value,
     PALETTE,
     { hold: props.holdMs, field: props.fieldMs, travel: props.travelMs },
+    props.showBrandMark,
+    props.brandMarkSize,
     (text) => {
       activeText.value = text;
     },
+    (layout) => {
+      if (props.showBrandMark) {
+        renderedMarkSize.value = layout.markSize;
+        renderedMarkWidth.value = layout.markWidth;
+        markLeftPx.value = Math.max(8, layout.textLeft - layout.markGap - layout.markWidth);
+      } else {
+        markLeftPx.value = null;
+      }
+    },
+    !shouldPlayHeroIntro,
   );
   if (!engine) return;
+
+  if (shouldPlayHeroIntro) {
+    introRaf = requestAnimationFrame(() => {
+      introRaf = 0;
+      introStage.value = 'centered';
+    });
+    introDockTimer = window.setTimeout(() => {
+      introStage.value = 'docked';
+    }, 580);
+    introTextTimer = window.setTimeout(() => {
+      engine?.start();
+    }, 700);
+  }
 
   lastSize = `${cv.clientWidth}x${cv.clientHeight}`;
   io = new IntersectionObserver((entries) => {
@@ -604,7 +749,7 @@ onMounted(() => {
 });
 
 watch(
-  () => props.texts.join('\0'),
+  () => [props.texts.join('\0'), props.showBrandMark, props.brandMarkSize],
   () => {
     activeText.value = normalizedTexts.value[0];
     if (!reduced.value && canvasRef.value) {

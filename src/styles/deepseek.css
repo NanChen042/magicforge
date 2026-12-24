@@ -310,49 +310,6 @@
   display: block;
 }
 
-.mf-showcase-grid {
-  margin: 1.15rem 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
-@media (max-width: 640px) {
-  .mf-showcase-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.mf-showcase-card {
-  padding: 14px 16px;
-  border-radius: 12px;
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
-  transition: border-color 150ms ease, background-color 150ms ease;
-}
-
-.mf-showcase-card:hover {
-  border-color: #cbd5e1;
-  background: #fcfdff;
-}
-
-.mf-showcase-card-head {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  min-width: 0;
-}
-
-.mf-showcase-index {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 11px;
-  font-weight: 600;
-  color: #2563eb;
-  letter-spacing: 0.02em;
-  flex-shrink: 0;
-  opacity: 0.85;
-}
-
 .mf-showcase-index-badge {
   display: inline-flex;
   align-items: center;

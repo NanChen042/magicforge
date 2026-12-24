@@ -66,6 +66,22 @@
               <circle cx="8.5" cy="8.5" r="1.5" />
               <path d="m21 15-4.5-4.5L5 21" />
             </svg>
+            <!-- local_doc_rag -->
+            <svg
+              v-else-if="toolName === 'local_doc_rag'"
+              class="w-3.5 h-3.5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.9"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+              <circle cx="11.5" cy="14.5" r="2.5" />
+              <path d="m13.5 16.5 2 2" />
+            </svg>
             <!-- get_current_time -->
             <svg
               v-else-if="toolName === 'get_current_time'"
@@ -206,6 +222,22 @@
                   <path d="m21 15-4.5-4.5L5 21" />
                 </svg>
                 <svg
+                  v-else-if="call.name === 'local_doc_rag'"
+                  class="w-[15px] h-[15px]"
+                  :class="getToolVisual(call.name).icon"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  stroke-width="1.9"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                  <polyline points="14 2 14 8 20 8" />
+                  <circle cx="11.5" cy="14.5" r="2.5" />
+                  <path d="m13.5 16.5 2 2" />
+                </svg>
+                <svg
                   v-else-if="call.name === 'get_current_time'"
                   class="w-[15px] h-[15px]"
                   :class="getToolVisual(call.name).icon"
@@ -295,6 +327,11 @@ const getToolVisual = (name: string): ToolVisual => {
       return {
         circle: 'bg-amber-50 border-amber-200/80 text-amber-500',
         icon: 'text-amber-500',
+      };
+    case 'local_doc_rag':
+      return {
+        circle: 'bg-teal-50 border-teal-200/80 text-teal-600',
+        icon: 'text-teal-600',
       };
     case 'get_current_time':
       return {

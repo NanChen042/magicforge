@@ -1,4 +1,5 @@
 import { aiGateway, extractThinkFromMessage } from '@/core/ai/gateway';
+import { normalizeImageSizeForModel } from '@/constants/imageGeneratorConfig';
 import type {
   NodeExecuteContext,
   NodeRunOutput,
@@ -177,12 +178,12 @@ workflowNodeRegistry.register({
     }>({
       model,
       prompt,
-      image_size: readString(cfg.imageSize) || '1024x1024',
+      image_size: normalizeImageSizeForModel(model, readString(cfg.imageSize) || '1024x1024'),
       batch_size: 1,
       num_inference_steps: Math.min(50, Math.max(1, Math.round(readNumber(cfg.steps, 25)))),
-      guidance_scale: readNumber(cfg.guidanceScale, 7.5),
       ...(negativePrompt ? { negative_prompt: negativePrompt } : {}),
       ...(refImage ? { image: refImage } : {}),
+      ...(ctx.signal ? { signal: ctx.signal } : {}),
     });
 
     const imageUrl = res?.images?.[0]?.url || '';
@@ -223,13 +224,17 @@ workflowNodeRegistry.register({
       throw new Error('语音合成节点缺少朗读文本输入');
     }
 
-    const blob = await aiGateway.createSpeech({
-      model,
-      input: inputText.slice(0, 4096),
-      voice: readString(cfg.voice) || 'alex',
-      speed: Math.min(2.0, Math.max(0.5, readNumber(cfg.speed, 1.0))),
-      response_format: readString(cfg.responseFormat) || 'mp3',
-    });
+    const blob = await aiGateway.createSpeech(
+      {
+        model,
+        input: inputText.slice(0, 4096),
+        voice: readString(cfg.voice) || 'alex',
+        speed: Math.min(2.0, Math.max(0.5, readNumber(cfg.speed, 1.0))),
+        response_format: readString(cfg.responseFormat) || 'mp3',
+      },
+      undefined,
+      ctx.signal,
+    );
 
     const audioUrl = URL.createObjectURL(blob);
     return {

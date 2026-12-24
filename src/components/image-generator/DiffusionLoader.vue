@@ -1,13 +1,15 @@
 <template>
-  <div class="ig-wrap" :class="compact ? 'w-full h-full' : 'w-full'">
+  <div class="ig-wrap" :class="compact ? 'w-full h-full' : 'w-full'" :style="compact ? undefined : wrapStyle">
     <div
       class="ig-canvas"
-      :class="compact ? 'w-full h-full rounded-none border-0' : 'aspect-square rounded-[16px]'"
+      :class="compact ? 'w-full h-full rounded-none border-0' : 'w-full rounded-[16px]'"
+      :style="compact ? undefined : canvasStyle"
       role="img"
       :aria-label="prompt ? `正在生成图像：${prompt}` : '正在生成图像'"
     >
       <span class="ig-dots" aria-hidden="true" />
       <span class="ig-glow" aria-hidden="true" />
+      <span class="ig-sweep" aria-hidden="true" />
       <span v-if="formattedResolution" class="ig-res">{{ formattedResolution }}</span>
     </div>
 
@@ -54,6 +56,25 @@ const formattedResolution = computed(() => {
   if (!raw) return '1024 × 1024';
   return raw.replace(/\s*[xX×*]\s*/, ' × ');
 });
+
+const parsedDims = computed(() => {
+  const match = /^(\d+)\s*[xX×*]\s*(\d+)$/.exec((props.resolution || '').trim());
+  if (!match) return { w: 1024, h: 1024 };
+  const w = Number(match[1]);
+  const h = Number(match[2]);
+  if (w <= 0 || h <= 0) return { w: 1024, h: 1024 };
+  return { w, h };
+});
+
+const wrapStyle = computed(() => {
+  const ratio = parsedDims.value.w / parsedDims.value.h;
+  const maxW = ratio < 0.65 ? 190 : ratio < 0.9 ? 235 : ratio > 1.25 ? 320 : 260;
+  return { width: `${maxW}px`, maxWidth: '100%' };
+});
+
+const canvasStyle = computed(() => ({
+  aspectRatio: `${parsedDims.value.w} / ${parsedDims.value.h}`,
+}));
 </script>
 
 <style scoped>
@@ -91,6 +112,30 @@ const formattedResolution = computed(() => {
     radial-gradient(circle at 70% 68%, rgba(56, 189, 248, 0.26), transparent 55%);
   filter: blur(24px);
   animation: ig-glow-drift 7s ease-in-out infinite alternate;
+}
+
+.ig-sweep {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.ig-sweep::after {
+  content: "";
+  position: absolute;
+  inset: -20% 0;
+  width: 65%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.28) 25%,
+    rgba(255, 255, 255, 0.82) 50%,
+    rgba(191, 219, 254, 0.48) 65%,
+    transparent 100%
+  );
+  transform: translateX(-120%) skewX(-18deg);
+  animation: ig-sweep-pass 2.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 .ig-res {
@@ -165,9 +210,15 @@ const formattedResolution = computed(() => {
   100% { background-position: -160% 50%; }
 }
 
+@keyframes ig-sweep-pass {
+  0% { transform: translateX(-120%) skewX(-18deg); }
+  100% { transform: translateX(220%) skewX(-18deg); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ig-dots,
   .ig-glow,
+  .ig-sweep::after,
   .ig-label {
     animation: none !important;
   }

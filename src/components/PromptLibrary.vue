@@ -29,7 +29,52 @@
 
     <!-- 主内容区域 -->
     <div class="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-      
+
+      <!-- 数据源切换 -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div
+          role="tablist"
+          aria-label="提示词数据源"
+          class="inline-flex items-center p-1 rounded-lg bg-slate-100/90 border border-slate-200/80"
+        >
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="sourceTab === 'curated'"
+            @click="sourceTab = 'curated'"
+            class="px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer"
+            :class="sourceTab === 'curated' ? 'bg-white text-slate-900 shadow-2xs border border-slate-200/60' : 'text-slate-500 hover:text-slate-800 border border-transparent'"
+          >
+            精选中文范例
+          </button>
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="sourceTab === 'hf'"
+            @click="switchToHfTab"
+            class="px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer inline-flex items-center gap-1.5"
+            :class="sourceTab === 'hf' ? 'bg-white text-slate-900 shadow-2xs border border-slate-200/60' : 'text-slate-500 hover:text-slate-800 border border-transparent'"
+          >
+            <span>Hugging Face 社区开源库</span>
+            <span class="px-1.5 py-0 rounded bg-amber-50 text-amber-700 border border-amber-200/70 text-[10px] font-mono">CC0</span>
+          </button>
+        </div>
+
+        <a
+          v-if="sourceTab === 'hf'"
+          href="https://huggingface.co/datasets/fka/prompts.chat"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="text-xs text-slate-500 hover:text-blue-600 transition-colors inline-flex items-center gap-1"
+        >
+          <span>数据源：fka/prompts.chat</span>
+          <span v-if="hfTotal > 0" class="font-mono text-slate-400">({{ hfTotal }} 条)</span>
+          <span>↗</span>
+        </a>
+      </div>
+
+      <!-- 精选中文范例 Tab -->
+      <template v-if="sourceTab === 'curated'">
       <!-- 搜索与分类导航栏 -->
       <div class="flex flex-col md:flex-row items-center justify-between gap-4 bg-white p-3.5 rounded-md border border-zinc-200/90 shadow-2xs">
         
@@ -108,12 +153,124 @@
       <div v-else class="bg-white rounded-md border border-zinc-200 p-12 text-center text-zinc-400 text-xs">
         未找到与 "{{ searchQuery }}" 匹配的提示词范例
       </div>
+      </template>
+
+      <!-- Hugging Face 社区开源库 Tab -->
+      <template v-else>
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-3.5 rounded-md border border-zinc-200/90 shadow-2xs">
+          <div class="relative flex-1 max-w-md">
+            <input
+              v-model="hfSearchQuery"
+              type="text"
+              placeholder="搜索开源提示词角色或关键词（如 Developer、Translator）..."
+              class="w-full min-h-[38px] sm:min-h-0 bg-zinc-50 text-zinc-900 text-xs py-2 pl-8 pr-3 rounded-sm border border-zinc-200 focus:border-blue-600 focus:bg-white focus:outline-none transition-all"
+            />
+            <svg class="w-4 h-4 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+          </div>
+          <div class="flex items-center gap-2">
+            <span v-if="hfLocalFiltered" class="text-[11px] text-amber-600">已按当前页本地筛选</span>
+            <button
+              type="button"
+              :disabled="hfLoading"
+              @click="loadHfPrompts({ reset: true, forceRefresh: true })"
+              class="px-3 py-1.5 rounded-sm border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 disabled:opacity-50 cursor-pointer"
+            >
+              刷新
+            </button>
+          </div>
+        </div>
+
+        <div
+          v-if="hfError"
+          class="bg-rose-50/80 border border-rose-200 rounded-md p-6 text-center space-y-2.5"
+        >
+          <p class="text-xs text-rose-700">{{ hfError }}</p>
+          <button
+            type="button"
+            @click="loadHfPrompts({ reset: true, forceRefresh: true })"
+            class="px-3.5 py-1.5 rounded-sm bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium cursor-pointer"
+          >
+            重试连接
+          </button>
+        </div>
+
+        <div v-else-if="hfLoading && hfRows.length === 0" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div
+            v-for="n in 6"
+            :key="n"
+            class="bg-white rounded-md border border-zinc-200/80 p-5 space-y-3 animate-pulse"
+          >
+            <div class="h-4 w-1/2 rounded bg-zinc-200/80" />
+            <div class="h-3 w-full rounded bg-zinc-100" />
+            <div class="h-3 w-5/6 rounded bg-zinc-100" />
+            <div class="h-3 w-2/3 rounded bg-zinc-100" />
+          </div>
+        </div>
+
+        <template v-else-if="hfRows.length > 0">
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div
+              v-for="row in hfRows"
+              :key="`${row.rowIdx}-${row.act}`"
+              class="group bg-white rounded-md border border-zinc-200/90 p-5 transition-all duration-200 hover:border-blue-500 hover:shadow-xs flex flex-col justify-between gap-4"
+            >
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-2.5">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-sm text-[10.5px] font-mono bg-slate-100 text-slate-600 border border-slate-200/70">
+                    #{{ row.rowIdx + 1 }}
+                  </span>
+                  <span class="text-[10.5px] font-mono text-amber-700">HF · CC0</span>
+                </div>
+                <h3 class="text-sm font-bold text-zinc-900 mb-1.5 group-hover:text-blue-600 transition-colors">
+                  {{ row.act }}
+                </h3>
+                <p class="text-xs text-zinc-500 line-clamp-3 leading-relaxed">
+                  {{ row.prompt }}
+                </p>
+              </div>
+
+              <div class="pt-3 border-t border-zinc-100 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  @click="copyHfPrompt(row)"
+                  class="px-2.5 py-1 rounded-sm border border-zinc-200 bg-white hover:bg-zinc-50 text-[11.5px] font-medium text-zinc-600 cursor-pointer"
+                >
+                  {{ copiedHfRowIdx === row.rowIdx ? '已复制 ✓' : '复制' }}
+                </button>
+                <button
+                  type="button"
+                  @click="handleUsePrompt(row.prompt)"
+                  class="px-3 py-1 rounded-sm bg-blue-50 hover:bg-blue-100 text-blue-600 text-[11.5px] font-semibold cursor-pointer"
+                >
+                  测试此提示词 →
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div v-if="hfHasMore && !hfLocalFiltered" class="flex justify-center pt-2">
+            <button
+              type="button"
+              :disabled="hfLoading"
+              @click="loadHfPrompts({ reset: false })"
+              class="px-5 py-2 rounded-md border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-semibold text-zinc-700 disabled:opacity-50 cursor-pointer"
+            >
+              {{ hfLoading ? '加载中…' : `加载更多（已显示 ${hfRows.length} / ${hfTotal}）` }}
+            </button>
+          </div>
+        </template>
+
+        <div v-else class="bg-white rounded-md border border-zinc-200 p-12 text-center text-zinc-400 text-xs">
+          未找到与 "{{ hfSearchQuery }}" 匹配的社区开源提示词
+        </div>
+      </template>
 
     </div>
 
     <!-- 范例模态框 -->
     <PromptExampleModal
-      v-if="isModalOpen"
       :is-open="isModalOpen"
       :title="currentPromptExample.title"
       :description="currentPromptExample.description"
@@ -127,16 +284,92 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, watch, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
 import PromptExampleModal from './PromptExampleModal.vue';
 import { usePromptStore } from '../stores/prompt';
+import { fetchHfPrompts, type HfPromptRow } from '@/services/hfDatasetsService';
+import { copyToClipboard } from '@/utils/clipboard';
 
 const router = useRouter();
 const promptStore = usePromptStore();
+const sourceTab = ref<'curated' | 'hf'>('curated');
 const isModalOpen = ref(false);
 const searchQuery = ref('');
 const activeCategory = ref('全部');
+
+// Hugging Face 开源提示词数据集状态
+const HF_PAGE_SIZE = 24;
+const hfRows = ref<HfPromptRow[]>([]);
+const hfTotal = ref(0);
+const hfOffset = ref(0);
+const hfSearchQuery = ref('');
+const hfLoading = ref(false);
+const hfError = ref('');
+const hfLocalFiltered = ref(false);
+const copiedHfRowIdx = ref<number | null>(null);
+let hfSearchTimer: ReturnType<typeof setTimeout> | null = null;
+
+const hfHasMore = computed(() => hfTotal.value > hfRows.value.length && hfRows.value.length > 0);
+
+async function loadHfPrompts(opts: { reset?: boolean; forceRefresh?: boolean } = {}) {
+  if (hfLoading.value) return;
+  const reset = Boolean(opts.reset);
+  const nextOffset = reset ? 0 : hfOffset.value;
+  hfLoading.value = true;
+  hfError.value = '';
+  try {
+    const res = await fetchHfPrompts({
+      offset: nextOffset,
+      length: HF_PAGE_SIZE,
+      query: hfSearchQuery.value,
+      forceRefresh: opts.forceRefresh,
+    });
+    hfLocalFiltered.value = Boolean(res.localFiltered);
+    hfTotal.value = res.total;
+    if (reset) {
+      hfRows.value = res.rows;
+    } else {
+      hfRows.value = [...hfRows.value, ...res.rows];
+    }
+    hfOffset.value = nextOffset + res.rows.length;
+  } catch (err: any) {
+    hfError.value = err?.message || '无法加载 Hugging Face 开源数据集，请检查网络连接后重试';
+  } finally {
+    hfLoading.value = false;
+  }
+}
+
+function switchToHfTab() {
+  sourceTab.value = 'hf';
+  if (hfRows.value.length === 0 && !hfLoading.value) {
+    void loadHfPrompts({ reset: true });
+  }
+}
+
+async function copyHfPrompt(row: HfPromptRow) {
+  const ok = await copyToClipboard(row.prompt);
+  if (ok) {
+    copiedHfRowIdx.value = row.rowIdx;
+    window.setTimeout(() => {
+      if (copiedHfRowIdx.value === row.rowIdx) {
+        copiedHfRowIdx.value = null;
+      }
+    }, 1800);
+  }
+}
+
+watch(hfSearchQuery, () => {
+  if (sourceTab.value !== 'hf') return;
+  if (hfSearchTimer) clearTimeout(hfSearchTimer);
+  hfSearchTimer = setTimeout(() => {
+    void loadHfPrompts({ reset: true });
+  }, 350);
+});
+
+onUnmounted(() => {
+  if (hfSearchTimer) clearTimeout(hfSearchTimer);
+});
 
 const categories = ['全部', '代码开发', '架构设计', '数据分析', '学术科研', '写作创作', '产品运营'];
 

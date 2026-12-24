@@ -345,12 +345,11 @@ const formatTime = (ts: number) => {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 };
 
+import { copyToClipboard } from '@/utils/clipboard';
+
 const copyText = async (text: string) => {
-  try {
-    await navigator.clipboard.writeText(text);
-    ElMessage.success('已复制到剪贴板');
-  } catch {
-    ElMessage.warning('复制失败，请手动选中复制');
-  }
+  const ok = await copyToClipboard(text);
+  if (ok) ElMessage.success('已复制到剪贴板');
+  else ElMessage.warning('复制失败，请手动选中复制');
 };
 </script>

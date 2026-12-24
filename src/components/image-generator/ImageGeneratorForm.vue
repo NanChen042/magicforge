@@ -284,7 +284,8 @@
             </div>
             <input
               type="number"
-              v-model.number="formData.seed"
+              :value="formData.seed ?? ''"
+              @input="formData.seed = ($event.target as HTMLInputElement).value === '' ? undefined : Number(($event.target as HTMLInputElement).value)"
               placeholder="留空即随机"
               class="w-full h-8 rounded-lg border border-slate-200/85 bg-white px-2.5 text-xs font-mono text-slate-800 placeholder:text-slate-300 outline-none focus:border-blue-500"
             />

@@ -105,7 +105,7 @@ export const WORKFLOW_TEMPLATES: WorkflowGraph[] = [
           model: '',
           promptOverride: '',
           negativePrompt: '',
-          imageSize: '1536x1024',
+          imageSize: '1024x1024',
           steps: 25,
           guidanceScale: 7.5,
         },

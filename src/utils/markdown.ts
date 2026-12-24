@@ -2,6 +2,7 @@ import MarkdownIt from 'markdown-it';
 import hljs from 'highlight.js';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
+import { copyToClipboard } from '@/utils/clipboard';
 
 let mermaidModulePromise: Promise<typeof import('mermaid').default> | null = null;
 
@@ -536,11 +537,11 @@ function renderVisualBlock(language: string, code: string, isClosedFence: boolea
 
   if (language === 'layers') {
     const rawLayers = parsed.list;
+    const visibleLayers = rawLayers.slice(0, 8);
     const cardTitle = parsed.title
       ? `<div class="mf-layers-title">${escapeHtml(parsed.title)}</div>`
       : '';
-    const bands = rawLayers
-      .slice(0, 8)
+    const bands = visibleLayers
       .map((layer: any, idx: number) => {
         const tone = typeof layer?.tone === 'string' && LAYER_TONES.has(layer.tone)
           ? layer.tone
@@ -549,7 +550,7 @@ function renderVisualBlock(language: string, code: string, isClosedFence: boolea
         const subtitle = layer?.subtitle
           ? `<div class="mf-layer-subtitle">${escapeHtml(String(layer.subtitle))}</div>`
           : '';
-        const connector = idx < rawLayers.length - 1
+        const connector = idx < visibleLayers.length - 1
           ? `<div class="mf-layer-connector" aria-hidden="true">${layer?.arrow === 'both' ? '↕' : '↓'}</div>`
           : '';
         return `<div class="mf-layer-band mf-tone-${tone}">
@@ -681,9 +682,12 @@ function preprocessMath(text: string): { processedText: string; mathPlaceholders
     return id;
   });
 
-  // 2. Inline Math: $ ... $ (avoiding $$ and escaped \$) or \( ... \)
-  processedText = processedText.replace(/(?<!\\)\$([^\$\n]+?)(?<!\\)\$/g, (_, math) => {
-    // Basic heuristic: check if math contains standard math characters
+  // 2. Inline Math: $ ... $ (skip currency / plain prose like "$5 to $10") or \( ... \)
+  processedText = processedText.replace(/(?<!\\)\$([^\$\n]+?)(?<!\\)\$/g, (full, math: string) => {
+    if (/^\s|\s$/.test(math)) return full;
+    const hasMathSignal = /[\\^_=+\-*/<>{}()[\]|]/.test(math);
+    if (/^\d/.test(math) && !hasMathSignal) return full;
+    if (!hasMathSignal && /\s/.test(math)) return full;
     const id = `\uE000MFMATHI${placeholderId++}\uE001`;
     const rendered = `<span class="katex-inline-wrapper">${renderMath(math, false)}</span>`;
     mathPlaceholders.set(id, rendered);
@@ -852,6 +856,26 @@ md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
   return defaultLinkOpen(tokens, idx, options, env, self);
 };
 
+const defaultImageRenderer = md.renderer.rules.image || ((tokens, idx, options, _env, self) => self.renderToken(tokens, idx, options));
+md.renderer.rules.image = (tokens, idx, options, env, self) => {
+  const token = tokens[idx];
+  const src = (token.attrGet('src') || '').trim();
+  if (!src) return '';
+
+  // Block truncated/hallucinated inline base64 URIs emitted by small models
+  if (/^data:image\//i.test(src)) {
+    if (src.length < 160 || /\.\.\.|…|\s|假设/.test(src)) {
+      return '';
+    }
+  } else if (!/^(https?:\/\/|blob:)/i.test(src)) {
+    return '';
+  }
+
+  token.attrSet('loading', 'lazy');
+  token.attrSet('onerror', "this.style.display='none'");
+  return defaultImageRenderer(tokens, idx, options, env, self);
+};
+
 function convertSceneJsonToScript(parsed: Record<string, any>): string {
   let scriptMarkdown = '';
   if (parsed.description) {
@@ -932,6 +956,35 @@ export function formatMarkdown(text: string, options?: { streaming?: boolean }):
   return html;
 }
 
+const STREAMING_CARET_HTML = '<span class="streaming-caret" aria-hidden="true"></span>';
+
+function appendStreamingCaretToHtml(html: string): string {
+  const trimmed = html.trimEnd();
+  if (!trimmed) return '';
+
+  // Code block trailing fence: place caret inline at the end of the last code line
+  const codeBlockEndRe = /(\n?)(<\/code>\s*<\/pre>\s*<\/div>)$/i;
+  if (codeBlockEndRe.test(trimmed)) {
+    return trimmed.replace(codeBlockEndRe, `${STREAMING_CARET_HTML}$1$2`);
+  }
+
+  // General case: find the innermost closing block-level text container tag at the end
+  // (keeps caret after inline closing tags like </a>, </code>, </strong>, and inside nested lists)
+  const tailMatch = /((?:\s*<\/[a-z0-9]+>\s*)+)$/i.exec(trimmed);
+  if (tailMatch) {
+    const tailStart = tailMatch.index;
+    const tail = tailMatch[1];
+    const blockCloseRe = /<\/(p|li|h[1-6]|td|th|dt|dd|figcaption|blockquote)\s*>/i;
+    const blockMatch = blockCloseRe.exec(tail);
+    if (blockMatch) {
+      const insertPos = tailStart + blockMatch.index;
+      return `${trimmed.slice(0, insertPos)}${STREAMING_CARET_HTML}${trimmed.slice(insertPos)}`;
+    }
+  }
+
+  return trimmed;
+}
+
 /**
  * Split message text into alternating markdown HTML segments and reactive visual block segments
  * (`layers` / `compare` / `showcase`) so visual blocks stream live without v-html remount flicker.
@@ -951,10 +1004,12 @@ export function parseMessageSegments(text: string, options?: { streaming?: boole
     const chunk = mdBuffer.join('\n');
     mdBuffer = [];
     if (!chunk.trim()) return;
+    const isTrailingStreaming = Boolean(options?.streaming && isTrailing);
+    const rawHtml = formatMarkdown(chunk, { streaming: isTrailingStreaming });
     segments.push({
       type: 'markdown',
       key: `md-${mdIdx++}`,
-      html: formatMarkdown(chunk, { streaming: Boolean(options?.streaming && isTrailing) }),
+      html: isTrailingStreaming ? appendStreamingCaretToHtml(rawHtml) : rawHtml,
     });
   };
 
@@ -1175,18 +1230,8 @@ async function copyCodeButton(button: HTMLButtonElement): Promise<void> {
   if (!codeElement) return;
 
   const text = codeElement.textContent || '';
-  try {
-    await navigator.clipboard.writeText(text);
-  } catch {
-    const textarea = document.createElement('textarea');
-    textarea.value = text;
-    textarea.style.position = 'fixed';
-    textarea.style.opacity = '0';
-    document.body.appendChild(textarea);
-    textarea.select();
-    document.execCommand('copy');
-    textarea.remove();
-  }
+  const ok = await copyToClipboard(text);
+  if (!ok) return;
 
   const copyIcon = button.querySelector('.copy-icon');
   const checkIcon = button.querySelector('.check-icon');

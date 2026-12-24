@@ -160,27 +160,6 @@ export class DeepseekClient {
   }
 
   /**
-   * 提供与OpenAI API兼容的接口结构
-   */
-  get completions() {
-    return {
-      create: (params: {
-        model?: string;
-        messages: Array<{
-          role: string;
-          content: string | Array<{ type: string; text?: string; image_url?: { url: string } }> | null;
-          tool_calls?: Array<{ id: string; type: 'function'; function: { name: string; arguments: string } }>;
-          tool_call_id?: string;
-          name?: string;
-        }>;
-        stream?: boolean;
-        signal?: AbortSignal;
-        [key: string]: unknown;
-      }) => this.chatCompletion(params)
-    };
-  }
-
-  /**
    * 兼容OpenAI API的嵌套结构
    */
   get chat() {
@@ -208,7 +187,10 @@ export class DeepseekClient {
    * 处理流式响应 (标准 Server-Sent Events 流式解析)
    */
   private async handleStream(response: Response): Promise<AsyncIterable<any>> {
-    const reader = response.body!.getReader();
+    if (!response.body) {
+      throw new Error('响应流为空');
+    }
+    const reader = response.body.getReader();
     const decoder = new TextDecoder();
 
     return {

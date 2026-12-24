@@ -72,7 +72,7 @@ export interface CanvasNodeRecord {
   guidanceScale?: number;
   imageSize?: string;
   parentId?: string;
-  relation?: 'img2img' | 'seed-variant';
+  relation?: 'img2img' | 'seed-variant' | 'bg-removed';
   createdAt: number;
 }
 

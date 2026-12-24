@@ -1,7 +1,7 @@
 import { ElMessage } from 'element-plus';
 import { formatMarkdown } from '@/utils/markdown';
 
-export type GeneratedDocumentFormat = 'docx' | 'md' | 'txt' | 'csv' | 'html';
+export type GeneratedDocumentFormat = 'pdf' | 'docx' | 'md' | 'txt' | 'csv' | 'html';
 
 export interface GeneratedDocumentArtifact {
   id: string;
@@ -381,6 +381,11 @@ async function buildDocxBlob(doc: GeneratedDocumentArtifact): Promise<Blob> {
 }
 
 export async function downloadGeneratedDocument(doc: GeneratedDocumentArtifact): Promise<void> {
+  if (doc.format === 'pdf') {
+    exportDocumentAsPdf(doc);
+    return;
+  }
+
   if (doc.format === 'docx') {
     const blob = await buildDocxBlob(doc);
     triggerBlobDownload(blob, doc.filename);

@@ -1,23 +1,57 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useGameStore } from '../../stores/game'
+import { useApiStore } from '@/stores/api'
 import ModelSelector from '@/components/deepseek/ModelSelector.vue'
 
-defineProps<{
+const props = withDefaults(defineProps<{
   playerName: string
   sceneId: number | undefined
   modelName: string
   isGenerating: boolean
-}>()
+  availableModels?: Array<{ id: string; name?: string }>
+  ollamaModels?: any[]
+  ollamaStatus?: any
+  lmStudioModels?: any[]
+  lmStudioStatus?: any
+  webLlmModels?: any[]
+  webGpuSupported?: boolean
+  webLlmLoadedId?: string | null
+  webLlmLoadingId?: string | null
+  webLlmLoadProgress?: number
+  webLlmLoadText?: string
+  webLlmLoadError?: string
+  webLlmCachedIds?: string[]
+}>(), {
+  availableModels: () => [],
+  ollamaModels: () => [],
+  ollamaStatus: 'idle',
+  lmStudioModels: () => [],
+  lmStudioStatus: 'idle',
+  webLlmModels: () => [],
+  webGpuSupported: false,
+  webLlmLoadedId: null,
+  webLlmLoadingId: null,
+  webLlmLoadProgress: 0,
+  webLlmLoadText: '',
+  webLlmLoadError: '',
+  webLlmCachedIds: () => [],
+})
 
 const emit = defineEmits<{
   'update:modelName': [model: string]
-  toggleModelInfo: []
+  selectModel: [payload: { modelId: string; provider: any }]
+  refreshModels: []
+  refreshLocal: []
+  loadWebllm: [modelId: string]
   backToHomepage: []
   showHelp: []
   retryCurrentScene: []
 }>()
 
+const apiStore = useApiStore()
 const gameStore = useGameStore()
+const avatarInitial = computed(() => (props.playerName || '主').slice(0, 1).toUpperCase())
 </script>
 
 <template>
@@ -29,7 +63,7 @@ const gameStore = useGameStore()
         <!-- 身份图标/标识 -->
         <div class="relative shrink-0">
           <div class="w-8 h-8 rounded-xs bg-blue-50 text-blue-700 border border-blue-200/80 flex items-center justify-center font-mono font-bold text-xs shadow-2xs">
-            07
+            {{ avatarInitial }}
           </div>
           <div 
             class="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full border-2 border-white"
@@ -60,10 +94,31 @@ const gameStore = useGameStore()
       <!-- 右侧控制群 (Right Action HUD) -->
       <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-zinc-100 text-xs">
         
-        <!-- 现代化模型选择器 (与智能对话 100% 一致) -->
         <ModelSelector
+          compact
           :model-value="modelName"
+          :active-provider="apiStore.activeProvider"
+          :available-models="availableModels"
+          :ollama-models="ollamaModels"
+          :ollama-status="ollamaStatus"
+          :lm-studio-models="lmStudioModels"
+          :lm-studio-status="lmStudioStatus"
+          :web-llm-models="webLlmModels"
+          :web-gpu-supported="webGpuSupported"
+          :web-llm-loaded-id="webLlmLoadedId"
+          :web-llm-loading-id="webLlmLoadingId"
+          :web-llm-load-progress="webLlmLoadProgress"
+          :web-llm-load-text="webLlmLoadText"
+          :web-llm-load-error="webLlmLoadError"
+          :web-llm-cached-ids="webLlmCachedIds"
           placement="right"
+          @select-model="emit('selectModel', $event)"
+          @refresh-models="emit('refreshModels')"
+          @refresh-local="emit('refreshLocal')"
+          @open-cloud-config="apiStore.openSettingsModal('cloud')"
+          @open-local-config="apiStore.openSettingsModal('local')"
+          @open-model-manager="apiStore.openSettingsModal('models')"
+          @load-webllm="emit('loadWebllm', $event)"
           @update:model-value="emit('update:modelName', $event)"
         />
 

@@ -1,10 +1,10 @@
 <template>
   <div v-if="images.length > 0" class="my-1.5 w-full">
-    <!-- Single image frameless canvas -->
+    <!-- Single image frameless canvas (exact natural aspect ratio, zero cropping) -->
     <div
       v-if="images.length === 1"
-      class="w-full overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-slate-200/85"
-      :class="compact ? 'max-w-[260px]' : 'max-w-[420px]'"
+      class="w-fit max-w-full overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-slate-200/85"
+      :class="compact ? 'max-w-[260px]' : 'max-w-[460px]'"
     >
       <div
         role="button"
@@ -12,25 +12,30 @@
         :aria-label="`查看图片：${images[0].prompt || '生成图片'}`"
         @click="openLightbox(0)"
         @keydown.enter.prevent="openLightbox(0)"
-        class="group/tile relative block w-full cursor-pointer overflow-hidden bg-slate-100 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+        class="group/tile relative block w-fit max-w-full cursor-pointer overflow-hidden text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+        :class="isShowingCutout(images[0].url) ? 'gallery-checkerboard' : 'bg-slate-100'"
+        :style="!loadedMap[images[0].url] && !errorMap[images[0].url] ? singleAspectStyle : undefined"
       >
         <!-- Shimmer skeleton -->
         <div
           v-if="!loadedMap[images[0].url] && !errorMap[images[0].url]"
           aria-hidden="true"
-          class="absolute inset-0 z-10 min-h-[180px] bg-slate-100 overflow-hidden"
+          class="absolute inset-0 z-10 min-h-[180px] min-w-[200px] bg-slate-100 overflow-hidden"
         >
           <div class="bento-shimmer absolute inset-0" />
         </div>
 
         <img
           v-if="!errorMap[images[0].url]"
-          :src="images[0].url"
+          :src="getDisplayUrl(images[0].url)"
           :alt="images[0].prompt || '图片'"
           @load="markLoaded(images[0].url)"
           @error="markError(images[0].url)"
-          class="block w-full max-h-[420px] object-cover transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover/tile:scale-[1.03] group-hover/tile:brightness-[0.96]"
-          :class="loadedMap[images[0].url] ? 'scale-100 opacity-100' : 'scale-[1.04] opacity-0'"
+          class="block w-auto h-auto max-w-full transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover/tile:scale-[1.03] group-hover/tile:brightness-[0.96]"
+          :class="[
+            compact ? 'max-h-[280px]' : 'max-h-[460px]',
+            loadedMap[images[0].url] ? 'scale-100 opacity-100' : 'scale-[1.04] opacity-0',
+          ]"
         />
         <div
           v-else
@@ -39,11 +44,32 @@
           图片加载失败
         </div>
 
+        <!-- Inline local cutout progress indicator -->
+        <div
+          v-if="cuttingUrl === images[0].url"
+          class="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center px-3"
+        >
+          <span class="inline-flex items-center gap-1.5 rounded-full bg-zinc-950/75 px-3 py-1 text-[11px] font-medium text-white backdrop-blur-md">
+            <span class="h-3 w-3 animate-spin rounded-full border-[1.5px] border-white/80 border-t-transparent" />
+            <span>{{ cuttingStatus || '正在本地抠图…' }}</span>
+          </span>
+        </div>
+
         <!-- Hover-only floating corner pills -->
         <template v-if="showActions && loadedMap[images[0].url]">
           <div
             class="pointer-events-none absolute inset-x-0 top-0 flex justify-end gap-1.5 p-2.5 opacity-0 transition-opacity duration-200 group-hover/tile:pointer-events-auto group-hover/tile:opacity-100"
           >
+            <button
+              type="button"
+              :disabled="Boolean(cuttingUrl)"
+              @click.stop="toggleCutout(images[0].url)"
+              class="rounded-full px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-md transition cursor-pointer disabled:opacity-60"
+              :class="isShowingCutout(images[0].url) ? 'bg-teal-600/85 hover:bg-teal-600' : 'bg-zinc-950/60 hover:bg-zinc-950/80'"
+              title="浏览器本地 RMBG-1.4 / MODNet 去背景（免 Key）"
+            >
+              {{ isShowingCutout(images[0].url) ? '原图' : (cuttingUrl === images[0].url ? '抠图中…' : '抠图') }}
+            </button>
             <button
               type="button"
               @click.stop="downloadImage(images[0])"
@@ -83,7 +109,8 @@
         :aria-label="`查看图片 ${idx + 1}`"
         @click="openLightbox(idx)"
         @keydown.enter.prevent="openLightbox(idx)"
-        class="group/tile relative h-full w-full cursor-pointer overflow-hidden bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500"
+        class="group/tile relative h-full w-full cursor-pointer overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500"
+        :class="isShowingCutout(item.url) ? 'gallery-checkerboard' : 'bg-slate-100'"
       >
         <div
           v-if="!loadedMap[item.url] && !errorMap[item.url]"
@@ -94,7 +121,7 @@
         </div>
         <img
           v-if="!errorMap[item.url]"
-          :src="item.url"
+          :src="getDisplayUrl(item.url)"
           :alt="item.prompt || `图片 ${idx + 1}`"
           @load="markLoaded(item.url)"
           @error="markError(item.url)"
@@ -141,8 +168,8 @@
         :aria-label="`查看图片 ${idx + 1}`"
         @click="openLightbox(idx)"
         @keydown.enter.prevent="openLightbox(idx)"
-        class="group/tile relative h-full w-full cursor-pointer overflow-hidden bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500"
-        :class="idx === 0 ? 'col-span-7 row-span-2' : 'col-span-5 row-span-1'"
+        class="group/tile relative h-full w-full cursor-pointer overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500"
+        :class="[idx === 0 ? 'col-span-7 row-span-2' : 'col-span-5 row-span-1', isShowingCutout(item.url) ? 'gallery-checkerboard' : 'bg-slate-100']"
       >
         <div
           v-if="!loadedMap[item.url] && !errorMap[item.url]"
@@ -153,7 +180,7 @@
         </div>
         <img
           v-if="!errorMap[item.url]"
-          :src="item.url"
+          :src="getDisplayUrl(item.url)"
           :alt="item.prompt || `图片 ${idx + 1}`"
           @load="markLoaded(item.url)"
           @error="markError(item.url)"
@@ -222,6 +249,15 @@
             <template v-if="showActions">
               <button
                 type="button"
+                :disabled="Boolean(cuttingUrl)"
+                @click="toggleCutout(activeItem.url)"
+                class="rounded-full px-3 py-1.5 text-xs font-medium text-white backdrop-blur-md transition cursor-pointer disabled:opacity-60"
+                :class="isShowingCutout(activeItem.url) ? 'bg-teal-500/85 hover:bg-teal-500' : 'bg-white/10 hover:bg-white/20'"
+              >
+                {{ isShowingCutout(activeItem.url) ? '查看原图' : (cuttingUrl === activeItem.url ? (cuttingStatus || '抠图中…') : '一键抠图') }}
+              </button>
+              <button
+                type="button"
                 @click="downloadImage(activeItem)"
                 class="rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium text-zinc-100 backdrop-blur-md transition hover:bg-white/20 cursor-pointer"
               >
@@ -270,10 +306,11 @@
           <div
             :key="`${activeItem.url}-${lightboxIndex}`"
             @click.stop
-            class="bento-modal-frame relative flex max-h-[72dvh] max-w-[min(88vw,900px)] items-center justify-center overflow-hidden rounded-2xl bg-zinc-900/60 shadow-[0_24px_64px_-12px_rgba(0,0,0,0.7)] ring-1 ring-white/15"
+            class="bento-modal-frame relative flex max-h-[72dvh] max-w-[min(88vw,900px)] items-center justify-center overflow-hidden rounded-2xl shadow-[0_24px_64px_-12px_rgba(0,0,0,0.7)] ring-1 ring-white/15"
+            :class="isShowingCutout(activeItem.url) ? 'gallery-checkerboard' : 'bg-zinc-900/60'"
           >
             <img
-              :src="activeItem.url"
+              :src="getDisplayUrl(activeItem.url)"
               :alt="activeItem.prompt || '图片预览'"
               class="block h-auto max-h-[72dvh] w-auto max-w-[min(88vw,900px)] object-contain select-none"
             />
@@ -319,7 +356,9 @@
 
 <script setup lang="ts">
 import { computed, onUnmounted, reactive, ref, watch } from 'vue';
+import { ElMessage } from 'element-plus';
 import type { GeneratedImageArtifact } from '@/composables/useDeepseekApi';
+import { removeImageBackgroundLocal } from '@/services/hfLocalAi';
 
 const props = withDefaults(defineProps<{
   images: GeneratedImageArtifact[];
@@ -336,11 +375,55 @@ const emit = defineEmits<{
 
 const loadedMap = reactive<Record<string, boolean>>({});
 const errorMap = reactive<Record<string, boolean>>({});
+const cutoutMap = ref<Record<string, string>>({});
+const showingCutoutMap = ref<Record<string, boolean>>({});
+const cuttingUrl = ref<string | null>(null);
+const cuttingStatus = ref('');
 const lightboxIndex = ref<number | null>(null);
 let touchStartX: number | null = null;
 let prevBodyOverflow = '';
 
+const isShowingCutout = (url: string) => Boolean(showingCutoutMap.value[url] && cutoutMap.value[url]);
+const getDisplayUrl = (url: string) => (isShowingCutout(url) ? cutoutMap.value[url] : url);
+
+const toggleCutout = async (url: string) => {
+  if (cutoutMap.value[url]) {
+    showingCutoutMap.value = {
+      ...showingCutoutMap.value,
+      [url]: !showingCutoutMap.value[url],
+    };
+    return;
+  }
+  if (cuttingUrl.value) return;
+  cuttingUrl.value = url;
+  cuttingStatus.value = '准备本地抠图…';
+  try {
+    const cutoutUrl = await removeImageBackgroundLocal(url, (p) => {
+      cuttingStatus.value = p.message;
+    });
+    cutoutMap.value = { ...cutoutMap.value, [url]: cutoutUrl };
+    showingCutoutMap.value = { ...showingCutoutMap.value, [url]: true };
+    ElMessage.success('本地抠图完成，已切换为透明背景 PNG');
+  } catch (err: any) {
+    ElMessage.error(err?.message || '本地抠图失败，请稍后重试');
+  } finally {
+    cuttingUrl.value = null;
+    cuttingStatus.value = '';
+  }
+};
+
 const previewThree = computed(() => props.images.slice(0, 3));
+const singleAspectStyle = computed(() => {
+  const size = props.images[0]?.imageSize || '';
+  const match = /^(\d+)\s*[xX×*]\s*(\d+)$/.exec(size.trim());
+  if (!match) return { width: '240px', aspectRatio: '1 / 1' };
+  const w = Number(match[1]);
+  const h = Number(match[2]);
+  if (w <= 0 || h <= 0) return { width: '240px', aspectRatio: '1 / 1' };
+  const ratio = w / h;
+  const widthPx = ratio < 0.65 ? 200 : ratio < 0.9 ? 260 : ratio > 1.25 ? 360 : 280;
+  return { width: `${widthPx}px`, aspectRatio: `${w} / ${h}` };
+});
 const activeItem = computed(() =>
   lightboxIndex.value !== null ? props.images[lightboxIndex.value] || null : null,
 );
@@ -359,13 +442,31 @@ const shortModel = (model?: string) => {
   return parts[parts.length - 1] || model;
 };
 
-const downloadImage = (artifact: GeneratedImageArtifact) => {
-  const a = document.createElement('a');
-  a.href = artifact.url;
-  a.download = `magicforge-chat-${artifact.seed ?? Date.now()}.png`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
+const downloadImage = async (artifact: GeneratedImageArtifact) => {
+  const cutout = isShowingCutout(artifact.url);
+  const src = cutout ? cutoutMap.value[artifact.url] : artifact.url;
+  const filename = `magicforge-chat-${artifact.seed ?? Date.now()}${cutout ? '-cutout' : ''}.png`;
+  try {
+    const res = await fetch(src);
+    const blob = await res.blob();
+    const blobUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+  } catch {
+    const a = document.createElement('a');
+    a.href = src;
+    a.download = filename;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
 };
 
 const openLightbox = (index: number) => {
@@ -428,6 +529,17 @@ onUnmounted(() => {
 .bento-shimmer {
   background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.78) 50%, transparent 100%);
   animation: bento-shimmer 1.3s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.gallery-checkerboard {
+  background-color: #f8fafc;
+  background-image:
+    linear-gradient(45deg, #cbd5e1 25%, transparent 25%),
+    linear-gradient(-45deg, #cbd5e1 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #cbd5e1 75%),
+    linear-gradient(-45deg, transparent 75%, #cbd5e1 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
 }
 
 .bento-modal-backdrop {

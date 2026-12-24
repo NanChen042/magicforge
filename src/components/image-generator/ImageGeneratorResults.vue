@@ -48,7 +48,7 @@
               {{ card.title }}
             </div>
 
-            <div class="grid grid-rows-[0fr] group-hover:grid-rows-[1fr] transition-[grid-template-rows] duration-250 ease-out">
+            <div class="grid grid-rows-[1fr] sm:grid-rows-[0fr] sm:group-hover:grid-rows-[1fr] transition-[grid-template-rows] duration-250 ease-out">
               <div class="overflow-hidden">
                 <p class="pt-1 text-[11px] text-white/80 leading-relaxed line-clamp-2">
                   {{ card.desc }}

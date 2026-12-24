@@ -13,10 +13,11 @@
     @pointerdown="handleCanvasPointerDown"
     @wheel.prevent="handleWheel"
     @dragover.prevent="isFileDragging = true"
-    @dragleave.prevent="isFileDragging = false"
+    @dragleave="handleFileDragLeave"
     @drop.prevent="handleFileDrop"
     @keydown="handleKeyDown"
     @keyup="handleKeyUp"
+    @blur="isSpacePressed = false"
   >
     <!-- 缩放同步架构点阵网格 -->
     <div
@@ -124,6 +125,20 @@
           </button>
 
           <button
+            type="button"
+            :disabled="Boolean(removingBgNodeId)"
+            @click="$emit('removeBgNode', node)"
+            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md hover:bg-teal-50 text-teal-700 disabled:opacity-50 disabled:cursor-not-allowed text-[11px] font-medium transition-colors cursor-pointer"
+            :title="removeBgProgress || '使用浏览器本地 RMBG-1.4 / MODNet 一键去背景（免 Key）'"
+          >
+            <span
+              v-if="removingBgNodeId === node.id"
+              class="w-3 h-3 border-[1.5px] border-teal-600 border-t-transparent rounded-full animate-spin shrink-0"
+            />
+            <span>{{ removingBgNodeId === node.id ? (removeBgProgress || '抠图中…') : '一键抠图' }}</span>
+          </button>
+
+          <button
             v-if="node.seed !== null"
             type="button"
             @click="$emit('deriveSeedVariant', node)"
@@ -187,7 +202,8 @@
 
         <!-- 节点画作主体 -->
         <div
-          class="w-full overflow-hidden rounded-b-lg bg-slate-100 relative"
+          class="w-full overflow-hidden rounded-b-lg relative"
+          :class="node.relation === 'bg-removed' ? 'canvas-checkerboard' : 'bg-slate-100'"
           :style="{ height: `${node.height}px` }"
         >
           <img
@@ -404,7 +420,7 @@ export interface CanvasNode {
   seed: number | null;
   imageSize: string;
   parentId?: string;
-  relation?: "img2img" | "seed-variant";
+  relation?: "img2img" | "seed-variant" | "bg-removed";
   createdAt: number;
 }
 
@@ -414,7 +430,7 @@ export interface PendingTarget {
   width: number;
   height: number;
   parentId?: string;
-  relation?: "img2img" | "seed-variant";
+  relation?: "img2img" | "seed-variant" | "bg-removed";
 }
 
 const props = defineProps<{
@@ -426,6 +442,8 @@ const props = defineProps<{
   pendingTarget?: PendingTarget | null;
   pendingPrompt?: string;
   pendingResolution?: string;
+  removingBgNodeId?: string | null;
+  removeBgProgress?: string;
 }>();
 
 const emit = defineEmits<{
@@ -434,6 +452,7 @@ const emit = defineEmits<{
   deleteNode: [id: string];
   deriveImg2Img: [node: CanvasNode];
   deriveSeedVariant: [node: CanvasNode];
+  removeBgNode: [node: CanvasNode];
   previewNode: [node: CanvasNode];
   downloadNode: [node: CanvasNode];
   uploadReference: [file: File, worldX: number, worldY: number];
@@ -500,7 +519,7 @@ const computedEdges = computed(() => {
       ty,
       mx,
       my,
-      label: child.relation === "seed-variant" ? "Seed 变体" : "图生图",
+      label: child.relation === "seed-variant" ? "Seed 变体" : child.relation === "bg-removed" ? "本地抠图" : "图生图",
       isActive: props.selectedId === child.id || props.selectedId === parent.id,
       pending: false,
     });
@@ -710,8 +729,16 @@ const handleFileDrop = (e: DragEvent) => {
   emit("uploadReference", file, wx, wy);
 };
 
+const handleFileDragLeave = (e: DragEvent) => {
+  const current = e.currentTarget as HTMLElement | null;
+  const related = e.relatedTarget as Node | null;
+  if (current && related && current.contains(related)) return;
+  isFileDragging.value = false;
+};
+
 const handleKeyDown = (e: KeyboardEvent) => {
   if (e.code === "Space") {
+    e.preventDefault();
     isSpacePressed.value = true;
   } else if (e.key === "Escape" && isFullscreen.value) {
     isFullscreen.value = false;
@@ -731,3 +758,16 @@ onUnmounted(() => {
   window.removeEventListener("pointerup", onWindowPointerUp);
 });
 </script>
+
+<style scoped>
+.canvas-checkerboard {
+  background-color: #f8fafc;
+  background-image:
+    linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
+    linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
+    linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+</style>

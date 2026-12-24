@@ -1,52 +1,52 @@
 <template>
-  <div class="w-[252px] shrink-0 bg-slate-50/75 border-r border-slate-200/75 flex flex-col h-full min-h-0 select-none text-slate-800 font-sans relative z-20 overflow-hidden">
+  <div class="w-[252px] shrink-0 bg-slate-50/75 flex flex-col h-full min-h-0 select-none text-slate-800 font-sans relative z-20 overflow-hidden">
 
-    <!-- 顶部极简操作栏：新建对话 + 搜索切换 + 收起侧栏 -->
-    <div class="p-3 pb-2 space-y-2 border-b border-slate-200/55">
-      <div class="flex items-center gap-1.5">
-        <button
-          type="button"
-          @click="$emit('create-new')"
-          class="flex-1 h-9 flex items-center justify-center gap-1.5 px-3 bg-white hover:bg-blue-50/60 text-slate-800 hover:text-blue-600 border border-slate-200/90 hover:border-blue-200 rounded-lg text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
-        >
-          <svg class="w-3.5 h-3.5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-          </svg>
-          <span>新对话</span>
-        </button>
+    <!-- 顶部极简操作栏：与主内容区顶栏等高对齐（新建对话 + 搜索切换 + 收起侧栏） -->
+    <div class="h-14 sm:h-13 px-2.5 border-b border-slate-200/60 flex items-center gap-1.5 shrink-0">
+      <button
+        type="button"
+        @click="$emit('create-new')"
+        class="flex-1 h-8 flex items-center justify-center gap-1.5 px-3 bg-white hover:bg-blue-50/60 text-slate-800 hover:text-blue-600 border border-slate-200/90 hover:border-blue-200 rounded-lg text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+      >
+        <svg class="w-3.5 h-3.5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+        </svg>
+        <span>新对话</span>
+      </button>
 
-        <button
-          v-if="sessions.length > 0"
-          type="button"
-          @click="toggleSearch"
-          class="w-9 h-9 flex items-center justify-center rounded-lg transition-colors cursor-pointer shrink-0"
-          :class="searchOpen ? 'bg-slate-200/75 text-slate-900' : 'text-slate-400 hover:text-slate-700 hover:bg-slate-200/50'"
-          title="搜索会话"
-          aria-label="搜索会话"
-        >
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="11" cy="11" r="7" />
-            <path d="m20 20-3.5-3.5" />
-          </svg>
-        </button>
+      <button
+        v-if="sessions.length > 0"
+        type="button"
+        @click="toggleSearch"
+        class="w-8 h-8 flex items-center justify-center rounded-lg transition-colors cursor-pointer shrink-0"
+        :class="searchOpen ? 'bg-slate-200/75 text-slate-900' : 'text-slate-400 hover:text-slate-700 hover:bg-slate-200/50'"
+        title="搜索会话"
+        aria-label="搜索会话"
+      >
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </svg>
+      </button>
 
-        <button
-          type="button"
-          @click="$emit('toggle-collapse')"
-          class="w-9 h-9 flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-200/50 rounded-lg transition-colors cursor-pointer shrink-0"
-          title="收起历史边栏"
-          aria-label="收起历史边栏"
-        >
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-            <line x1="9" y1="3" x2="9" y2="21" />
-            <path d="M15 9l-3 3 3 3" />
-          </svg>
-        </button>
-      </div>
+      <button
+        type="button"
+        @click="$emit('toggle-collapse')"
+        class="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-200/50 rounded-lg transition-colors cursor-pointer shrink-0"
+        title="收起历史边栏"
+        aria-label="收起历史边栏"
+      >
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+          <line x1="9" y1="3" x2="9" y2="21" />
+          <path d="M15 9l-3 3 3 3" />
+        </svg>
+      </button>
+    </div>
 
-      <!-- 可展开轻量搜索框 -->
-      <div v-if="searchOpen" class="relative">
+    <!-- 可展开轻量搜索框（置于顶栏分割线下方，避免撑高顶栏导致错位） -->
+    <div v-if="searchOpen" class="px-2.5 pt-2 pb-1 shrink-0">
+      <div class="relative">
         <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="11" cy="11" r="7" />
           <path d="m20 20-3.5-3.5" />

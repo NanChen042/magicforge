@@ -80,6 +80,12 @@ function loadWebLlmModule() {
 }
 
 let engineInstance: MLCEngineInterface | null = null;
+let activeContextWindowSize = 4096;
+
+const EXPANDED_CTX_MODEL_IDS = new Set([
+  'gemma3-1b-it-q4f16_1-MLC',
+  'Llama-3.2-1B-Instruct-q4f16_1-MLC',
+]);
 
 // Singleton reactive state shared across ModelSelector, ChatPanel, ConfigPanel, and DeepseekDemo
 const loadedModelId = ref<string | null>(null);
@@ -99,6 +105,151 @@ function flattenContentToText(content: string | ContentPart[]): string {
     .filter((part) => part.type === 'text' && part.text)
     .map((part) => part.text!)
     .join('\n');
+}
+
+function estimateWebLlmTokens(text: string): number {
+  if (!text) return 0;
+  let total = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (/[\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]/.test(ch)) {
+      total += 1.45;
+    } else if (text.charCodeAt(i) > 127) {
+      total += 1.5;
+    } else {
+      total += 0.35;
+    }
+  }
+  return Math.ceil(total);
+}
+
+function sliceByTokenBudget(text: string, maxTokens: number): string {
+  if (!text || maxTokens <= 0) return '';
+  let total = 0;
+  let endIdx = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    let cost = 0.35;
+    if (/[\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]/.test(ch)) {
+      cost = 1.45;
+    } else if (text.charCodeAt(i) > 127) {
+      cost = 1.5;
+    }
+    if (total + cost > maxTokens) break;
+    total += cost;
+    endIdx = i + 1;
+  }
+  return text.slice(0, endIdx);
+}
+
+function truncateMessageToTokenBudget(
+  content: string,
+  maxTokens: number,
+  contextWindowSize: number,
+): string {
+  if (estimateWebLlmTokens(content) <= maxTokens) return content;
+
+  const notice = `\n\n[注：受当前浏览器离线模型上下文上限（${contextWindowSize} tokens）限制，已自动截断部分内容；如需分析完整长文档请切换云端模型]`;
+  const noticeTokens = estimateWebLlmTokens(notice);
+  const availableTokens = Math.max(0, maxTokens - noticeTokens);
+
+  const docMatch = /^([\s\S]*?<attached_documents>\s*)([\s\S]*?)(\s*<\/attached_documents>)([\s\S]*)$/i.exec(content);
+  if (docMatch) {
+    const prefix = docMatch[1];
+    const docBody = docMatch[2];
+    const closeTag = docMatch[3];
+    const userQuestion = docMatch[4];
+    const fixedTokens =
+      estimateWebLlmTokens(prefix) +
+      estimateWebLlmTokens(closeTag) +
+      estimateWebLlmTokens(userQuestion);
+    const remainingDocTokens = availableTokens - fixedTokens;
+    if (remainingDocTokens >= 64) {
+      const clippedDoc = sliceByTokenBudget(docBody, remainingDocTokens);
+      return `${prefix}${clippedDoc}${notice}${closeTag}${userQuestion}`;
+    }
+    // Fall back to keeping user question if document budget is too tiny
+    const questionBudget = Math.max(64, maxTokens - noticeTokens);
+    return `${sliceByTokenBudget(userQuestion.trimStart(), questionBudget)}${notice}`;
+  }
+
+  return `${sliceByTokenBudget(content, availableTokens)}${notice}`;
+}
+
+type NormalizedWebLlmMessage = {
+  role: 'system' | 'user' | 'assistant';
+  content: string;
+};
+
+function fitMessagesToContextWindow(
+  messages: NormalizedWebLlmMessage[],
+  maxPromptTokens: number,
+  contextWindowSize: number,
+): { messages: NormalizedWebLlmMessage[]; estimatedTokens: number } {
+  if (messages.length === 0) {
+    return { messages: [], estimatedTokens: 0 };
+  }
+
+  const systemMessages: NormalizedWebLlmMessage[] = [];
+  const convMessages: NormalizedWebLlmMessage[] = [];
+  let inLeadingSystem = true;
+  for (const msg of messages) {
+    if (inLeadingSystem && msg.role === 'system') {
+      systemMessages.push(msg);
+    } else {
+      inLeadingSystem = false;
+      convMessages.push(msg);
+    }
+  }
+
+  const systemOut: NormalizedWebLlmMessage[] = [];
+  let usedTokens = 0;
+  if (systemMessages.length > 0) {
+    const mergedSystem = systemMessages.map((m) => m.content).filter(Boolean).join('\n\n');
+    if (mergedSystem) {
+      const systemCap = Math.floor(maxPromptTokens * 0.2);
+      const trimmedSystem = truncateMessageToTokenBudget(mergedSystem, systemCap, contextWindowSize);
+      systemOut.push({ role: 'system', content: trimmedSystem });
+      usedTokens += estimateWebLlmTokens(trimmedSystem) + 6;
+    }
+  }
+
+  const remainingBudget = Math.max(64, maxPromptTokens - usedTokens);
+  if (convMessages.length === 0) {
+    return { messages: systemOut, estimatedTokens: usedTokens };
+  }
+
+  const latestRaw = convMessages[convMessages.length - 1];
+  const latestContent = truncateMessageToTokenBudget(
+    latestRaw.content,
+    Math.max(32, remainingBudget - 12),
+    contextWindowSize,
+  );
+  const latestMsg: NormalizedWebLlmMessage = { role: latestRaw.role, content: latestContent };
+  let convUsedTokens = estimateWebLlmTokens(latestMsg.content) + 6;
+
+  const olderKept: NormalizedWebLlmMessage[] = [];
+  for (let i = convMessages.length - 2; i >= 0; i -= 1) {
+    const candidate = convMessages[i];
+    const msgTokens = estimateWebLlmTokens(candidate.content) + 6;
+    if (convUsedTokens + msgTokens > remainingBudget) break;
+    olderKept.push(candidate);
+    convUsedTokens += msgTokens;
+  }
+
+  olderKept.reverse();
+  const orderedConv = [...olderKept, latestMsg];
+
+  // Drop leading assistant messages so the non-system sequence starts with user (required by Gemma)
+  while (orderedConv.length > 1 && orderedConv[0].role === 'assistant') {
+    const dropped = orderedConv.shift()!;
+    convUsedTokens -= estimateWebLlmTokens(dropped.content) + 6;
+  }
+
+  return {
+    messages: [...systemOut, ...orderedConv],
+    estimatedTokens: Math.max(0, usedTokens + convUsedTokens),
+  };
 }
 
 export function useWebLlm() {
@@ -126,7 +277,12 @@ export function useWebLlm() {
     }
   };
 
+  let inFlightLoad: { modelId: string; promise: Promise<boolean> } | null = null;
+  let loadGeneration = 0;
+
   const unloadModel = async () => {
+    loadGeneration += 1;
+    inFlightLoad = null;
     if (engineInstance) {
       try {
         await engineInstance.unload();
@@ -135,7 +291,9 @@ export function useWebLlm() {
       }
       engineInstance = null;
     }
+    activeContextWindowSize = 4096;
     loadedModelId.value = null;
+    loadingModelId.value = null;
   };
 
   const loadModel = async (modelId: string): Promise<boolean> => {
@@ -147,47 +305,95 @@ export function useWebLlm() {
       loadError.value = '';
       return true;
     }
-    if (loadingModelId.value === modelId) {
-      return false;
+    if (inFlightLoad && inFlightLoad.modelId === modelId) {
+      return inFlightLoad.promise;
     }
 
+    const gen = ++loadGeneration;
     loadingModelId.value = modelId;
     loadProgress.value = 0;
     loadStatusText.value = '正在初始化 WebGPU 引擎...';
     loadError.value = '';
 
-    try {
-      const webllm = await loadWebLlmModule();
+    const promise = (async () => {
+      let createdEngine: MLCEngineInterface | null = null;
+      let nextCtxSize = 4096;
 
-      if (engineInstance) {
-        await unloadModel();
+      try {
+        const webllm = await loadWebLlmModule();
+        if (gen !== loadGeneration) return false;
+
+        if (engineInstance) {
+          const prev = engineInstance;
+          engineInstance = null;
+          loadedModelId.value = null;
+          try {
+            await prev.unload();
+          } catch {
+            // Ignore teardown errors
+          }
+          if (gen !== loadGeneration) return false;
+        }
+
+        const initProgressCallback = (report: InitProgressReport) => {
+          if (gen !== loadGeneration) return;
+          const pct = typeof report.progress === 'number'
+            ? Math.max(0, Math.min(100, Math.round(report.progress * 100)))
+            : 0;
+          loadProgress.value = pct;
+          loadStatusText.value = report.text || `正在加载模型权重 (${pct}%)...`;
+        };
+
+        if (EXPANDED_CTX_MODEL_IDS.has(modelId)) {
+          try {
+            createdEngine = await webllm.CreateMLCEngine(
+              modelId,
+              { initProgressCallback },
+              { context_window_size: 8192 },
+            );
+            nextCtxSize = 8192;
+          } catch {
+            createdEngine = await webllm.CreateMLCEngine(modelId, {
+              initProgressCallback,
+            });
+            nextCtxSize = 4096;
+          }
+        } else {
+          createdEngine = await webllm.CreateMLCEngine(modelId, {
+            initProgressCallback,
+          });
+          nextCtxSize = 4096;
+        }
+
+        if (gen !== loadGeneration) {
+          await createdEngine.unload().catch(() => {});
+          return false;
+        }
+
+        engineInstance = createdEngine;
+        activeContextWindowSize = nextCtxSize;
+        loadedModelId.value = modelId;
+        loadProgress.value = 100;
+        loadStatusText.value = '模型已就绪，可离线对话';
+        await refreshCachedModels();
+        return true;
+      } catch (err) {
+        if (gen === loadGeneration) {
+          engineInstance = null;
+          loadedModelId.value = null;
+          loadError.value = err instanceof Error ? err.message : '浏览器端模型加载失败';
+        }
+        return false;
+      } finally {
+        if (gen === loadGeneration) {
+          loadingModelId.value = null;
+          inFlightLoad = null;
+        }
       }
+    })();
 
-      const initProgressCallback = (report: InitProgressReport) => {
-        const pct = typeof report.progress === 'number'
-          ? Math.max(0, Math.min(100, Math.round(report.progress * 100)))
-          : 0;
-        loadProgress.value = pct;
-        loadStatusText.value = report.text || `正在加载模型权重 (${pct}%)...`;
-      };
-
-      engineInstance = await webllm.CreateMLCEngine(modelId, {
-        initProgressCallback,
-      });
-
-      loadedModelId.value = modelId;
-      loadProgress.value = 100;
-      loadStatusText.value = '模型已就绪，可离线对话';
-      await refreshCachedModels();
-      return true;
-    } catch (err) {
-      engineInstance = null;
-      loadedModelId.value = null;
-      loadError.value = err instanceof Error ? err.message : '浏览器端模型加载失败';
-      return false;
-    } finally {
-      loadingModelId.value = null;
-    }
+    inFlightLoad = { modelId, promise };
+    return promise;
   };
 
   const deleteCachedModel = async (modelId: string) => {
@@ -224,18 +430,67 @@ export function useWebLlm() {
       }
     }
 
-    const normalizedMessages = params.messages.map((m) => ({
+    const normalizedMessages: NormalizedWebLlmMessage[] = params.messages.map((m) => ({
       role: m.role as 'system' | 'user' | 'assistant',
       content: flattenContentToText(m.content),
     }));
 
-    return engineInstance.chat.completions.create({
-      messages: normalizedMessages,
-      stream: Boolean(params.stream),
-      temperature: params.temperature,
-      max_tokens: params.max_tokens,
-      top_p: params.top_p,
-    });
+    const basePromptBudget = Math.max(1024, activeContextWindowSize - 768);
+    const fitted = fitMessagesToContextWindow(
+      normalizedMessages,
+      basePromptBudget,
+      activeContextWindowSize,
+    );
+    const safeMaxTokens = Math.min(
+      params.max_tokens ?? 1024,
+      Math.max(256, activeContextWindowSize - fitted.estimatedTokens - 64),
+    );
+
+    try {
+      return await engineInstance.chat.completions.create({
+        messages: fitted.messages,
+        stream: Boolean(params.stream),
+        temperature: params.temperature,
+        max_tokens: safeMaxTokens,
+        top_p: params.top_p,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!/exceed context window size|ContextWindowSizeExceededError/i.test(msg)) {
+        throw err;
+      }
+
+      const match = /prompt tokens:\s*(\d+)[\s\S]*?context window size:\s*(\d+)/i.exec(msg);
+      const reportedPrompt = match ? Number(match[1]) : fitted.estimatedTokens * 1.5;
+      const reportedWindow = match ? Number(match[2]) : activeContextWindowSize;
+      activeContextWindowSize = reportedWindow;
+
+      const tightBudget = Math.max(
+        512,
+        Math.floor(
+          (reportedWindow - 512) *
+            Math.min(0.75, fitted.estimatedTokens / Math.max(1, reportedPrompt)) *
+            0.85,
+        ),
+      );
+      const retried = fitMessagesToContextWindow(
+        normalizedMessages,
+        tightBudget,
+        reportedWindow,
+      );
+      const retryMaxTokens = Math.min(
+        params.max_tokens ?? 1024,
+        Math.max(256, Math.floor(reportedWindow * 0.25)),
+      );
+
+      return await engineInstance.chat.completions.create({
+        messages: retried.messages,
+        stream: Boolean(params.stream),
+        temperature: params.temperature,
+        max_tokens: retryMaxTokens,
+        top_p: params.top_p,
+      });
+    }
   };
 
   return {

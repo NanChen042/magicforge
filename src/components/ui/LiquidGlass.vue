@@ -194,6 +194,7 @@ const sheenStyle = computed(() => {
 })
 
 const rebuildMaps = () => {
+  if (props.disabled) return
   const { w, h } = box.value
   if (w < 4 || h < 4) {
     return
@@ -223,7 +224,7 @@ const syncReducedMotion = () => {
 }
 
 watch(
-  () => [props.radius, props.bezel],
+  () => [props.radius, props.bezel, props.disabled],
   () => rebuildMaps(),
 )
 

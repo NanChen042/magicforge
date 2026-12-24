@@ -3,6 +3,11 @@ import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useGameStore } from '../stores/game'
 import { useApiStore } from '../stores/api'
+import { aiGateway } from '@/core/ai/gateway'
+import { isChatOrLLMModel, type ChatProvider } from '@/constants/modelConfig'
+import { useLocalModels } from '@/services/localModelService'
+import { useWebLlm } from '@/services/webLlmService'
+import type { SiliconFlowModel } from '@/services/siliconFlowClient'
 
 // 子组件
 import GameIntro from './game/GameIntro.vue'
@@ -24,7 +29,43 @@ const props = defineProps({
 // Store
 const gameStore = useGameStore()
 const apiStore = useApiStore()
-const { apiUrl, apiKey, modelName } = storeToRefs(apiStore)
+const { modelName } = storeToRefs(apiStore)
+const { ollamaModels, ollamaStatus, lmStudioModels, lmStudioStatus, refreshAllLocal } = useLocalModels()
+const webLlm = useWebLlm()
+const availableModels = ref<SiliconFlowModel[]>([])
+
+const loadAvailableModels = async () => {
+  if (!apiStore.apiKey.trim()) {
+    availableModels.value = []
+    return
+  }
+  try {
+    const models = await aiGateway.listCloudModels({ apiUrl: apiStore.apiUrl, apiKey: apiStore.apiKey })
+    availableModels.value = models.filter((m) => isChatOrLLMModel(m.id)).sort((a, b) => a.id.localeCompare(b.id))
+  } catch {
+    availableModels.value = []
+  }
+}
+
+const handleSelectModel = (payload: { modelId: string; provider: ChatProvider }) => {
+  apiStore.setActiveProvider(payload.provider)
+  apiStore.setModelName(payload.modelId)
+  if (payload.provider === 'webllm') {
+    void webLlm.loadModel(payload.modelId)
+  }
+}
+
+const handleRefreshLocal = () => {
+  void refreshAllLocal(apiStore.ollamaUrl, apiStore.lmStudioUrl)
+}
+
+const handleLoadWebLlm = (modelId: string) => {
+  void webLlm.loadModel(modelId)
+}
+
+watch(() => [apiStore.apiKey, apiStore.apiUrl, apiStore.activeCloudProviderId], () => {
+  void loadAvailableModels()
+})
 
 // 基础状态
 const playerName = ref('')
@@ -32,7 +73,6 @@ const showIntro = ref(true)
 const loading = ref(false)
 
 // UI 状态
-const showModelInfo = ref(false)
 const showGameGuide = ref(false)
 const showDebugInfo = ref(false)
 const activeTab = ref('dialog')
@@ -196,20 +236,6 @@ const checkEndingMilestone = () => {
   showGameOver.value = true
 }
 
-// 重置游戏
-const resetGame = () => {
-  if (!confirm('确定要重新开始当前剧本吗？')) return
-
-  currentDialogStream.value = ''
-  reasoningContent.value = ''
-  activeTab.value = 'dialog'
-  showGameOver.value = false
-  isThinking.value = false
-  isStreamResponseActive.value = false
-  clearApiError()
-  gameStore.resetGame()
-}
-
 // 返回首页
 const backToHomepage = () => {
   currentDialogStream.value = ''
@@ -302,12 +328,6 @@ const switchTab = (tab: string) => {
   activeTab.value = tab
 }
 
-// 切换模型
-const changeModel = () => {
-  showModelInfo.value = false
-  apiStore.openSettingsModal('cloud')
-}
-
 // 设置调试信息
 const setDebugInfo = (scene: any) => {
   debugInfo.value = {
@@ -327,9 +347,8 @@ const setDebugInfo = (scene: any) => {
 
 // 组件挂载
 onMounted(() => {
-  if (props.apiBaseUrl && props.apiBaseUrl !== apiStore.apiUrl) {
-    apiStore.setApiUrl(props.apiBaseUrl)
-  }
+  void loadAvailableModels()
+  void refreshAllLocal(apiStore.ollamaUrl, apiStore.lmStudioUrl)
   setupStreamListeners()
 })
 
@@ -348,6 +367,23 @@ onUnmounted(() => {
     <!-- 开始界面 -->
     <GameIntro
       v-if="showIntro"
+      :available-models="availableModels"
+      :ollama-models="ollamaModels"
+      :ollama-status="ollamaStatus"
+      :lm-studio-models="lmStudioModels"
+      :lm-studio-status="lmStudioStatus"
+      :web-llm-models="webLlm.models"
+      :web-gpu-supported="webLlm.webGpuSupported"
+      :web-llm-loaded-id="webLlm.loadedModelId.value"
+      :web-llm-loading-id="webLlm.loadingModelId.value"
+      :web-llm-load-progress="webLlm.loadProgress.value"
+      :web-llm-load-text="webLlm.loadStatusText.value"
+      :web-llm-load-error="webLlm.loadError.value"
+      :web-llm-cached-ids="webLlm.cachedModelIds.value"
+      @select-model="handleSelectModel"
+      @refresh-models="loadAvailableModels"
+      @refresh-local="handleRefreshLocal"
+      @load-webllm="handleLoadWebLlm"
       @start-game="startGame"
     />
 
@@ -364,8 +400,24 @@ onUnmounted(() => {
             :scene-id="currentScene?.id"
             :model-name="modelName"
             :is-generating="isGenerating"
+            :available-models="availableModels"
+            :ollama-models="ollamaModels"
+            :ollama-status="ollamaStatus"
+            :lm-studio-models="lmStudioModels"
+            :lm-studio-status="lmStudioStatus"
+            :web-llm-models="webLlm.models"
+            :web-gpu-supported="webLlm.webGpuSupported"
+            :web-llm-loaded-id="webLlm.loadedModelId.value"
+            :web-llm-loading-id="webLlm.loadingModelId.value"
+            :web-llm-load-progress="webLlm.loadProgress.value"
+            :web-llm-load-text="webLlm.loadStatusText.value"
+            :web-llm-load-error="webLlm.loadError.value"
+            :web-llm-cached-ids="webLlm.cachedModelIds.value"
             @update:model-name="setModel"
-            @toggle-model-info="showModelInfo = !showModelInfo"
+            @select-model="handleSelectModel"
+            @refresh-models="loadAvailableModels"
+            @refresh-local="handleRefreshLocal"
+            @load-webllm="handleLoadWebLlm"
             @retry-current-scene="retryCurrentScene"
             @back-to-homepage="backToHomepage"
             @show-help="showGameGuide = !showGameGuide"
@@ -388,6 +440,7 @@ onUnmounted(() => {
               @switch-tab="switchTab"
               @clear-api-error="clearApiError"
               @retry-current-scene="retryCurrentScene"
+              @open-settings="apiStore.openSettingsModal('cloud')"
             />
 
             <!-- 动态四维属性遥测仪表 -->

@@ -571,7 +571,7 @@ export function isReasoningModel(modelId: string): boolean {
   if (config) return config.type === 'reasoning';
   const lower = modelId.toLowerCase();
   return (
-    lower.includes('r1') ||
+    /(^|\/|-)r1(-|$)/.test(lower) ||
     lower.includes('reasoner') ||
     lower.includes('qwq') ||
     lower.includes('qwen3') ||
@@ -607,34 +607,4 @@ export function isMultimodalModel(modelId: string): boolean {
  */
 export function supportsVision(modelId: string): boolean {
   return isMultimodalModel(modelId);
-}
-
-/**
- * 获取模型类型标签
- */
-export function getModelTypeLabel(type: ModelType): string {
-  const labels: Record<ModelType, string> = {
-    chat: '对话',
-    reasoning: '思考',
-    multimodal: '多模态',
-    ocr: 'OCR',
-    translate: '翻译',
-    coder: '代码'
-  };
-  return labels[type];
-}
-
-/**
- * 获取模型类型颜色
- */
-export function getModelTypeColor(type: ModelType): string {
-  const colors: Record<ModelType, string> = {
-    chat: 'bg-blue-100 text-blue-700',
-    reasoning: 'bg-purple-100 text-purple-700',
-    multimodal: 'bg-emerald-100 text-emerald-700',
-    ocr: 'bg-orange-100 text-orange-700',
-    translate: 'bg-cyan-100 text-cyan-700',
-    coder: 'bg-pink-100 text-pink-700'
-  };
-  return colors[type];
 }

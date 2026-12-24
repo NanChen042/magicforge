@@ -22,11 +22,3 @@ export async function copyToClipboard(text: string): Promise<boolean> {
     }
   }
 }
-
-/**
- * 从 HTML 中提取纯文本（使用 DOMParser 避免触发内联事件）
- */
-export function extractPlainText(html: string): string {
-  const doc = new DOMParser().parseFromString(html, 'text/html');
-  return doc.body.textContent || '';
-}

@@ -198,7 +198,7 @@ export class CheckpointService {
     });
 
     if (count > 0) {
-      console.log(`已清除 ${count} 个过期检查点`);
+      this.saveToStorage();
     }
   }
 }

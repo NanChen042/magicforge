@@ -193,13 +193,13 @@ export const useApiStore = defineStore('api', {
     apiKey: initialApiKey,
     modelName: initialModelName,
     activeProvider: initialProvider as ChatProvider,
-    // Layer 1: Independent per-provider cloud configs (persisted locally only when rememberKeysLocally is enabled)
+    // Independent per-provider cloud configs (persisted locally only when rememberKeysLocally is enabled)
     rememberKeysLocally: initialRememberKeys,
     tavilyApiKey: initialRememberKeys ? (localStorage.getItem(TAVILY_KEY_LOCAL_KEY) || '') : '',
     cloudProviders: initialCloudProviders,
     activeCloudProviderId: initialActiveCloudId as CloudProviderId,
     mediaCloudProviderId: initialMediaCloudId as CloudProviderId,
-    // Layer 3: In-memory model cache + persisted curated pinned IDs & default role slots
+    // In-memory model cache + persisted pinned IDs & default role slots
     cloudModelCache: {
       siliconflow: [] as SiliconFlowModel[],
       deepseek: [] as SiliconFlowModel[],
@@ -224,20 +224,21 @@ export const useApiStore = defineStore('api', {
       )
     },
     mediaApiUrl(state): string {
-      return state.cloudProviders[state.mediaCloudProviderId]?.baseUrl || state.apiUrl
+      const dedicated = state.cloudProviders[state.mediaCloudProviderId]
+      if (dedicated?.apiKey?.trim()) {
+        return dedicated.baseUrl || state.apiUrl
+      }
+      return state.apiUrl
     },
     mediaApiKey(state): string {
-      const dedicated = state.cloudProviders[state.mediaCloudProviderId]?.apiKey || ''
-      return dedicated.trim() ? dedicated : state.apiKey
+      const dedicated = state.cloudProviders[state.mediaCloudProviderId]
+      if (dedicated?.apiKey?.trim()) {
+        return dedicated.apiKey
+      }
+      return state.apiKey
     },
     activePinnedModels(state): string[] {
       return state.pinnedCloudModels[state.activeCloudProviderId] || []
-    },
-    activeCloudModels(state): SiliconFlowModel[] {
-      return state.cloudModelCache[state.activeCloudProviderId] || []
-    },
-    configuredCloudProviders(state): CloudProviderId[] {
-      return VALID_CLOUD_IDS.filter((id) => Boolean(state.cloudProviders[id]?.apiKey.trim()))
     },
   },
 

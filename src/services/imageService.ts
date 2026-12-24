@@ -6,7 +6,6 @@ export enum ImageSize {
   Square = '1024x1024',
   Portrait = '960x1280',
   Small = '1024x768',
-  Tall = '720x1440',
   Medium = '720x1280',
   Wide = '1536x1024',
   Widescreen = '2048x1152'
@@ -22,6 +21,7 @@ export interface ImageGenerationParams {
   guidance_scale?: number;
   seed?: number;
   image?: string;
+  images?: Array<{ url: string }>;
 }
 
 export interface ImageGenerationResponse {
@@ -40,11 +40,15 @@ export interface ImageGenerationRequest {
   negative_prompt?: string;
   seed?: number;
   image?: string;
+  images?: Array<{ url: string }>;
 }
 
 class ImageGenerationService {
   async generateImage(params: ImageGenerationParams): Promise<ImageGenerationResponse> {
     const normalizedSize = normalizeImageSizeForModel(params.model, params.image_size);
+    const refImages = params.images?.length
+      ? params.images
+      : (params.image ? [{ url: params.image }] : undefined);
     const requestBody: ImageGenerationRequest = {
       model: params.model,
       prompt: params.prompt,
@@ -52,11 +56,22 @@ class ImageGenerationService {
       batch_size: params.batch_size,
       num_inference_steps: params.num_inference_steps,
       ...(params.negative_prompt ? { negative_prompt: params.negative_prompt } : {}),
-      ...(params.seed !== undefined ? { seed: params.seed } : {}),
-      ...(params.image ? { image: params.image } : {})
+      ...(typeof params.seed === 'number' && Number.isFinite(params.seed) ? { seed: params.seed } : {}),
+      ...(refImages ? { images: refImages } : {})
     };
 
-    const res = await aiGateway.generateImage<ImageGenerationResponse>(requestBody);
+    let res: ImageGenerationResponse;
+    try {
+      res = await aiGateway.generateImage<ImageGenerationResponse>(requestBody);
+    } catch (err) {
+      const msg = String((err as Error)?.message || '').toLowerCase();
+      if (refImages && (msg.includes('400') || msg.includes('422') || msg.includes('images'))) {
+        const { images: _drop, ...fallbackBody } = requestBody;
+        res = await aiGateway.generateImage<ImageGenerationResponse>(fallbackBody);
+      } else {
+        throw err;
+      }
+    }
     if (Array.isArray(res?.images) && res.images.length > 0) {
       const persisted = await Promise.all(
         res.images.map(async (img) => ({

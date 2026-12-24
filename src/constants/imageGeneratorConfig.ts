@@ -191,20 +191,6 @@ export const promptTemplates = [
   },
 ];
 
-// 参数预设
-export const parameterPresets = [
-  { label: "快速生成", value: { num_inference_steps: 20, guidance_scale: 7.0 } },
-  { label: "标准质量", value: { num_inference_steps: 30, guidance_scale: 7.5 } },
-  { label: "高质量", value: { num_inference_steps: 50, guidance_scale: 8.0 } },
-];
-
-// 预设图标映射
-export const presetIconMap: Record<string, string> = {
-  '快速生成': '⚡',
-  '标准质量': '⚖️',
-  '高质量': '💎'
-};
-
 // 错误消息映射
 export const errorMessageMap: Record<string, string> = {
   "network error": "网络连接错误，请检查您的网络连接",

@@ -75,7 +75,17 @@
 
           <div class="flex items-center gap-1.5 shrink-0 pl-1">
             <button
-              v-if="!apiStore.apiKey"
+              v-if="savedWorkflows.some((w) => w.id === workflow.id)"
+              type="button"
+              @click="deleteCurrentWorkflow"
+              class="min-h-[34px] px-2.5 py-1 rounded-lg border border-rose-200/80 bg-white hover:bg-rose-50 text-xs font-medium text-rose-600 cursor-pointer whitespace-nowrap"
+              title="删除当前已保存的工作流"
+            >
+              删除
+            </button>
+
+            <button
+              v-if="!apiStore.apiKey && !apiStore.mediaApiKey"
               type="button"
               @click="apiStore.openSettingsModal('cloud')"
               class="inline-flex items-center gap-1.5 min-h-[34px] px-2.5 py-1 rounded-md border border-amber-200 bg-amber-50 text-amber-700 text-xs font-medium cursor-pointer whitespace-nowrap"
@@ -231,7 +241,7 @@ import { DEFAULT_PROJECT_ID } from '@/core/storage/db';
 import { workspaceStorage } from '@/core/storage/repository';
 import type { WorkflowRecord } from '@/core/storage/types';
 import { isChatOrLLMModel } from '@/constants/modelConfig';
-import { isAudioModel, isImageModel } from '@/services/siliconFlowClient';
+import { isTextToImageModel, isTtsModel, pickPreferredImageModel } from '@/services/siliconFlowClient';
 import { useApiStore } from '@/stores/api';
 import { workflowNodeRegistry } from '@/core/workflow/registry';
 import { runWorkflowGraph, topologicalSort, type WorkflowLogEntry } from '@/core/workflow/runner';
@@ -306,19 +316,34 @@ const revokeAudioUrls = () => {
 };
 
 const loadCloudModels = async () => {
-  if (!apiStore.apiKey.trim()) {
+  if (apiStore.apiKey.trim()) {
+    try {
+      const models = await aiGateway.listCloudModels({ apiUrl: apiStore.apiUrl, apiKey: apiStore.apiKey });
+      chatModels.value = models.filter((m) => isChatOrLLMModel(m.id)).map((m) => m.id).sort();
+    } catch (err) {
+      chatModels.value = [];
+      console.warn('工作流加载对话模型列表失败:', err);
+    }
+  } else {
     chatModels.value = [];
+  }
+
+  if (apiStore.mediaApiKey.trim()) {
+    try {
+      const mediaModels = await aiGateway.listCloudModels({ apiUrl: apiStore.mediaApiUrl, apiKey: apiStore.mediaApiKey });
+      const t2i = mediaModels.filter((m) => isTextToImageModel(m.id));
+      const preferred = pickPreferredImageModel(t2i);
+      const sortedImg = t2i.map((m) => m.id).sort();
+      imageModels.value = preferred ? [preferred, ...sortedImg.filter((id) => id !== preferred)] : sortedImg;
+      ttsModels.value = mediaModels.filter((m) => isTtsModel(m.id)).map((m) => m.id).sort();
+    } catch (err) {
+      imageModels.value = [];
+      ttsModels.value = [];
+      console.warn('工作流加载媒体模型列表失败:', err);
+    }
+  } else {
     imageModels.value = [];
     ttsModels.value = [];
-    return;
-  }
-  try {
-    const models = await aiGateway.listCloudModels({ apiUrl: apiStore.apiUrl, apiKey: apiStore.apiKey });
-    chatModels.value = models.filter((m) => isChatOrLLMModel(m.id)).map((m) => m.id).sort();
-    imageModels.value = models.filter((m) => isImageModel(m.id)).map((m) => m.id).sort();
-    ttsModels.value = models.filter((m) => isAudioModel(m.id)).map((m) => m.id).sort();
-  } catch (err) {
-    console.warn('工作流加载可用模型列表失败:', err);
   }
 };
 
@@ -541,7 +566,33 @@ const stopWorkflow = () => {
   abortController?.abort();
 };
 
+const deleteCurrentWorkflow = async () => {
+  const id = workflow.id;
+  if (!id) return;
+  try {
+    await workspaceStorage.deleteWorkflow(id);
+    savedWorkflows.value = savedWorkflows.value.filter((w) => w.id !== id);
+    if (savedWorkflows.value.length > 0) {
+      applyGraph(savedWorkflows.value[0]);
+    } else {
+      applyGraph(cloneWorkflowTemplate(WORKFLOW_TEMPLATES[0].id));
+    }
+    ElMessage.success('已删除工作流');
+  } catch (err) {
+    ElMessage.error(err instanceof Error ? err.message : '删除工作流失败');
+  }
+};
+
+const handleWorkflowCloudSynced = async () => {
+  try {
+    savedWorkflows.value = await workspaceStorage.listWorkflows(DEFAULT_PROJECT_ID);
+  } catch {
+    // ignore
+  }
+};
+
 onMounted(async () => {
+  window.addEventListener('magicforge:cloud-synced', handleWorkflowCloudSynced);
   void loadCloudModels();
   try {
     const rows = await workspaceStorage.listWorkflows(DEFAULT_PROJECT_ID);
@@ -557,6 +608,7 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
+  window.removeEventListener('magicforge:cloud-synced', handleWorkflowCloudSynced);
   if (saveTimer !== null) window.clearTimeout(saveTimer);
   abortController?.abort();
   revokeAudioUrls();

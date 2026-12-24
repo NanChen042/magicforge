@@ -55,7 +55,13 @@ const router = createRouter({
       path: '/docs',
       name: 'docs',
       component: () => import('../views/DocsView.vue'),
-      meta: { title: '开发文档与 API 参考' }
+      meta: { title: '帮助中心与使用指南' }
+    },
+    {
+      path: '/privacy',
+      name: 'privacy',
+      component: () => import('../views/PrivacyPolicyView.vue'),
+      meta: { title: '隐私政策' }
     },
 
     // 捕获所有未匹配路由，重定向到首页

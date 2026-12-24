@@ -1,30 +1,12 @@
 import { ref, watch, onMounted, onUnmounted } from 'vue';
 import { DEFAULT_PROJECT_ID } from '@/core/storage/db';
 import { sanitizeMessagesForPersistence, workspaceStorage } from '@/core/storage/repository';
+import type { ThreadMessageRecord } from '@/core/storage/types';
 import { aiGateway, extractThinkFromMessage } from '@/core/ai/gateway';
 import { formatMessageForCopy } from '@/utils/markdown';
 import type { ChatProvider } from '@/constants/modelConfig';
 
-export interface Message {
-  role: string;
-  content: string;
-  images?: string[];
-  reasoning?: string;
-  generatedImage?: {
-    url: string;
-    prompt: string;
-    model?: string;
-    seed: number | null;
-    imageSize?: string;
-  };
-  isGeneratingImage?: boolean;
-  usage?: {
-    prompt_tokens: number;
-    completion_tokens: number;
-    total_tokens: number;
-    cache_hit_tokens?: number;
-  };
-}
+export type Message = ThreadMessageRecord;
 
 export interface ChatSession {
   id: string;
@@ -277,7 +259,8 @@ export function useSessionHistory() {
       return;
     }
 
-    existing.messages = sanitizeMessagesForPersistence(messages);
+    const sanitized = sanitizeMessagesForPersistence(messages);
+    existing.messages = sanitized;
     existing.updatedAt = Date.now();
     if (modelName) existing.modelName = modelName;
 

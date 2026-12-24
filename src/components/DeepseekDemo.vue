@@ -41,8 +41,6 @@
       </div>
     </Teleport>
 
-    <!-- 右侧滑出抽屉按需配置参数（移除桌面端常驻参数面板） -->
-
     <!-- 主内容区域：全屏沉浸式 Chat 界面 -->
     <div class="flex-1 w-full flex flex-col min-w-0 min-h-0 relative bg-transparent">
       <ChatPanel
@@ -53,9 +51,7 @@
         :reasoningContent="reasoningContent"
         :isProcessing="isProcessing"
         :isThinking="isThinking"
-        :isLastMessageStopped="isLastMessageStopped"
         :error="error"
-        :streamProgress="streamProgress"
         :userInput="userInput"
         :isTransforming="isTransforming"
         :hotTopics="hotTopics"
@@ -64,7 +60,6 @@
         :canToggleThinking="canToggleThinking"
         :isThinkingActive="isThinkingActive"
         v-model:thinkingEnabled="thinkingEnabled"
-        :modelType="currentModelType"
         :availableModels="availableModels"
         :modelsLoading="isLoadingModels"
         :modelLoadError="modelLoadError"
@@ -139,22 +134,21 @@
       />
     </div>
 
-    <!-- Element Plus 左侧抽屉：系统配置与参数设置 -->
+    <!-- 右侧抽屉：系统配置与参数设置 -->
     <el-drawer
       v-model="showSettingsDrawer"
-      title="模型与采样参数调节"
+      title="模型与采样参数"
+      :with-header="false"
       direction="rtl"
-      size="360px"
+      size="380px"
       append-to-body
       :destroy-on-close="false"
-      class="config-drawer"
+      class="mf-config-drawer"
     >
       <ConfigPanel
-        v-model:apiKey="apiKey"
         v-model:modelName="modelName"
         :activeProvider="activeProvider"
         v-model:systemPrompt="systemPrompt"
-        v-model:streaming="streaming"
         v-model:temperature="temperature"
         v-model:maxTokens="maxTokens"
         v-model:topP="topP"
@@ -162,6 +156,8 @@
         v-model:frequencyPenalty="frequencyPenalty"
         v-model:presencePenalty="presencePenalty"
         v-model:reasoningEffort="reasoningEffort"
+        @reset-defaults="handleResetSamplingDefaults"
+        @close="showSettingsDrawer = false"
       />
     </el-drawer>
 
@@ -196,6 +192,7 @@ import { DEFAULT_FREE_IMAGE_MODEL, pickPreferredImageModel, type SiliconFlowMode
 import { imageService, ImageSize } from '@/services/imageService';
 import { aiGateway } from '@/core/ai/gateway';
 import { useSessionHistory } from '@/composables/useSessionHistory';
+import { transcribeAudioLocal } from '@/services/hfLocalAi';
 import { usePromptStore } from '@/stores/prompt';
 import { useHotTopics } from '@/composables/useHotTopics';
 import { useScroll } from '@/composables/useScroll';
@@ -257,9 +254,12 @@ watch(reasoningEffort, (val) => {
   localStorage.setItem('magicforge_reasoning_effort', val);
 });
 const systemPrompt = ref(localStorage.getItem('systemPrompt') || '');
-// Older builds exposed a one-click JSON preset and persisted it indefinitely.
-// Remove only that exact legacy value so ordinary conversations return natural language again.
-if (systemPrompt.value.trim() === '仅输出合法 JSON，不要使用 Markdown，也不要补充解释。') {
+// Remove legacy auto-persisted presets so ordinary conversations return to the clean default style.
+const LEGACY_SYSTEM_PROMPTS = new Set([
+  '仅输出合法 JSON，不要使用 Markdown，也不要补充解释。',
+  '你是一个知识渊博、亲切且专业的 AI 助手，请条理清晰地回答用户的问题。',
+]);
+if (LEGACY_SYSTEM_PROMPTS.has(systemPrompt.value.trim())) {
   systemPrompt.value = '';
   localStorage.removeItem('systemPrompt');
 }
@@ -478,15 +478,6 @@ const isThinkingActive = computed(
   () => showReasoningTab.value && (canToggleThinking.value ? thinkingEnabled.value : true),
 );
 
-// 获取当前模型类型
-const currentModelType = computed(() => {
-  if (activeProvider.value !== 'cloud') {
-    return inferLocalModelType(modelName.value);
-  }
-  const config = getModelConfig(modelName.value);
-  return config?.type || 'chat';
-});
-
 // 判断当前模型是否支持视觉输入
 const supportsVision = computed(() => {
   if (activeProvider.value === 'webllm') return false;
@@ -508,21 +499,48 @@ const {
   apiUrl,
   isProcessing,
   error,
-  streamProgress,
   conversationHistory,
   reasoningContent,
   isThinking,
-  isLastMessageStopped,
   sendChatMessage,
   streamChatMessage,
   stopGeneration,
   clearHistory
 } = useDeepseekApi();
 
+let modelLoadSeq = 0;
+
+const loadPreferredMediaImageModel = async () => {
+  const mediaKey = apiStore.mediaApiKey.trim();
+  const mediaUrl = apiStore.mediaApiUrl;
+  if (!mediaKey) {
+    preferredImageModel.value = '';
+    return;
+  }
+  try {
+    const models = await aiGateway.listCloudModels({
+      apiUrl: mediaUrl,
+      apiKey: mediaKey,
+      subType: 'text-to-image',
+    });
+    let resolved = pickPreferredImageModel(models);
+    if (!resolved && mediaUrl.toLowerCase().includes('siliconflow')) {
+      resolved = DEFAULT_FREE_IMAGE_MODEL;
+    }
+    preferredImageModel.value = resolved;
+  } catch {
+    if (mediaUrl.toLowerCase().includes('siliconflow')) {
+      preferredImageModel.value = DEFAULT_FREE_IMAGE_MODEL;
+    }
+  }
+};
+
 const loadAvailableModels = async () => {
+  const seq = ++modelLoadSeq;
   if (!apiKey.value.trim()) {
     availableModels.value = [];
     modelLoadError.value = `请先填写 ${apiStore.activeCloudPreset.name} API Key。`;
+    void loadPreferredMediaImageModel();
     return;
   }
 
@@ -530,11 +548,16 @@ const loadAvailableModels = async () => {
   modelLoadError.value = '';
   try {
     const models = await aiGateway.listCloudModels({ apiUrl: apiUrl.value, apiKey: apiKey.value });
-    let resolvedImageModel = pickPreferredImageModel(models);
-    if (!resolvedImageModel && apiStore.mediaApiUrl.toLowerCase().includes('siliconflow')) {
-      resolvedImageModel = DEFAULT_FREE_IMAGE_MODEL;
+    if (seq !== modelLoadSeq) return;
+    if (apiStore.activeCloudProviderId === apiStore.mediaCloudProviderId) {
+      let resolvedImageModel = pickPreferredImageModel(models);
+      if (!resolvedImageModel && apiStore.mediaApiUrl.toLowerCase().includes('siliconflow')) {
+        resolvedImageModel = DEFAULT_FREE_IMAGE_MODEL;
+      }
+      preferredImageModel.value = resolvedImageModel;
+    } else {
+      void loadPreferredMediaImageModel();
     }
-    preferredImageModel.value = resolvedImageModel;
     const chatModels = models
       .filter((model) => isChatOrLLMModel(model.id))
       .sort((a, b) => a.id.localeCompare(b.id));
@@ -551,21 +574,43 @@ const loadAvailableModels = async () => {
       if (nextModel) apiStore.setModelName(nextModel.id);
     }
   } catch (err) {
+    if (seq !== modelLoadSeq) return;
     availableModels.value = [];
     modelLoadError.value = err instanceof Error ? err.message : '无法获取模型列表。';
     console.warn('Unable to load the authorized model list.', err);
   } finally {
-    isLoadingModels.value = false;
+    if (seq === modelLoadSeq) {
+      isLoadingModels.value = false;
+    }
   }
 };
 
-watch([apiKey, apiUrl, () => apiStore.activeCloudProviderId], () => {
+watch([apiKey, apiUrl, () => apiStore.activeCloudProviderId, () => apiStore.mediaApiKey, () => apiStore.mediaCloudProviderId], () => {
   void loadAvailableModels();
 });
 
 let isSwitchingSession = false;
+let isSessionDirty = false;
+let persistDebounceTimer: number | null = null;
+
+const flushPersistSession = () => {
+  const hadPending = isSessionDirty || persistDebounceTimer !== null;
+  if (persistDebounceTimer !== null) {
+    window.clearTimeout(persistDebounceTimer);
+    persistDebounceTimer = null;
+  }
+  isSessionDirty = false;
+  if (hadPending && !isSwitchingSession && conversationHistory.length > 0) {
+    updateCurrentSession(conversationHistory, modelName.value);
+  }
+};
 
 const applySessionMessages = (messages: typeof conversationHistory) => {
+  if (persistDebounceTimer !== null) {
+    window.clearTimeout(persistDebounceTimer);
+    persistDebounceTimer = null;
+  }
+  isSessionDirty = false;
   isSwitchingSession = true;
   conversationHistory.splice(0, conversationHistory.length, ...messages);
   nextTick(() => {
@@ -574,6 +619,7 @@ const applySessionMessages = (messages: typeof conversationHistory) => {
 };
 
 const resetActiveTurnState = () => {
+  flushPersistSession();
   stopGeneration();
   isSending.value = false;
   reasoningContent.value = '';
@@ -590,14 +636,45 @@ watch(isHydrated, (hydrated) => {
   }
 }, { immediate: true });
 
-// 监听对话历史更新并回写到 SessionHistory
+// 防抖回写到 SessionHistory / IndexedDB（避免流式每个 token 都触发全量写库）
 watch(conversationHistory, (newMsgs) => {
-  if (isSwitchingSession) return;
-  updateCurrentSession(newMsgs, modelName.value);
+  if (isSwitchingSession || newMsgs.length === 0) return;
+  isSessionDirty = true;
+  if (isProcessing.value) {
+    if (persistDebounceTimer !== null) return;
+    persistDebounceTimer = window.setTimeout(() => {
+      persistDebounceTimer = null;
+      isSessionDirty = false;
+      if (!isSwitchingSession && conversationHistory.length > 0) {
+        updateCurrentSession(conversationHistory, modelName.value);
+      }
+    }, 600);
+    return;
+  }
+  flushPersistSession();
 }, { deep: true });
+
+watch(isProcessing, (running, prev) => {
+  if (prev && !running) {
+    flushPersistSession();
+  }
+});
+
+const handleCloudSyncedRefresh = () => {
+  if (isProcessing.value || isSending.value) return;
+  const current = sessions.value.find((s) => s.id === currentSessionId.value);
+  if (current && current.messages.length > 0) {
+    applySessionMessages(current.messages);
+  }
+};
+
+onMounted(() => {
+  window.addEventListener('magicforge:cloud-synced', handleCloudSyncedRefresh);
+});
 
 // 切换选中的历史会话
 const handleSelectSession = (sessionId: string) => {
+  if (sessionId === currentSessionId.value) return;
   resetActiveTurnState();
   const s = switchSession(sessionId);
   if (s) {
@@ -728,6 +805,16 @@ const handleOpenSettings = () => {
   showSettingsDrawer.value = !showSettingsDrawer.value;
 };
 
+const handleResetSamplingDefaults = () => {
+  temperature.value = 0.7;
+  maxTokens.value = 2000;
+  topP.value = 0.9;
+  topK.value = -1;
+  frequencyPenalty.value = 0;
+  presencePenalty.value = 0;
+  reasoningEffort.value = 'medium';
+};
+
 
 /**
  * 刷新热门话题（使用 AI 生成）
@@ -790,8 +877,6 @@ const handleClearConversation = () => {
         type: 'success',
         message: '对话已清空'
       });
-
-      console.log('对话已清空');
     })
     .catch(() => {
       ElMessage({
@@ -839,21 +924,21 @@ const handleOptimize = () => {
  * 选择后续问题
  */
 const handleSelectFollowUp = (question: string) => {
-  userInput.value = question;
-  // 清空当前推荐
+  const cleaned = question.trim();
+  if (!cleaned || isProcessing.value || isSending.value) return;
+  if (composerMode.value === 'image') {
+    composerMode.value = 'chat';
+  }
   clearSuggestions();
-  nextTick(() => {
-    const inputElement = document.getElementById('message-input');
-    if (inputElement) {
-      inputElement.focus();
-    }
-  });
+  userInput.value = cleaned;
+  void handleSendMessage();
 };
 
 /**
  * 刷新后续问题推荐
  */
 const handleRefreshFollowUp = () => {
+  if (activeProvider.value !== 'cloud' || !apiKey.value.trim()) return;
   refreshSuggestions(apiKey.value, modelName.value);
 };
 
@@ -897,10 +982,6 @@ const handleUploadImages = async (files: File[]) => {
     ElMessage.info('最多支持 4 张图片');
   }
 };
-
-onUnmounted(() => {
-  clearUploadedImages();
-});
 
 /**
  * 移除上传的图片
@@ -980,7 +1061,6 @@ const clearUploadedImages = () => {
  */
 const handleSendMessage = async () => {
   if (isSending.value) {
-    console.log("已经在发送过程中，忽略此次点击");
     return;
   }
 
@@ -995,10 +1075,13 @@ const handleSendMessage = async () => {
     }
 
     if (composerMode.value === 'image') {
-      if (!apiKey.value.trim()) {
-        ElMessage.warning('对话内画图需要配置云端 API Key（SiliconFlow）');
+      if (!apiStore.mediaApiKey.trim()) {
+        ElMessage.warning('对话内画图需要配置媒体厂商 API Key（推荐 SiliconFlow）');
         apiStore.openSettingsModal('cloud');
         return;
+      }
+      if (!preferredImageModel.value.trim()) {
+        await loadPreferredMediaImageModel();
       }
     } else if (activeProvider.value === 'cloud' && !apiKey.value.trim()) {
       ElMessage.warning('请先配置云端 API Key，或在模型选择器中切换至「本地服务 / 浏览器离线」免费对话');
@@ -1244,7 +1327,7 @@ const handleRegenerate = async () => {
   const userMsgIndex = lastIndex - 1;
   if (userMsgIndex < 0 || conversationHistory[userMsgIndex].role !== 'user') return;
 
-  const lastUserPrompt = conversationHistory[userMsgIndex].content;
+  const lastUserPrompt = conversationHistory[userMsgIndex].content.replace(/^🎨\s*生成图像[：:]\s*/i, '');
 
   // 移除最近一条 AI 回答和对应用户消息，重新触发发送流程
   conversationHistory.splice(userMsgIndex, 2);
@@ -1297,14 +1380,13 @@ const toggleVoiceInput = async () => {
     return;
   }
 
-  if (!apiKey.value.trim()) {
-    ElMessage.warning('使用语音识别请先配置 SiliconFlow API Key');
-    handleOpenSettings();
-    return;
-  }
   if (!navigator.mediaDevices?.getUserMedia) {
     ElMessage.error('当前浏览器不支持麦克风录音');
     return;
+  }
+
+  if (!apiStore.mediaApiKey.trim()) {
+    ElMessage.info('未配置云端密钥，将使用浏览器离线 Whisper 识别');
   }
 
   try {
@@ -1332,12 +1414,22 @@ const toggleVoiceInput = async () => {
 
       isVoiceTranscribing.value = true;
       try {
-        const file = new File([blob], `chat_voice_${Date.now()}.webm`, { type });
-        const res = await aiGateway.transcribeAudio(file, 'FunAudioLLM/SenseVoiceSmall', { apiUrl: apiUrl.value, apiKey: apiKey.value });
-        if (res.text?.trim()) {
+        let recognizedText = '';
+        if (apiStore.mediaApiKey.trim()) {
+          const file = new File([blob], `chat_voice_${Date.now()}.webm`, { type });
+          const res = await aiGateway.transcribeAudio(file, 'FunAudioLLM/SenseVoiceSmall', {
+            apiUrl: apiStore.mediaApiUrl,
+            apiKey: apiStore.mediaApiKey,
+          });
+          recognizedText = res.text?.trim() || '';
+        } else {
+          const res = await transcribeAudioLocal(blob, { language: 'chinese' });
+          recognizedText = res.text?.trim() || '';
+        }
+        if (recognizedText) {
           userInput.value = userInput.value
-            ? `${userInput.value.trim()} ${res.text.trim()}`
-            : res.text.trim();
+            ? `${userInput.value.trim()} ${recognizedText}`
+            : recognizedText;
           nextTick(() => document.getElementById('message-input')?.focus());
         } else {
           ElMessage.info('未识别到有效语音内容');
@@ -1388,20 +1480,25 @@ const stripMarkdownForSpeech = (md: string) => {
     .slice(0, 1200);
 };
 
+let ttsSeq = 0;
+
 const handleSpeakMessage = async (index: number, rawContent: string) => {
   if (speakingMessageIndex.value === index) {
+    ttsSeq += 1;
     stopSpeaking();
     return;
   }
-  if (!apiKey.value.trim()) {
-    ElMessage.warning('使用语音朗读请先配置 SiliconFlow API Key');
-    handleOpenSettings();
+  const mediaKey = apiStore.mediaApiKey.trim();
+  if (!mediaKey) {
+    ElMessage.warning('使用语音朗读请先配置媒体厂商 API Key（推荐 SiliconFlow）');
+    apiStore.openSettingsModal('cloud');
     return;
   }
 
   const speechInput = stripMarkdownForSpeech(rawContent);
   if (!speechInput) return;
 
+  const seq = ++ttsSeq;
   stopSpeaking();
   ttsLoadingIndex.value = index;
 
@@ -1414,26 +1511,33 @@ const handleSpeakMessage = async (index: number, rawContent: string) => {
         response_format: 'mp3',
         speed: 1.0,
       },
-      { apiUrl: apiUrl.value, apiKey: apiKey.value }
+      { apiUrl: apiStore.mediaApiUrl, apiKey: mediaKey }
     );
+    if (seq !== ttsSeq) return;
 
     activeAudioUrl = URL.createObjectURL(blob);
     activeAudioEl = new Audio(activeAudioUrl);
     speakingMessageIndex.value = index;
 
     activeAudioEl.onended = () => {
-      stopSpeaking();
+      if (seq === ttsSeq) stopSpeaking();
     };
     activeAudioEl.onerror = () => {
-      stopSpeaking();
-      ElMessage.error('语音播放失败');
+      if (seq === ttsSeq) {
+        stopSpeaking();
+        ElMessage.error('语音播放失败');
+      }
     };
     await activeAudioEl.play();
   } catch (err: any) {
-    stopSpeaking();
-    ElMessage.error(err?.message || '语音合成失败');
+    if (seq === ttsSeq) {
+      stopSpeaking();
+      ElMessage.error(err?.message || '语音合成失败');
+    }
   } finally {
-    ttsLoadingIndex.value = null;
+    if (seq === ttsSeq) {
+      ttsLoadingIndex.value = null;
+    }
   }
 };
 
@@ -1486,6 +1590,10 @@ const handleOpenInCanvas = async (artifact: GeneratedImageArtifact) => {
 };
 
 onUnmounted(() => {
+  window.removeEventListener('magicforge:cloud-synced', handleCloudSyncedRefresh);
+  flushPersistSession();
+  ttsSeq += 1;
+  clearUploadedImages();
   stopSpeaking();
   cleanupVoiceRecorder();
 });
@@ -1532,72 +1640,22 @@ onUnmounted(() => {
 :deep(.hljs-symbol) { color: #b5cea8; }
 :deep(.hljs-meta) { color: #9cdcfe; }
 :deep(.hljs-title) { color: #dcdcaa; }
+</style>
 
-/* 思维过程样式优化 */
-.thinking-process {
-  background: linear-gradient(to bottom right, rgb(248 250 252), rgb(255 255 255));
+<style>
+.mf-config-drawer {
+  max-width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  box-shadow: -8px 0 32px rgba(15, 23, 42, 0.08) !important;
 }
 
-/* 动画效果 */
-@keyframes thinking {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.05); }
-}
-
-.animate-thinking {
-  animation: thinking 2s ease-in-out infinite;
-}
-
-/* 思考状态提示框动画 */
-@keyframes pulse-soft {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.8; }
-}
-
-.animate-pulse {
-  animation: pulse-soft 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
-
-/* 打字指示器球体动画优化 */
-@keyframes bounce-subtle {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-3px); }
-}
-
-.animate-bounce {
-  animation: bounce-subtle 1.2s infinite;
-}
-
-/* 思考状态指示器的闪烁效果 */
-@keyframes glow {
-  0%, 100% { box-shadow: 0 0 5px rgba(59, 130, 246, 0.5); }
-  50% { box-shadow: 0 0 15px rgba(59, 130, 246, 0.8); }
-}
-
-.thinking-indicator {
-  animation: glow 1.5s ease-in-out infinite;
-}
-
-/* Element Plus Drawer 抽屉精细化封装覆写 */
-:deep(.config-drawer .el-drawer__header) {
-  margin-bottom: 0;
-  padding: 16px 20px;
-  border-bottom: 1px solid #e4e4e7;
-  font-weight: 700;
-  font-size: 14px;
-  color: #09090b;
-}
-
-:deep(.config-drawer .el-drawer__body) {
-  padding: 0;
-  overflow-y: auto;
-}
-
-:deep(.config-drawer .el-drawer__close-btn) {
-  min-width: 36px;
-  min-height: 36px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.mf-config-drawer .el-drawer__body {
+  padding: 0 !important;
+  min-height: 0 !important;
+  flex: 1 1 auto !important;
+  overflow: hidden !important;
+  display: flex;
+  flex-direction: column;
 }
 </style>

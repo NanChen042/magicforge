@@ -29,10 +29,6 @@ export function setCloudSyncUser(userId: string): void {
   }
 }
 
-export function getCloudSyncUser(): string {
-  return activeCloudUserId;
-}
-
 function toIso(ts?: number): string {
   const safe = typeof ts === 'number' && Number.isFinite(ts) && ts > 0 ? ts : Date.now();
   return new Date(safe).toISOString();

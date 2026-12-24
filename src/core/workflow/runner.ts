@@ -137,6 +137,10 @@ export async function runWorkflowGraph(
   });
 
   for (const node of execOrder) {
+    if (options.targetNodeId && node.id !== options.targetNodeId && outputs[node.id]) {
+      setState(node.id, { status: 'success', output: outputs[node.id], durationMs: 0 });
+      continue;
+    }
     if (options.signal?.aborted) {
       failedOrSkipped.add(node.id);
       setState(node.id, { status: 'skipped', error: '已取消执行' });
