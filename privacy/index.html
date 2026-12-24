@@ -196,6 +196,88 @@
           <li>开源仓库：<a href="https://github.com/NanChen042/magicforge" target="_blank" rel="noopener noreferrer">https://github.com/NanChen042/magicforge</a></li>
         </ul>
       </section>
+
+      <div style="margin:40px 0 28px;border-top:2px solid #e2e8f0;padding-top:28px;">
+        <h1>MagicForge Privacy Policy (English)</h1>
+        <p class="subtitle">Effective Date &amp; Last Updated: December 24, 2026</p>
+
+        <section>
+          <h2>1. Overview</h2>
+          <p>
+            This Privacy Policy explains how <strong>MagicForge</strong> (<a href="https://nanchen042.github.io/magicforge/">https://nanchen042.github.io/magicforge/</a>), a general-purpose modular multimodal AI workspace and workflow studio, accesses, uses, stores, protects, and deletes information when you sign in or use cloud synchronization and local AI features. MagicForge is publicly accessible without requiring an account for local browsing and bring-your-own-key (BYOK) usage.
+          </p>
+        </section>
+
+        <section>
+          <h2>2. Google &amp; GitHub User Data Accessed</h2>
+          <p>
+            When you voluntarily sign in to MagicForge using <strong>Google</strong> or <strong>GitHub</strong> OAuth via Supabase Auth, we request only basic, non-sensitive identity scopes (<code>openid</code>, <code>email</code>, and <code>profile</code>) to access:
+          </p>
+          <ul>
+            <li>Your display name</li>
+            <li>Your email address</li>
+            <li>Your public profile avatar URL</li>
+            <li>The unique account identifier (UID) issued by the identity provider</li>
+          </ul>
+          <p>
+            MagicForge does <strong>not</strong> request access to Gmail, Google Drive, Google Calendar, contacts, GitHub repositories, or any other sensitive or restricted scopes.
+          </p>
+        </section>
+
+        <section>
+          <h2>3. How We Use &amp; Sync Data</h2>
+          <p>
+            Account identity data is used exclusively to authenticate your session, display your name and avatar in the navigation bar, and isolate your optional cloud-synced workspace records in a Supabase PostgreSQL database protected by Row Level Security (RLS) so only your authenticated account can read or modify them:
+          </p>
+          <ul>
+            <li><code>user_threads</code>: Chat conversation threads you create</li>
+            <li><code>user_canvases</code>: Creative canvas node layouts and metadata</li>
+            <li><code>user_assets</code>: User asset metadata records</li>
+            <li><code>user_workflows</code>: Multimodal DAG workflow definitions</li>
+          </ul>
+        </section>
+
+        <section>
+          <h2>4. Local-First Architecture &amp; API Key Privacy</h2>
+          <p>
+            All third-party AI provider API keys entered by you (e.g., SiliconFlow, DeepSeek, OpenRouter, Tavily) are stored <strong>strictly in your browser’s local storage or in-memory session</strong>. They are never transmitted to or stored on MagicForge or Supabase servers. Local inference using Ollama, LM Studio, or in-browser WebGPU remains entirely on your device.
+          </p>
+        </section>
+
+        <section>
+          <h2>5. Data Sharing, Sale &amp; Google Limited Use Compliance</h2>
+          <p>
+            We do <strong>not</strong> sell, rent, or trade your personal information or workspace data. We do not use Google user data for targeted advertising, profiling, creditworthiness decisions, or training general-purpose AI models. MagicForge is a productivity tool and prohibits the generation of non-consensual intimate imagery (NCII).
+          </p>
+          <div class="callout">
+            <p>
+              <strong>Google API Services User Data Policy — Limited Use Disclosure:</strong> MagicForge’s use and transfer to any other app of information received from Google APIs will adhere to the
+              <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">Google API Services User Data Policy</a>, including the Limited Use requirements.
+            </p>
+          </div>
+        </section>
+
+        <section>
+          <h2>6. Data Retention &amp; Deletion</h2>
+          <p>You maintain full control over your data at all times:</p>
+          <ul>
+            <li>Sign out anytime from the account menu in the top-right header;</li>
+            <li>Delete individual chat threads, canvases, or workflows directly inside the app;</li>
+            <li>Clear browser storage / localStorage to remove local API keys and offline data;</li>
+            <li>Email us at <a href="mailto:atlanticsouthernwind@gmail.com">atlanticsouthernwind@gmail.com</a> to request complete deletion of your account and all cloud-synced database records. Verified deletion requests are processed within <strong>7 business days</strong>.</li>
+          </ul>
+        </section>
+
+        <section class="contact">
+          <h2>7. Contact Information</h2>
+          <p>For questions about this Privacy Policy, data practices, or deletion requests, please contact the MagicForge maintainer:</p>
+          <ul>
+            <li>Primary Email: <a href="mailto:atlanticsouthernwind@gmail.com">atlanticsouthernwind@gmail.com</a></li>
+            <li>Secondary Email: <a href="mailto:1159063863@qq.com">1159063863@qq.com</a></li>
+            <li>Source Repository: <a href="https://github.com/NanChen042/magicforge" target="_blank" rel="noopener noreferrer">https://github.com/NanChen042/magicforge</a></li>
+          </ul>
+        </section>
+      </div>
     </main>
   </body>
 </html>
